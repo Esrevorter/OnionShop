@@ -142,8 +142,16 @@ func GetOrderDetail(ctx context.Context, pool *pgxpool.Pool, orderID, viewerID p
 		    WHERE o.id=$1 AND o.customer_id=$2`
 	}
 	var o OrderView; var id pgtype.UUID; var created interface{}
-	err := pool.QueryRow(ctx, q, orderID, viewerID).Scan(&id, &o.Status, &o.TotalUSDCents, &o.ShippingUSDCents, &o.XmrPiconero,
-		&o.XmrAddress, &o.XmrPaymentID, &o.ShippingCiphertext, &o.CustomerName, &o.ShippingTitle, &created)
+	var err error
+	if isVendor {
+		err = pool.QueryRow(ctx, q, orderID, viewerID).Scan(&id, &o.Status, &o.TotalUSDCents, &o.ShippingUSDCents, &o.XmrPiconero,
+			&o.XmrAddress, &o.XmrPaymentID, &o.ShippingCiphertext, &o.CustomerName, &o.ShippingTitle, &created)
+	} else {
+		// The customer query returns 10 columns (no ciphertext, no buyer name).
+		// Scanning 11 destinations made pgx error and every buyer detail 404.
+		err = pool.QueryRow(ctx, q, orderID, viewerID).Scan(&id, &o.Status, &o.TotalUSDCents, &o.ShippingUSDCents, &o.XmrPiconero,
+			&o.XmrAddress, &o.XmrPaymentID, &o.ShopName, &o.ShippingTitle, &created)
+	}
 	if err != nil { return nil, err }
 	o.IDStr, o.CreatedAt = uuidString(id), fmtCreated(created)
 	
@@ -157,7 +165,6 @@ func GetOrderDetail(ctx context.Context, pool *pgxpool.Pool, orderID, viewerID p
 		}
 		irows.Close()
 	}
-	if !isVendor { o.ShopName = o.CustomerName; o.CustomerName = "" }
 	return &o, nil
 }
 
@@ -195,13 +202,13 @@ func (a *App) handleOrderDetail(w http.ResponseWriter, r *http.Request) {
 	if !ok { http.Redirect(w, r, "/login", http.StatusSeeOther); return }
 	
 	oid, err := parseUUIDParam(r, "id")
-	if err != nil { http.NotFound(w, r); return }
+	if err != nil { a.renderErrorPage(w, r, http.StatusNotFound, "We could not find that order in your account."); return }
 	
 	order, err := GetOrderDetail(ctx, pool, oid, cuid, isVendor)
 	if err != nil && (role == "admin" || role == "mod") {
 		order, err = getOrderDetailPrivileged(ctx, pool, oid)
 	}
-	if err != nil { http.NotFound(w, r); return }
+	if err != nil { a.renderErrorPage(w, r, http.StatusNotFound, "That order link does not look right."); return }
 	data.Order = *order
 	
 	if isVendor && order.Status == "in_escrow" { data.CanShip = true }

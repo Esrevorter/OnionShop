@@ -93,3 +93,6 @@ Ground truth read from origin/main before edits; captcha on one flex row at 150p
 
 ## Captcha core remediation
 Local tree reconciled against origin/main (aborted-run leftovers removed). Prompt sr-only + env-gated (CAPTCHA_TEXT_ALT=0 in production removes it from the DOM); image-left compact row with 96px answer. Follow-up deferred: spoken audio alternative for production screen-reader users.
+
+## Order detail 404 root cause fixed
+GetOrderDetail customer branch scanned 11 destinations into a 10-column query (pgx error -> plain 404). Per-branch Scan restored; ShopName swap hack removed; order 404s now styled; duplicated checkout stock-decrement loop removed (double decrement bug). Verified live: buyer order detail 200.
