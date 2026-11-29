@@ -6,7 +6,7 @@
     <h1>{{.OtherName}}</h1>
     <a href="/messages" class="btn-secondary">← Inbox</a>
   </div>
-  {{if .HasOrder}}<p class="muted">This conversation is linked to an order.</p>{{end}}
+  {{if .HasOrder}}<p class="muted">This conversation is linked to an order, keeping your discussion in context.</p>{{end}}
   <div class="auth-card u-mb-1">
     {{range .Messages}}
     <div class="msg-bubble {{if .Mine}}msg-mine{{end}}">
@@ -20,18 +20,18 @@
       {{end}}
     </div>
     {{else}}
-    <p class="muted">No messages yet — say hello below.</p>
+    <p class="muted">No messages yet — say hello to {{.OtherName}} below.</p>
     {{end}}
   </div>
   <div class="row u-mb-1">
-    <form method="post" action="/messages/{{.ThreadID}}/hide"><input type="hidden" name="csrf_token" value="{{.CsrfToken}}"><button type="submit" class="btn-danger btn-sm">Remove from inbox</button></form>
+    <form method="post" action="/messages/{{.ThreadID}}/hide"><input type="hidden" name="csrf_token" value="{{.CsrfToken}}"><button type="submit" class="btn-danger btn-sm">Hide from inbox</button></form>
     <form method="post" action="/messages/{{.ThreadID}}/unhide"><input type="hidden" name="csrf_token" value="{{.CsrfToken}}"><button type="submit" class="btn-danger btn-sm">Restore to inbox</button></form>
   </div>
   <form method="post" action="/messages/{{.ThreadID}}/reply" class="auth-card" autocomplete="off">
     <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
-    <label for="body">Reply (max 5000 characters)</label>
+    <label for="body">Your reply (up to 5,000 characters)</label>
     <textarea id="body" name="body" rows="4" maxlength="5000" required></textarea>
-    <div class="form-actions"><button type="submit">Send</button></div>
+    <div class="form-actions"><button type="submit">Send message</button></div>
   </form>
 </section>
 {{end}}

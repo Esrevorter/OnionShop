@@ -109,7 +109,7 @@
       </div></div>
     </header>
 <main class="page-shell">
-  {{if .Error}}<div class="error" role="alert"><strong>Something needs attention</strong><br>{{.Error}}</div>{{end}}
+  {{if .Error}}<div class="error" role="alert"><strong>We couldn't finish that step</strong><br>{{.Error}}</div>{{end}}
   {{if .Flash}}<div class="flash" role="status">{{.Flash}}</div>{{end}}
   {{block "body" .}}{{end}}
 </main>

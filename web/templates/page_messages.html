@@ -3,8 +3,9 @@
 {{define "body"}}
 <section class="admin-layout">
   <div class="admin-header"><h1>Messages</h1></div>
+  <p class="lede warm-lede">Your conversations with vendors and our support team, all in one place.</p>
   {{if not .Threads}}
-    <div class="empty-state"><p>No conversations yet. Order-related messages appear here.</p></div>
+    <div class="empty-state"><p>No conversations yet. When you message a vendor about an order, it will appear here.</p></div>
   {{else}}
     {{range .Threads}}
     <div class="auth-card u-mb-1">
@@ -14,12 +15,12 @@
           <span class="muted">{{.LastAt.Format "2006-01-02 15:04"}}</span>
         </div>
         <p class="muted">{{.LastBody}}</p>
-        {{if .Unread}}<span class="badge badge-danger">{{.Unread}} new</span>{{end}}
+        {{if .Unread}}<span class="badge badge-danger">{{.Unread}} unread</span>{{end}}
         {{if .HasOrder}}<span class="badge badge-muted">order</span>{{end}}
       </a>
       <form method="post" action="/messages/{{.IDStr}}/hide" class="u-mt-half">
         <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
-        <button type="submit" class="btn-danger btn-sm">Remove from inbox</button>
+        <button type="submit" class="btn-danger btn-sm">Hide from inbox</button>
       </form>
     </div>
     {{end}}

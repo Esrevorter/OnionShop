@@ -4,8 +4,9 @@
 <section class="admin-layout">
   <div class="admin-header">
     <h1>Support Tickets</h1>
-    <a href="/tickets/new" class="button">+ New Ticket</a>
+    <a href="/tickets/new" class="button">+ New ticket</a>
   </div>
+  <p class="lede warm-lede">Ask us anything — our support team replies right here.</p>
   <div class="table-container">
     <table class="data-table">
       <thead><tr><th>Ticket</th><th>Category</th><th>Status</th><th>Last Updated</th><th>Actions</th></tr></thead>
@@ -21,7 +22,7 @@
         </tr>
         {{end}}
       {{else}}
-        <tr><td class="text-muted u-center card-pad" colspan="5">You have no support tickets.</td></tr>
+        <tr><td class="text-muted u-center card-pad" colspan="5">You have no support tickets yet. Our team is here if you need a hand.</td></tr>
       {{end}}
       </tbody>
     </table>

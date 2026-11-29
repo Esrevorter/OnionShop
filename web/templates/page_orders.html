@@ -3,11 +3,12 @@
 {{define "body"}}
 <section class="admin-layout">
   <div class="admin-header">
-    <h1>{{if .IsVendorView}}Incoming Orders{{else}}Order History{{end}}</h1>
-    <a href="/" class="btn-secondary">← Browse Marketplace</a>
+    <h1>{{if .IsVendorView}}Incoming Orders{{else}}Your Orders{{end}}</h1>
+    <a href="/" class="btn-secondary">← Back to marketplace</a>
   </div>
+  <p class="lede warm-lede">{{if .IsVendorView}}Every buyer order lands here, ready for you to manage.{{else}}Every order you've placed is tracked here, from payment to delivery.{{end}}</p>
   {{if not .Orders}}
-    <div class="empty-state">{{if .IsVendorView}}<p>No incoming orders yet.</p>{{else}}<p>You have no orders yet. <a href="/">Browse the marketplace</a>.</p>{{end}}</div>
+    <div class="empty-state">{{if .IsVendorView}}<p>No incoming orders yet. Once a buyer checks out, their order will appear here.</p>{{else}}<p>You haven't placed an order yet. <a href="/">Browse the marketplace</a> to find your first item.</p>{{end}}</div>
   {{else}}
   <div class="table-container">
     <table class="data-table">
@@ -20,7 +21,7 @@
           <td>{{if $.IsVendorView}}{{.CustomerName}}{{else}}{{.ShopName}}{{end}}</td>
           <td>{{fmtFiat .TotalUSDCents $.PreferredCurrency}}</td>
           <td><span class="badge {{statusBadge .Status}}">{{.Status}}</span></td>
-          <td><a href="/orders/{{.IDStr}}" class="button">{{if $.IsVendorView}}Manage{{else}}View / Pay{{end}}</a></td>
+          <td><a href="/orders/{{.IDStr}}" class="button">{{if $.IsVendorView}}Manage{{else}}View and pay{{end}}</a></td>
         </tr>
       {{end}}
       </tbody>
