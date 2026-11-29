@@ -96,3 +96,122 @@ Local tree reconciled against origin/main (aborted-run leftovers removed). Promp
 
 ## Order detail 404 root cause fixed
 GetOrderDetail customer branch scanned 11 destinations into a 10-column query (pgx error -> plain 404). Per-branch Scan restored; ShopName swap hack removed; order 404s now styled; duplicated checkout stock-decrement loop removed (double decrement bug). Verified live: buyer order detail 200.
+## Full functional audit (pre-mainnet ground truth)
+
+Target: https://10.152.152.11:8443  commit 0bd23b78cf8b  checks=81 failed=22 skipped=0
+
+| Area | Check | Result | Detail |
+|---|---|---|---|
+| auth | buyer login | OK | ok |
+| spider | buyer pages crawled | OK | n=54 |
+| spider | buyer no dead links | **FAIL** | [('/tickets/e87022ac-c689-454a-b3ab-b4442c9f72d2', 429), ('/tickets/5d44c4f4-751c-4dae-8aed-64c9767082de', 429), ('/tickets/ba3f7e2c-ce5f-43 |
+| spider | buyer no error banners | **FAIL** | ['/account/reviews'] |
+| spider | buyer role guards deny | OK | [('/vendor/fee', 403), ('/vendor/shipping', 403), ('/vendor/products', 403), ('/vendor/stats', 403)] |
+| auth | vendor login | OK | ok |
+| spider | vendor pages crawled | OK | n=42 |
+| spider | vendor no dead links | **FAIL** | [('/orders/251a8701-1ed8-4fb2-9dec-cc61dcb1cb11', 500), ('/orders/bdff9b8f-8292-4a9b-94ed-a1d7c6925756', 500), ('/orders/8b26c0ab-a212-41cf- |
+| spider | vendor no error banners | **FAIL** | ['/account/reviews'] |
+| spider | vendor role guards deny | OK | [] |
+| auth | admin login | OK | ok |
+| spider | admin pages crawled | OK | n=42 |
+| spider | admin no dead links | **FAIL** | [('/admin/orders', 500), ('/admin/tickets/', 404)] |
+| spider | admin no error banners | **FAIL** | ['/account/reviews'] |
+| spider | admin role guards deny | OK | [] |
+| auth | mod login | OK | ok |
+| spider | mod pages crawled | OK | n=25 |
+| spider | mod no dead links | **FAIL** | [('/vendor/fee', 403), ('/vendor/shipping', 403), ('/vendor/products', 403), ('/vendor/stats', 403)] |
+| spider | mod no error banners | **FAIL** | ['/account/reviews'] |
+| spider | mod role guards deny | OK | [] |
+| auth | buyer login | OK | ok |
+| catalog | product link present | OK | /product/58bdbc86-aaf9-4ace-86f0-17e571f44989 |
+| catalog | product page 200 | OK | 200 |
+| cart | add to cart | OK | 200 |
+| cart | cart shows item | OK | 200 |
+| checkout | GET mints captcha | OK | 200 |
+| checkout | place order | **FAIL** | 422 |
+| orders | list shows new order | OK | 251a8701-1ed8-4fb2-9dec-cc61dcb1cb11 |
+| orders | buyer detail 200 | OK | 200 |
+| orders | payment address shown | OK |  |
+| orders | state guard blocks release | OK |  |
+| orders | state guard blocks ship | OK |  |
+| orders | state guard blocks extend | OK |  |
+| messages | start order thread | **FAIL** | 429 |
+| messages | inbox 200 | OK | 200 |
+| tickets | create ticket | **FAIL** | form not found: /tickets |
+| tickets | list shows ticket | OK |  |
+| tickets | detail 200 | **FAIL** | 429 |
+| account | page 200 | OK | 200 |
+| security | private PGP key rejected | OK | CRITICAL if accepted |
+| currency | EUR switch renders | OK |  |
+| catalog | search 200 | OK | 200 |
+| security | CSRF-less POST refused | OK | 403 |
+| auth | vendor login | OK | ok |
+| vendor | shipping page 200 | OK | 200 |
+| vendor | shipping option created | OK |  |
+| vendor | product form 200 | OK | 200 |
+| vendor | listing created | **FAIL** |  |
+| vendor | listing published | **FAIL** | form not found: /publish |
+| vendor | incoming orders 200 | OK | 200 |
+| vendor | order detail 200 | **FAIL** | 500 |
+| vendor | PGP ciphertext present | **FAIL** |  |
+| vendor | ship guarded pre-payment | OK |  |
+| vendor | wallet 200 | OK | 200 |
+| vendor | withdraw form present | **FAIL** |  |
+| vendor | withdrawal request accepted | **FAIL** | form not found: /wallet/withdraw |
+| vendor | stats 200 | OK | 200 |
+| vendor | PGP public key stored | OK |  |
+| vendor | PGP replace accepted | **FAIL** |  |
+| auth | admin login | OK | ok |
+| admin | /admin 200 | OK | 200 |
+| admin | /admin/vendors 200 | OK | 200 |
+| admin | /admin/users 200 | OK | 200 |
+| admin | /admin/withdrawals 200 | OK | 200 |
+| admin | /admin/tickets 200 | OK | 200 |
+| admin | /admin/disputes 200 | OK | 200 |
+| admin | /admin/audit 200 | OK | 200 |
+| admin | /admin/orders 200 | **FAIL** | 500 |
+| admin | /admin/settings 200 | OK | 200 |
+| admin | withdrawal review controls | **FAIL** |  |
+| admin | payout NOT executed | OK | read-only audit |
+| admin | fee settable | OK |  |
+| auth | mod login | OK | ok |
+| mod | /disputes 200 | OK | 200 |
+| mod | /tickets 200 | OK | 200 |
+| mod | /admin/users denied | OK | 403 |
+| mod | /admin/withdrawals denied | OK | 403 |
+| mod | /admin/settings denied | OK | 403 |
+| infra | nginx /health 200 | OK | 200 |
+| infra | shop.css served | OK | 200 |
+| infra | no unhealthy containers | **FAIL** |  |
+
+### Broken / needs fixing before XMR production
+
+- [spider] buyer no dead links — [('/tickets/e87022ac-c689-454a-b3ab-b4442c9f72d2', 429), ('/tickets/5d44c4f4-751c-4dae-8aed-64c9767082de', 429), ('/tickets/ba3f7e2c-ce5f-438c-b87f-06099e92ee9b', 429), ('/tickets/9f7e5f31-609c-4dff-b561-6d85f89c5349', 429), ('/messages/start?order=251a8701-1ed8-4fb2-9dec-cc61dcb1cb11', 429)]
+- [spider] buyer no error banners — ['/account/reviews']
+- [spider] vendor no dead links — [('/orders/251a8701-1ed8-4fb2-9dec-cc61dcb1cb11', 500), ('/orders/bdff9b8f-8292-4a9b-94ed-a1d7c6925756', 500), ('/orders/8b26c0ab-a212-41cf-88bb-f0657040ee7a', 500), ('/orders/e84892b6-5285-49c1-954b-d3d95e788339', 500), ('/orders/9b0c814d-098e-46ab-92a4-6b396c3ac383', 500), ('/orders/cb652247-7a6a-4edc-98a3-6e5ee4163667', 500), ('/orders/3148c845-7d4f-4d72-8ca0-30093340f950', 500), ('/orders/3ebad3d2-c6c5-42d2-a49b-e1c79ca3b717', 500)]
+- [spider] vendor no error banners — ['/account/reviews']
+- [spider] admin no dead links — [('/admin/orders', 500), ('/admin/tickets/', 404)]
+- [spider] admin no error banners — ['/account/reviews']
+- [spider] mod no dead links — [('/vendor/fee', 403), ('/vendor/shipping', 403), ('/vendor/products', 403), ('/vendor/stats', 403)]
+- [spider] mod no error banners — ['/account/reviews']
+- [checkout] place order — 422
+- [messages] start order thread — 429
+- [tickets] create ticket — form not found: /tickets
+- [tickets] detail 200 — 429
+- [vendor] listing created — 
+- [vendor] listing published — form not found: /publish
+- [vendor] order detail 200 — 500
+- [vendor] PGP ciphertext present — 
+- [vendor] withdraw form present — 
+- [vendor] withdrawal request accepted — form not found: /wallet/withdraw
+- [vendor] PGP replace accepted — 
+- [admin] /admin/orders 200 — 500
+- [admin] withdrawal review controls — 
+- [infra] no unhealthy containers — 
+
+### Untested (requires real settlement / ceremony)
+
+- On-chain payment detection, over/under-payment review, auto-release cron: need funded testnet/stagenet transfers.
+- Withdrawal payout execution: deliberately not exercised (moves funds).
+- 2FA enrolment, role changes, last-admin guards: deliberately not exercised (identity risk).
+- Mainnet view-only wallet ceremony + backup restore drill: PRODUCTION_READINESS.md gates.
