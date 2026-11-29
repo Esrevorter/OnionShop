@@ -11,7 +11,7 @@
         {{range .Orders}}
         <tr>
           <td><code>{{.IDStr}}</code></td>
-          <td>{{.Buyer}}</td>
+          <td>{{.Customer}}</td>
           <td>{{.Vendor}}</td>
           <td>{{fmtFiat .TotalUSD $.PreferredCurrency}}</td>
           <td><span class="badge {{statusBadge .Status}}">{{.Status}}</span></td>

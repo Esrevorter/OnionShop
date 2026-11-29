@@ -4,10 +4,10 @@
 <section class="admin-layout">
   <div class="admin-header">
     <h1>Your Wallet</h1>
-    {{if .VendorState}}<span class="badge badge-success">Approved Vendor</span>{{else}}<span class="badge badge-muted">Buyer Account</span>{{end}}
+    {{if .IsVendor}}<span class="badge badge-success">Approved Vendor</span>{{else}}<span class="badge badge-muted">Buyer Account</span>{{end}}
   </div>
 
-  {{if .VendorState}}
+  {{if .IsVendor}}
   <div class="admin-grid">
     <div class="stat-card">
       <div class="stat-label">Available Balance</div>

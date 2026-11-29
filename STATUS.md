@@ -215,3 +215,46 @@ Target: https://10.152.152.11:8443  commit 0bd23b78cf8b  checks=81 failed=22 ski
 - Withdrawal payout execution: deliberately not exercised (moves funds).
 - 2FA enrolment, role changes, last-admin guards: deliberately not exercised (identity risk).
 - Mainnet view-only wallet ceremony + backup restore drill: PRODUCTION_READINESS.md gates.
+## Spider-findings fix pass (ground truth verified)
+
+Fixed: order-detail/admin-orders template field names; wallet IsVendor gate; reviews no-vendor aggregation; StripSlashes; monerod bash healthcheck.
+
+| Area | Check | Result | Detail |
+|---|---|---|---|
+| auth | buyer login | OK | ok |
+| spider | buyer no dead links | OK | [] |
+| spider | buyer no error banners | OK | [] |
+| spider | buyer rate-limits respected | OK | 429 on 0 fast hits (expected) |
+| auth | vendor login | OK | ok |
+| spider | vendor no dead links | OK | [] |
+| spider | vendor no error banners | OK | [] |
+| spider | vendor rate-limits respected | OK | 429 on 0 fast hits (expected) |
+| auth | admin login | OK | ok |
+| spider | admin no dead links | OK | [] |
+| spider | admin no error banners | **FAIL** | [('/vendor/products', 'no approved vendor profile on this account')] |
+| spider | admin rate-limits respected | OK | 429 on 0 fast hits (expected) |
+| auth | mod login | OK | ok |
+| spider | mod no dead links | OK | [] |
+| spider | mod no error banners | OK | [] |
+| spider | mod rate-limits respected | OK | 429 on 0 fast hits (expected) |
+| auth | buyer login | OK | ok |
+| checkout | place order | **FAIL** | Insufficient stock for Demo listing. Please reduce quantity. |
+| orders | buyer detail 200 | OK | 200 |
+| reviews | no error banner | OK |  |
+| tickets | create ticket | OK |  |
+| auth | vendor login | OK | ok |
+| vendor | order detail 200 | OK | 200 |
+| vendor | PGP ciphertext present | OK |  |
+| vendor | withdraw form present | OK |  |
+| vendor | withdrawal request | **FAIL** | invalid withdrawal amount: empty amount |
+| auth | admin login | OK | ok |
+| admin | orders 200 | OK | 200 |
+| admin | trailing slash tolerated | OK | 200 |
+| admin | review controls or empty queue | OK |  |
+| infra | no unhealthy containers | OK |  |
+
+### Still open
+
+- [spider] admin no error banners — [('/vendor/products', 'no approved vendor profile on this account')]
+- [checkout] place order — Insufficient stock for Demo listing. Please reduce quantity.
+- [vendor] withdrawal request — invalid withdrawal amount: empty amount

@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -388,7 +389,29 @@ func (a *App) handleReviewList(w http.ResponseWriter, r *http.Request) {
 	}
 	handle := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vendor")))
 	if handle == "" {
-		data.Error = "pick a vendor to review"
+		// No filter: aggregate reviewable lines across every vendor this buyer
+		// has ordered from, instead of erroring on a page the nav links to bare.
+		var lines []ReviewRecord
+		if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
+			rows, qerr := pool.Query(ctx, `SELECT DISTINCT lower(u.username) FROM orders o JOIN vendors v ON v.id=o.vendor_id JOIN users u ON u.id=v.user_id WHERE o.customer_id=$1`, uid)
+			if qerr == nil {
+				var handles []string
+				for rows.Next() {
+					var h string
+					if rows.Scan(&h) == nil { handles = append(handles, h) }
+				}
+				rows.Close()
+				for _, h := range handles {
+					prof, perr := a.vendor.CatalogGetVendorByUsername(ctx, h)
+					if perr != nil || prof == nil { continue }
+					if ls, lerr := a.vendor.CatalogReviewableLines(ctx, uid, prof.ID); lerr == nil {
+						lines = append(lines, ls...)
+					}
+				}
+			}
+		}
+		data.Reviews = lines
+		if data.Captcha = a.newChallenge(w, r, reviewPurpose); data.Captcha == nil { return }
 		a.renderAs(w, "reviews", http.StatusOK, data)
 		return
 	}
