@@ -258,3 +258,6 @@ Fixed: order-detail/admin-orders template field names; wallet IsVendor gate; rev
 - [spider] admin no error banners — [('/vendor/products', 'no approved vendor profile on this account')]
 - [checkout] place order — Insufficient stock for Demo listing. Please reduce quantity.
 - [vendor] withdrawal request — invalid withdrawal amount: empty amount
+
+## Login loop for new accounts fixed
+page_login.html gated the password stage on .PersonalPhrase; phrase-less new accounts re-rendered step 1 forever. Now gated on .LoginUsername (step-1 completion) with a conditional phrase notice. Verified: fresh register -> step1 shows password field -> step2 -> /account 200; existing logins unaffected.
