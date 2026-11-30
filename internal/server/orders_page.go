@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"time"
 	"fmt"
 	"log"
 	"net/http"
@@ -227,6 +228,7 @@ func (a *App) registerOrderRoutes(r chi.Router) {
 	anyUser := a.RequireRole("customer", "vendor", "mod", "admin")
 	r.Method(http.MethodGet, "/orders", anyUser(http.HandlerFunc(a.renderOrdersPage)))
 	r.Method(http.MethodGet, "/orders/{id}", anyUser(http.HandlerFunc(a.handleOrderDetail)))
+	r.Method(http.MethodGet, "/orders/{id}/pay", anyUser(http.HandlerFunc(a.handlePayPage)))
 }
 
 // getOrderDetailPrivileged lets moderators/administrators open any order.
@@ -257,4 +259,46 @@ func getOrderDetailPrivileged(ctx context.Context, pool *pgxpool.Pool, orderID p
 		irows.Close()
 	}
 	return &o, nil
+}
+
+// PayData drives the dedicated payment page: countdown, outstanding balance,
+// and the per-order subaddress, so buyers never hunt inside a collapsed block.
+type PayData struct {
+	AuthData
+	Order              OrderView
+	Remaining          string
+	Expires            string
+	OutstandingPiconero int64
+}
+
+func (a *App) handlePayPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid := CurrentUserID(ctx, a.sm)
+	role := CurrentRole(ctx, a.sm)
+	pool, ok := a.deps.Pool.(*pgxpool.Pool)
+	if !ok { writeGenericError(w); return }
+	cuid, ok := parseUUID(uid)
+	if !ok { http.Redirect(w, r, "/login", http.StatusSeeOther); return }
+	oid, err := parseUUIDParam(r, "id")
+	if err != nil { a.renderErrorPage(w, r, http.StatusNotFound, "That order link does not look right."); return }
+	order, err := GetOrderDetail(ctx, pool, oid, cuid, role == "vendor" || role == "admin")
+	if err != nil && (role == "admin" || role == "mod") {
+		order, err = getOrderDetailPrivileged(ctx, pool, oid)
+	}
+	if err != nil { a.renderErrorPage(w, r, http.StatusNotFound, "We could not find that order in your account."); return }
+	data := PayData{AuthData: a.baseData(r), Order: *order}
+	if ct, perr := time.Parse("2006-01-02 15:04", order.CreatedAt); perr == nil {
+		exp := ct.Add(12 * time.Hour)
+		data.Expires = exp.Format("2006-01-02 15:04") + " UTC"
+		rem := time.Until(exp)
+		if rem < 0 { rem = 0 }
+		data.Remaining = fmt.Sprintf("%dh %02dm", int(rem.Hours()), int(rem.Minutes())%60)
+	}
+	var paid int64
+	for _, col := range []string{"paid_piconero", "observed_piconero", "xmr_paid_piconero"} {
+		if e := pool.QueryRow(ctx, "SELECT COALESCE("+col+",0) FROM orders WHERE id=$1", oid).Scan(&paid); e == nil { break }
+	}
+	data.OutstandingPiconero = order.XmrPiconero - paid
+	if data.OutstandingPiconero < 0 { data.OutstandingPiconero = 0 }
+	a.renderAs(w, "pay", http.StatusOK, data)
 }

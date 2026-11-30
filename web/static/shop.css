@@ -447,3 +447,7 @@ footer a{color:var(--text-dim)}
 }
 
 .warm-lede{color:var(--text-dim,#9fb8a9);margin:0 0 12px;font-size:.95rem}
+
+.pay-card{max-width:760px}
+.pay-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:12px}
+.pay-count{font-family:ui-monospace,Menlo,Consolas,monospace;color:#ffc857}

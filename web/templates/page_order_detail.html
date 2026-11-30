@@ -33,6 +33,7 @@
         <div class="u-mt-1">
           Send exactly <strong>{{fmtXMR .Order.XmrPiconero}} XMR</strong> <span class="muted">(≈ {{fmtFiat .Order.TotalUSDCents $.PreferredCurrency}})</span> to:<br>
           <code class="crypto" title="Click to select, then copy">{{.Order.XmrAddress}}</code>
+          <a class="button u-mt-half" href="/orders/{{.Order.IDStr}}/pay">Open payment page (time left &amp; outstanding)</a>
           <span class="muted">Click the address to select it, then copy it into your wallet. Send exactly the amount shown — no more, no less.</span>
           {{if .Order.XmrPaymentID}}<span class="muted">Payment reference: {{.Order.XmrPaymentID}}</span><br>{{end}}
           <span class="muted">We detect your payment automatically after 3 confirmations. Please pay within 12 hours, after which the order expires.</span><br>

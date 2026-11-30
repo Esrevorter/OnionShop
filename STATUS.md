@@ -39,3 +39,6 @@
 - [checkout] place order — Insufficient stock for Demo listing. Please reduce quantity.
 - [orders] dispute guarded pre-escrow — 
 - [infra] unhealthy containers — onionshop-monerod-1
+
+## Dedicated payment page
+/orders/{id}/pay: server-computed 12h countdown, outstanding piconero (invoice minus observed paid), copy-select subaddress, payment reference, status badge, 30s meta-refresh (no JS). Linked from the order payment block. Rehearsal shipping radios now override empty form values.
