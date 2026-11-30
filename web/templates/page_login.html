@@ -9,8 +9,8 @@
     <h2>Account access</h2>
     {{template "friction" .}}
     <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
-    {{if .PersonalPhrase}}
-    <div class="notice"><strong>Your personal phrase</strong><br>{{.PersonalPhrase}}<br>If this is not your phrase, do not enter your password — leave and report the address.</div>
+    {{if .LoginUsername}}
+    {{if .PersonalPhrase}}<div class="notice"><strong>Your personal phrase</strong><br>{{.PersonalPhrase}}<br>If this is not your phrase, do not enter your password — leave and report the address.</div>{{else}}<div class="notice"><strong>No personal phrase yet</strong><br>This account has not set one yet. You can add it under Settings &amp; Security after signing in.</div>{{end}}
     <label for="login-username">Username</label><input id="login-username" type="text" name="username" maxlength="32" autocomplete="username" value="{{.LoginUsername}}" readonly>
     <label for="login-password">Password</label><input id="login-password" type="password" name="password" maxlength="128" autocomplete="current-password" required autofocus>
     <div class="form-actions"><button type="submit">Sign in</button><a href="/login">Start over</a></div>
