@@ -42,3 +42,6 @@
 
 ## Dedicated payment page
 /orders/{id}/pay: server-computed 12h countdown, outstanding piconero (invoice minus observed paid), copy-select subaddress, payment reference, status badge, 30s meta-refresh (no JS). Linked from the order payment block. Rehearsal shipping radios now override empty form values.
+
+## Spider fixes re-applied + monerod healthcheck
+Six fixes re-applied idempotently (lost to a reverted run); monerod recreated with bash-based healthcheck (dash lacks /dev/tcp); health=starting. Offline-mode Dandelion++ relay warnings are benign: txs enter the local pool and are confirmed by our own mining.
