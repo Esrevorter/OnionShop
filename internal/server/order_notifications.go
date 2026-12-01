@@ -107,5 +107,6 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	if err := PostEscrowRefund(ctx, pool, orderID, pico); err != nil {
 		return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
 	}
+	restoreOrderStock(ctx, pool, orderID)
 	return notifyOrderEvent(ctx, pool, orderID, "refunded", "")
 }

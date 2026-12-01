@@ -27,11 +27,12 @@ func RunOrderCron(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 	}
 	for _, id := range toCancel {
-		_, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', cancelled_at=now(), updated_at=now() WHERE id=$1`, id)
+		_, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', cancelled_at=now(), updated_at=now() WHERE id=$1 AND status='awaiting_payment'`, id)
 		if err != nil {
 			log.Printf("server: auto-cancel order %s failed: %v", uuidString(id), err)
 			continue
 		}
+		restoreOrderStock(ctx, pool, id)
 		_ = notifyOrderEvent(ctx, pool, id, "cancelled", "")
 		log.Printf("server: auto-cancelled order %s (payment timeout)", uuidString(id))
 	}
@@ -50,12 +51,16 @@ func RunOrderCron(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 	}
 	for _, id := range toRefund {
-		_, err := pool.Exec(ctx, `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1`, id)
-		if err != nil {
-			log.Printf("server: auto-refund order %s failed: %v", uuidString(id), err)
+		// Money first: a failed broadcast must leave the order in escrow so the
+		// next cron pass retries, never a "refunded" row with no funds returned.
+		if err := refundOrder(ctx, pool, NewMoneroProvider(), id); err != nil {
+			log.Printf("server: auto-refund order %s failed (will retry): %v", uuidString(id), err)
 			continue
 		}
-		_ = refundOrder(ctx, pool, NewMoneroProvider(), id)
+		if _, err := pool.Exec(ctx, `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1 AND status='in_escrow'`, id); err != nil {
+			log.Printf("server: auto-refund state write failed for order %s: %v", uuidString(id), err)
+			continue
+		}
 		log.Printf("server: auto-refunded order %s (no-ship)", uuidString(id))
 	}
 
@@ -80,12 +85,16 @@ func RunOrderCron(ctx context.Context, pool *pgxpool.Pool) error {
 			log.Printf("server: skipping auto-release for order %s (open dispute)", uuidString(rel.id))
 			continue
 		}
-		_, err := pool.Exec(ctx, `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1`, rel.id)
-		if err != nil {
+		// Credit the vendor BEFORE flipping state; idempotent ledger keys make a
+		// retry safe, whereas a discarded error silently unpaid the vendor.
+		if err := PostEscrowRelease(ctx, pool, rel.vid, rel.id, rel.pico); err != nil {
+			log.Printf("server: auto-release ledger post failed for order %s (will retry): %v", uuidString(rel.id), err)
+			continue
+		}
+		if _, err := pool.Exec(ctx, `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1 AND status='shipped'`, rel.id); err != nil {
 			log.Printf("server: auto-release order %s failed: %v", uuidString(rel.id), err)
 			continue
 		}
-		_ = PostEscrowRelease(ctx, pool, rel.vid, rel.id, rel.pico)
 		_ = notifyOrderEvent(ctx, pool, rel.id, "released", "Auto-released after inspection window.")
 		log.Printf("server: auto-released order %s", uuidString(rel.id))
 	}

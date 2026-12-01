@@ -174,7 +174,7 @@ WHERE id = $1 AND vendor_id = $2 AND status <> 'removed'
 RETURNING id`
 
 	qCatalogReviewableLines = `SELECT oi.id, oi.product_id, oi.product_title, oi.qty,
-       o.status, o.updated_at,
+       o.status, COALESCE(o.released_at, o.updated_at),
        r.id IS NOT NULL,
        COALESCE(r.rating, 0),
        COALESCE(r.body, ''),
@@ -185,11 +185,11 @@ JOIN public.products p     ON p.id = oi.product_id
 JOIN public.vendors v      ON v.id = o.vendor_id
 LEFT JOIN public.reviews r ON r.order_item_id = oi.id AND r.reviewer_id = $1
 WHERE o.customer_id = $1 AND v.id = $2
-  AND o.status IN ('shipped', 'released')
+  AND o.status = 'released'
 ORDER BY o.created_at DESC`
 
 	qCatalogReviewLineContext = `SELECT o.customer_id, o.status,
-       (now() - o.updated_at) <= ($2::bigint * interval '1 hour')
+       (now() - COALESCE(o.released_at, o.updated_at)) <= ($2::bigint * interval '1 hour')
 FROM public.order_items oi
 JOIN public.orders o   ON o.id = oi.order_id
 JOIN public.products p ON p.id = oi.product_id
@@ -461,7 +461,7 @@ func (s *PGCatalogStore) CatalogSubmitReview(ctx context.Context, reviewerID pgt
 	if uuidString(ownerID) != uuidString(reviewerID) {
 		return ErrNotFound
 	}
-	if status != "shipped" && status != "released" {
+	if status != "released" {
 		return ErrNotFound
 	}
 	if !within {

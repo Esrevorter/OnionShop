@@ -51,3 +51,6 @@ Skips:
 
 ## Money-before-state pass (step 1)
 Withdrawal payout now claims the state transition first (serialised, terminal-guarded) so duplicate POSTs cannot double-pay; the claim is reverted only when nothing was broadcast. Admin force-cancel refunds escrowed funds instead of stranding them. Buyer cancel refunds before flipping state. Dispute resolution settles money (vendor credit / buyer refund) before recording the decision — notifyOrderEvent only writes messages and never credited anyone. refundOrder no longer ledgers or announces a refund when the broadcast failed, and never re-broadcasts an existing refund_tx. /disputes/{id} renders the real template with reason, evidence, reply form and moderator decision.
+
+## Semantics pass (step 2)
+Order cron now settles money before state: auto-refund only flips to refunded after a successful broadcast+ledger, auto-release credits the vendor before flipping (errors logged and retried next pass). Migration 0026 adds orders.stock_restored; restoreOrderStock claims the flag and increments stock in one transaction, called on refund and on payment-timeout cancellation, fixing the inventory leak from expired orders. Reviews are gated on released orders only and the 7-day window is measured from released_at rather than updated_at.
