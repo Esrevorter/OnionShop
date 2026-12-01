@@ -15,7 +15,7 @@
     <p class="muted">Sold by <a href="/u/{{.VendorUsername}}">@{{.VendorUsername}}</a>{{if .Eta}} · {{.Eta}} dispatch{{end}}{{if $.ShipsFrom}} · ships from {{$.ShipsFrom}}{{end}}{{if and $.ShipsFrom $.ShippingFromCents}} · {{end}}{{if $.ShippingFromCents}}shipping from {{fmtFiat $.ShippingFromCents $.PreferredCurrency}}{{end}}</p>
     <div class="description">{{inertURL .Description}}</div>
     <aside class="price-panel">
-      <p class="eyebrow">Price</p>
+      
       <p class="price-large">{{fmtFiat .PriceUSDCents $.PreferredCurrency}}</p>
       {{if ne $.PreferredCurrency "USD"}}<p class="muted price-reference">≈ {{fmtUSD .PriceUSDCents}} USD</p>{{end}}
       <p>{{if gt .Stock 0}}In stock: {{.Stock}}{{else}}Currently out of stock{{end}}</p>

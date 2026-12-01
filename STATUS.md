@@ -29,3 +29,6 @@ StorefrontProduct carries rating/count/stars/tier; DecorateProducts fills them w
 
 ## Anonymous homepage 500 fixed + execution guard
 The card-rep snippet was inserted into page_catalog_home.html's TopVendors range (TopVendorRow lacks reputation fields), so "/" 500'd for everyone including logged-out visitors; the real grid (partial_products.html) was already correct. Removed the misplaced span and added TestCatalogTemplatesExecuteWithReputation, which EXECUTES catalog_home/search/category/shop with populated slices — parse-only tests cannot catch wrong-struct field references. Anonymous smoke checks (/, /search, /help, /login, /register, /static) added to the verification step.
+
+## Duplicated page copy removed
+The messages intro was rendered twice (page paragraph repeating copy already supplied by the layout/handler). Removed the duplicate, swept every template for adjacent identical paragraphs and layout-owned copy, and added TestNoDuplicatedIntroCopy so the class fails at test time rather than in the browser. Verified live: /messages intro appears exactly once; messages/orders/disputes/tickets/account/wallet render 200 with no duplicated paragraphs; anonymous /, /help, /login, /register still 200.
