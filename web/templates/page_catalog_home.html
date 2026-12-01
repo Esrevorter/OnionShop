@@ -37,8 +37,7 @@
   <div class="section-heading"><h2 id="vendor-title">Community favorites</h2><span class="muted">Based on completed sales</span></div>
   <ol class="vendor-list">
   {{range .TopVendors}}
-    <li class="vendor-row"><span class="rank">{{.Rank}}</span><div><strong>{{.ShopName}}</strong><div class="muted"><a href="/u/{{.VendorUsername}}">@{{.VendorUsername}}</a>
-            <span class="card-rep"><span class="star-row">{{.VendorStars}}</span>{{if .VendorRatingCount}} {{printf "%.1f" .VendorRating}} ({{.VendorRatingCount}}){{end}} · <span class="tier-badge" data-level="{{.VendorTierLevel}}">{{.VendorTierName}}</span></span>{{if .Eta}} · {{.Eta}} dispatch{{end}}</div></div><span class="vendor-rating">{{printf "%.2f" .AvgRating}}/5 · {{.SalesCount}} sales</span></li>
+    <li class="vendor-row"><span class="rank">{{.Rank}}</span><div><strong>{{.ShopName}}</strong><div class="muted"><a href="/u/{{.VendorUsername}}">@{{.VendorUsername}}</a>{{if .Eta}} · {{.Eta}} dispatch{{end}}</div></div><span class="vendor-rating">{{printf "%.2f" .AvgRating}}/5 · {{.SalesCount}} sales</span></li>
   {{end}}
   </ol>
 </section>

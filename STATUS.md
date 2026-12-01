@@ -26,3 +26,6 @@ Skips:
 
 ## Marketplace cards show vendor reputation
 StorefrontProduct carries rating/count/stars/tier; DecorateProducts fills them with a per-vendor cache (one query pair per shop per page). Card line inserted after the shop link in home/search/category/shop grids. Skips: page_search.html (no /u/ anchor), page_vendor_products.html (no /u/ anchor)
+
+## Anonymous homepage 500 fixed + execution guard
+The card-rep snippet was inserted into page_catalog_home.html's TopVendors range (TopVendorRow lacks reputation fields), so "/" 500'd for everyone including logged-out visitors; the real grid (partial_products.html) was already correct. Removed the misplaced span and added TestCatalogTemplatesExecuteWithReputation, which EXECUTES catalog_home/search/category/shop with populated slices — parse-only tests cannot catch wrong-struct field references. Anonymous smoke checks (/, /search, /help, /login, /register, /static) added to the verification step.
