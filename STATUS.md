@@ -3,19 +3,19 @@
 
 | escrow wallet | OK | 9vAT5QTxbQ3dW8dz... |
 | payer wallet | OK | A2oRoKDoW37687Fg... |
-| payer funded | OK | unlocked=2054000000000 |
+| payer funded | OK | unlocked=1318000000000 |
 | buyer login | OK | ok |
 | product | OK | /product/58bdbc86-aaf9-4ace-86f0-17e571f44989 |
 | checkout | OK | 200 |
 | pay page | OK | 200 |
-| invoice | OK | 733333000000 piconero -> Bgi53jnmsRj6haec... |
-| mining active | OK | height=84749 |
-| payer broadcast | OK | 7de0c7fe908781f5 |
+| invoice | OK | 733333000000 piconero -> BcWYenmEEMCVjkZ3... |
+| mining active | OK | height=111800 |
+| payer broadcast | OK | c0627706ff4e4540 |
 | payer records spend | OK | THIS is the assertion that catches misrouting |
-| payer conf>=4 | OK | conf=126 |
+| payer conf>=4 | OK | conf=160 |
 | poller -> in_escrow | OK | status=in_escrow |
 | vendor login | OK | ok |
 | shipped | OK |  |
 | released | OK |  |
-| vendor ledger credited | OK | 2199999000000 piconero |
+| vendor ledger credited | OK | 2933332000000 piconero |
 | withdrawal requested | **FAIL** |  |
