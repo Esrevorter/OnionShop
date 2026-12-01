@@ -84,6 +84,7 @@ type AuthData struct {
 	BackupCodes     []string
 	ShipsFrom       string
 	ShipsFromOptions []string
+	MyTier TierInfo
 }
 
 type UserRecord struct {
@@ -1145,6 +1146,7 @@ var templateFuncs = template.FuncMap{
 		return template.HTML(strings.Join(out, " "))
 	},
 	"split": strings.Split,
+	"fmtStars": fmtStars,
 	"mul": func(a, b int64) int64 { return a * b },
 	// barHeightPct scales a raw count to a 0-100 percentage for the CSS-only
 	// stats charts in web/static/shop.css (no JavaScript). max<=0 collapses bars.
@@ -1271,6 +1273,18 @@ func (a *App) baseData(r *http.Request) AuthData {
 		}
 	}
 
+	// Reputation tier: buyer spend, or settled sales for vendors.
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok && uidStr != "" {
+		if u, ok := parseUUID(uidStr); ok {
+			d.MyTier = BuyerTierForUser(ctx, pool, u)
+			if role == "vendor" {
+				var vid pgtype.UUID
+				if err := pool.QueryRow(ctx, `SELECT id FROM vendors WHERE user_id=$1`, u).Scan(&vid); err == nil {
+					d.MyTier = VendorTierForVendor(ctx, pool, vid)
+				}
+			}
+		}
+	}
 	return d
 }
 

@@ -19,3 +19,7 @@
 | released | OK |  |
 | vendor ledger credited | OK | 2933332000000 piconero |
 | withdrawal requested | **FAIL** |  |
+
+## Ratings (7-day) + tiers, docs reconciled
+Static class tokens (contract strips actions) with data-level styling; store/handler/copy window 7d; tiers computed from released orders; README/PRODUCTION_READINESS/AUDIT/TASKS reconciled (balance_sat wording, health endpoint note, tier docs).
+Skips: 

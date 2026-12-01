@@ -17,4 +17,9 @@
 {{else}}
 <p><a href="/login">Log in</a> to message this vendor.</p>
 {{end}}
+  <div class="auth-card u-mt-2 tier-card">
+    <h2>Shop reputation</h2>
+    <p class="lede"><span class="star-row">{{.ShopStars}}</span> {{if .ShopRatingCount}}{{printf "%.1f" .ShopRating}} / 5 · {{.ShopRatingCount}} ratings{{else}}No ratings yet{{end}}</p>
+    <p class="form-help">{{.ShopTier.Name}} vendor · level {{.ShopTier.Level}} · {{fmtXMR .ShopTier.TotalPico}} XMR settled</p>
+  </div>
 {{end}}

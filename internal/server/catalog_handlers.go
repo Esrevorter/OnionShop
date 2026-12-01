@@ -34,6 +34,10 @@ type CatalogData struct {
 	ShopHandle   string
 	ShipsFrom          string
 	ShippingFromCents  int64
+	ShopTier TierInfo
+	ShopRating float64
+	ShopRatingCount int64
+	ShopStars string
 }
 
 
@@ -289,6 +293,11 @@ func (a *App) handleShopPage(w http.ResponseWriter, r *http.Request) {
 	data.Products = own
 	if data.Captcha = a.newChallenge(w, r, messagePurpose); data.Captcha == nil {
 		return
+	}
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
+		data.ShopTier = VendorTierForVendor(r.Context(), pool, v.ID)
+		data.ShopRating, data.ShopRatingCount = VendorRating(r.Context(), pool, v.ID)
+		data.ShopStars = fmtStars(data.ShopRating)
 	}
 	a.renderCatalog(w, r, "shop", http.StatusOK, data)
 }

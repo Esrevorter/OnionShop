@@ -71,7 +71,8 @@
           <summary>Account</summary>
           <div class="nav-menu">
             {{if .PersonalPhrase}}<span class="phrase-badge" title="Your anti-phishing phrase">✓ {{.PersonalPhrase}}</span>{{end}}
-            <a href="/account">Settings &amp; Security</a>
+            {{if .IsSignedIn}}<span class="tier-badge" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier">{{.MyTier.Name}}</span>{{end}}
+    <a href="/account">Settings &amp; Security</a>
             {{if not (or .IsAdmin .IsVendor)}}<a href="/wallet">Wallet</a>{{end}}
             <a href="/disputes">Disputes</a>
             <a href="/tickets">Support Tickets</a>

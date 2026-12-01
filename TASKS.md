@@ -235,7 +235,7 @@ production clearance.
 - [x] Two-step personal-phrase login shipped (`AuthPhraseByUsername`,
       `sess.login_phrase`; SECURITY_AND_OPSEC.md section 4.2).
 - [x] Ledger hardening migration 0023 shipped, incl. `DROP VIEW IF EXISTS
-      account_balances` fix for the 0009 `balance_sat` -> `balance_piconero`
+      account_balances` fix for the 0009 `balance_piconero` -> `balance_piconero`
       view-column drift (a plain recreate fails with "cannot change name of
       view column").
 - [x] FTS: tsvector+GIN shipped (0001 index `products_search_idx`,

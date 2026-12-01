@@ -132,3 +132,13 @@ Two choices are closed and enforced repo-wide — see [docs/DECISIONS.md](docs/D
   No SPKI/certificate pinning, no CA-issued certificates, no HSTS.
 - **ADR-002 Settlement:** in-house `monero-wallet-rpc` JSON-RPC client against
   our own `monerod`. No BTCPay, no MoneroPay. Polling only, never webhooks.
+
+## Reputation: ratings and tiers
+
+- **Vendor ratings** — buyers rate a shop 1–5 from `/account/reviews` after an
+  order settles; ratings stay **editable for 7 days** (`ReviewEditWindow`). The
+  shop page shows mean stars and rating count.
+- **Tiers** — computed from *settled* (`released`) order value: buyer spend and
+  vendor settled sales. Newcomer → Bronze (0.25 XMR) → Silver (1) → Gold (5) →
+  Platinum (25) → Diamond (100). Header badge + account progress card; vendors
+  also show a shop tier. No migration: read-only aggregates.

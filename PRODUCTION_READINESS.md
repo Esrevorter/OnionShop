@@ -43,7 +43,7 @@ sudo ./install/install.sh --dev                  # bootstrap Docker, secrets, de
 sudo ./install/install.sh --onion <host>.onion   # real onion SAN certificate
 ./install/install.sh --check-only                # preflight, no side effects
 ```
-The installer is idempotent and applies db/migrations/*.up.sql in order with a schema_migrations ledger. Migration 0023 begins with DROP VIEW IF EXISTS account_balances; so it applies cleanly on databases whose view still carries the pre-0009 balance_sat column name (Postgres refuses CREATE OR REPLACE VIEW when a column name changes); it also backfills unbalanced historical ledger rows before installing the double-entry constraint trigger. Where /tmp is noexec (Whonix), export GOTMPDIR=$HOME/.gotmp before go test. A green preview stack is not production clearance.
+The installer is idempotent and applies db/migrations/*.up.sql in order with a schema_migrations ledger. Migration 0023 begins with DROP VIEW IF EXISTS account_balances; so it applies cleanly on databases whose view still carries the pre-0009 balance_piconero column name (Postgres refuses CREATE OR REPLACE VIEW when a column name changes); it also backfills unbalanced historical ledger rows before installing the double-entry constraint trigger. Where /tmp is noexec (Whonix), export GOTMPDIR=$HOME/.gotmp before go test. A green preview stack is not production clearance.
 
 ## Deploying updates with deploy.py
 
@@ -55,3 +55,17 @@ absent), `docker compose up -d --build`, and health verification against `/healt
 `--no-pull`, `--skip-tests`, `--restart-only`, `--db-only`. Hosts with Go < 1.21 cannot parse
 the three-part `go 1.25.0` directive in go.mod; there the script skips local build/test and
 compilation is verified by the golang:1.25 image build instead.
+
+## Settlement evidence (testnet rehearsal)
+
+Proven with an **independent payer wallet** (self-sends are not incoming
+transfers): external payment → exact-amount detection at ≥3 confirmations →
+`in_escrow` → ship → release → vendor credit → withdrawal → approval → `paid`
+payout with vendor debit.
+
+Fixes required: `order_id` uuid cast in ledger posts; credit-before-state with
+surfaced errors; withdrawal reads `amount_xmr` + balance guards; `get_transfers`
+scoped to the order subaddress with a 60s timeout.
+
+Still gated: airgapped view-only ceremony, backup restore drill, Tor Browser
+acceptance pass, peered stagenet payout rehearsal.

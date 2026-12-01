@@ -102,4 +102,13 @@
     <p class="muted">Shown on your shop and product pages so buyers know where items ship from.</p>
   </div>
   {{end}}
+  <div class="auth-card u-mt-2 tier-card">
+    <h2>Your reputation</h2>
+    <p class="lede">{{.MyTier.Name}} · level {{.MyTier.Level}} · {{fmtXMR .MyTier.TotalPico}} XMR settled</p>
+    {{if .MyTier.HasNext}}
+    <div class="tier-bar"><div class="tier-fill" style="width:{{.MyTier.ProgressPct}}%"></div></div>
+    <p class="form-help">{{fmtXMR .MyTier.NextAtPico}} XMR to reach {{.MyTier.NextName}}.</p>
+    {{else}}<p class="form-help">Top tier reached — thank you for trading with us.</p>{{end}}
+    <p class="form-help">Vendor ratings stay editable for 7 days after escrow settles.</p>
+  </div>
 {{end}}

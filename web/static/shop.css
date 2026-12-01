@@ -451,3 +451,17 @@ footer a{color:var(--text-dim)}
 .pay-card{max-width:760px}
 .pay-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:12px}
 .pay-count{font-family:ui-monospace,Menlo,Consolas,monospace;color:#ffc857}
+
+.tier-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;border:1px solid var(--border,#2a3a33);margin-right:8px}
+
+.tier-card{max-width:760px}
+
+.tier-bar{height:8px;border-radius:999px;background:var(--surface-2,#16211d);overflow:hidden;margin:8px 0}
+
+.tier-fill{height:100%;background:linear-gradient(90deg,#3ddc84,#ffc857)}
+
+.star-row{letter-spacing:2px;color:#ffc857}
+
+.tier-badge[data-level="3"]{border-color:#ffc857}
+.tier-badge[data-level="4"]{border-color:#9fd0ff}
+.tier-badge[data-level="5"]{border-color:#3ddc84}

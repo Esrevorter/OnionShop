@@ -36,7 +36,7 @@ const (
 	vendorMessageMax         = 5000
 )
 
-const ReviewEditWindow = 30 * 24 * time.Hour
+const ReviewEditWindow = 7 * 24 * time.Hour
 
 type VendorData struct {
 	AuthData

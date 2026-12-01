@@ -163,3 +163,5 @@ Rather than hand-rolling from zero, consider vendoring a small classless CSS bas
 
 Residual open items are tracked in `TASKS.md` (view-only ceremony, confirmation policy,
 stagenet rehearsal, host assertions) and `PRODUCTION_READINESS.md`.
+
+> Endpoint wording: the app registers `/healthz`; nginx `/health` proxies to it. Both are valid in their own layer.
