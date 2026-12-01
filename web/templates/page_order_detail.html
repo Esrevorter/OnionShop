@@ -97,4 +97,5 @@
     <a href="/orders" class="button secondary">Back to your orders</a>
   </div>
 </section>
+{{if eq .Order.Status "released"}}<p class="u-mt-1"><a class="button" href="/account/reviews">Rate this vendor</a> <span class="form-help">Your rating stays editable for 7 days after escrow settles.</span></p>{{end}}
 {{end}}

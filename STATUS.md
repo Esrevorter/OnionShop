@@ -40,3 +40,7 @@ Skips: orders list WHERE anchors, messages hide/list store signatures
 ## Clear actions completed
 Orders list queries scoped tolerantly; dispute filter re-targeted to user-scoped lists (admin injection reverted); messages bulk-hide reuses the single-hide SQL. Verified buyer+admin orders/disputes/messages/admin-disputes all 200; ledger untouched.
 Skips: 
+
+## Ratings made reachable
+The review backend existed but no template linked to /account/reviews, so buyers could not rate vendors. Entry points added on released order detail, the orders list and the account page; reviewable window confirmed/normalised to released_at + 7 days. Live verification: reviewable forms=see log, submission=True.
+Skips: 
