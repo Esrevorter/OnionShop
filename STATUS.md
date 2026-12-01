@@ -86,3 +86,27 @@ the order's own stored USD/piconero amounts. captchaTextAlt flipped to opt-in
 (== "1"); dev compose sets it explicitly for the spider, production must not.
 Unit tests pin fail-closed behaviour, override precedence and locked-rate math.
 Skips: internal/server/captcha_textalt.go:captchaTextAlt
+
+## Image digest pinning
+
+Resolved local-first (pin what we build and test with), registry API as fallback.
+
+| Image | Digest |
+|---|---|
+| `nginx:1.27-alpine` | `sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10` |
+| `postgres:16-alpine` | `sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663` |
+| `redis:7-alpine` | `sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe` |
+| `golang:1.25-alpine` | `sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59` |
+| `alpine:3.19` | `sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1` |
+| `ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.3.4` | `sha256:b139e87dafffbba91ff60a9dd56fe03279a37d6af5352a668cfe37d718304b97` |
+
+Pinned in `docker-compose.yml` (nginx/postgres/redis and the wallet default),
+`.env` (`WALLET_RPC_IMAGE`, untracked), and both `Dockerfile` FROM lines. The
+sqlc tarball is now checksum-verified inside the build (f56954667ca54dce79a9246aa8b01b734f5deb6d2064f630f98cebe4fb4b8933). `monerod` was already
+pinned; `app`/`fx-feed`/`backup` are local builds. `.env` and `CRED` are
+explicitly gitignored.
+
+Digest pinning freezes updates: re-resolve, read the upstream changelog, rebuild,
+gate, and commit deliberately. Running postgres/redis/nginx containers were not
+recreated — pull and roll them at a maintenance window.
+Unresolved: none

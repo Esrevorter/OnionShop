@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # OnionShop app image. Production readiness and base-image pinning are tracked
 # separately; verify all external image digests before deployment.
-FROM golang:1.25-alpine AS build
+FROM golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 ENV GOPROXY=https://goproxy.io,direct
@@ -11,6 +11,7 @@ RUN apk add --no-cache git && go mod download
 # in alpine). internal/store/gen/ is gitignored, so the Dockerfile must
 # generate it before building the Go binary.
 RUN wget -qO /tmp/sqlc.tar.gz https://github.com/sqlc-dev/sqlc/releases/download/v1.27.0/sqlc_1.27.0_linux_amd64.tar.gz \
+ && echo "f56954667ca54dce79a9246aa8b01b734f5deb6d2064f630f98cebe4fb4b8933  /tmp/sqlc.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/sqlc.tar.gz -C /usr/local/bin sqlc \
  && rm /tmp/sqlc.tar.gz
 
@@ -31,7 +32,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/onionsh
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/onionshop-thumbs ./cmd/onionshop-thumbs
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/onionshop-fx ./cmd/onionshop-fx
 
-FROM alpine:3.19
+FROM alpine:3.19@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
 # /run/onionshop MUST exist in the image with the app's ownership: Docker seeds
 # an empty named volume from this directory, so the non-root app can create its
 # UNIX socket inside the shared appsock volume. Mode 0770 plus nginx's

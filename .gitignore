@@ -5,3 +5,4 @@ vet/roles.json
 *_REPORT.md
 *_REPORT.txt
 who.py
+.env

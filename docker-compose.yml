@@ -25,7 +25,7 @@ services:
   # shared UNIX socket. group_add grants the socket's group (app gid 1000):
   # the socket is 0770 app:app, and nginx runs as 101:101.
   nginx:
-    image: nginx:1.27-alpine           # pinned minor; bump deliberately after review
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10           # pinned minor; bump deliberately after review
     <<: *default-hardening
     mem_limit: 200m
     pids_limit: 128
@@ -102,7 +102,7 @@ services:
       start_period: 10s
 
   postgres:
-    image: postgres:16-alpine # tag-only; verify/pin digest before production
+    image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663 # tag-only; verify/pin digest before production
     <<: *default-hardening
     user: "999:999"
     mem_limit: 2000m
@@ -131,7 +131,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine # tag-only; verify/pin digest before production
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe # tag-only; verify/pin digest before production
     <<: *default-hardening
     mem_limit: 512m
     pids_limit: 256
@@ -207,7 +207,7 @@ services:
   # host port is published, so the RPC is reachable by the app container but
   # never by the host or the internet. The wallet file lives in a named volume.
   monero-wallet-rpc:
-    image: ${WALLET_RPC_IMAGE:-ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.3.4}
+    image: ${WALLET_RPC_IMAGE:-ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.3.4@sha256:b139e87dafffbba91ff60a9dd56fe03279a37d6af5352a668cfe37d718304b97}
     entrypoint: ["monero-wallet-rpc"]
     command:
       - "--testnet"
@@ -239,7 +239,7 @@ services:
   # Rehearsal-only payer wallet: proves external payment detection. Profile-gated
   # so default `docker compose up` never starts it. Testnet only.
   payer-wallet:
-    image: ${WALLET_RPC_IMAGE:-ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.3.4}
+    image: ${WALLET_RPC_IMAGE:-ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.3.4@sha256:b139e87dafffbba91ff60a9dd56fe03279a37d6af5352a668cfe37d718304b97}
     entrypoint: ["monero-wallet-rpc"]
     profiles: ["rehearsal"]
     command:
