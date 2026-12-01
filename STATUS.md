@@ -23,3 +23,6 @@
 ## Ratings (7-day) + tiers, docs reconciled
 Static class tokens (contract strips actions) with data-level styling; store/handler/copy window 7d; tiers computed from released orders; README/PRODUCTION_READINESS/AUDIT/TASKS reconciled (balance_sat wording, health endpoint note, tier docs).
 Skips: 
+
+## Marketplace cards show vendor reputation
+StorefrontProduct carries rating/count/stars/tier; DecorateProducts fills them with a per-vendor cache (one query pair per shop per page). Card line inserted after the shop link in home/search/category/shop grids. Skips: page_search.html (no /u/ anchor), page_vendor_products.html (no /u/ anchor)

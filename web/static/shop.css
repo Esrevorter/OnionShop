@@ -465,3 +465,5 @@ footer a{color:var(--text-dim)}
 .tier-badge[data-level="3"]{border-color:#ffc857}
 .tier-badge[data-level="4"]{border-color:#9fd0ff}
 .tier-badge[data-level="5"]{border-color:#3ddc84}
+
+.card-rep{display:block;font-size:.75rem;margin-top:4px;color:var(--muted,#9fb3ab)}

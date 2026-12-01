@@ -90,3 +90,29 @@ func fmtStars(avg float64) string {
 	}
 	return out
 }
+
+// DecorateProducts fills vendor reputation on a product slice, caching per
+// vendor so a 24-card grid costs at most one rating+tier query per shop.
+func DecorateProducts(ctx context.Context, pool *pgxpool.Pool, prods []StorefrontProduct) {
+	if pool == nil { return }
+	type rep struct {
+		avg   float64
+		n     int64
+		tier  TierInfo
+		stars string
+	}
+	cache := map[string]rep{}
+	for i := range prods {
+		key := uuidString(prods[i].VendorID)
+		r, ok := cache[key]
+		if !ok {
+			r.avg, r.n = VendorRating(ctx, pool, prods[i].VendorID)
+			r.tier = VendorTierForVendor(ctx, pool, prods[i].VendorID)
+			r.stars = fmtStars(r.avg)
+			cache[key] = r
+		}
+		prods[i].VendorRating, prods[i].VendorRatingCount = r.avg, r.n
+		prods[i].VendorStars = r.stars
+		prods[i].VendorTierName, prods[i].VendorTierLevel = r.tier.Name, r.tier.Level
+	}
+}

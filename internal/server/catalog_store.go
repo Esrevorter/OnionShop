@@ -35,6 +35,11 @@ type StorefrontProduct struct {
 	ShopName       string
 	Eta            string
 	VendorUsername string
+	VendorRating float64
+	VendorRatingCount int64
+	VendorStars string
+	VendorTierName string
+	VendorTierLevel int
 }
 
 type CategoryRecord struct {

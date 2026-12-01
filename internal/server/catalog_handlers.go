@@ -123,6 +123,7 @@ func (a *App) handleCatalogHome(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Categories, data.Products, data.TopVendors = cats, prods, top
 	data.Limit, data.Offset = listLimit(r), 0
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok { DecorateProducts(r.Context(), pool, data.Products) }
 	a.renderCatalog(w, r, "catalog_home", http.StatusOK, data)
 }
 
@@ -151,6 +152,7 @@ func (a *App) handleSearch(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok { DecorateProducts(r.Context(), pool, data.Products) }
 	data.Products, data.Total = prods, total
 	a.renderCatalog(w, r, "search", http.StatusOK, data)
 }
@@ -198,6 +200,7 @@ func (a *App) handleCategory(w http.ResponseWriter, r *http.Request) {
 	data.Products = prods
 	data.CategoryName = slug
 	data.Limit, data.Offset, data.Total = limit, offset, total
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok { DecorateProducts(r.Context(), pool, data.Products) }
 	a.renderCatalog(w, r, "category", http.StatusOK, data)
 }
 
@@ -299,6 +302,7 @@ func (a *App) handleShopPage(w http.ResponseWriter, r *http.Request) {
 		data.ShopRating, data.ShopRatingCount = VendorRating(r.Context(), pool, v.ID)
 		data.ShopStars = fmtStars(data.ShopRating)
 	}
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok { DecorateProducts(r.Context(), pool, data.Products) }
 	a.renderCatalog(w, r, "shop", http.StatusOK, data)
 }
 
