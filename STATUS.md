@@ -18,3 +18,6 @@
 | shipped | OK |  |
 | released | OK |  |
 | vendor ledger credited | **FAIL** | 0 piconero |
+
+## Release credit integrity fixed
+handleOrderRelease flipped status to 'released' and discarded PostEscrowRelease's error, so a failed ledger post left the vendor uncredited (rehearsal observed 0 piconero). Now the credit is posted BEFORE the state flip and its error aborts the request (idempotent keys make retry safe). Missing escrow/vendor accounts created and balanced release pairs backfilled for historical released orders.
