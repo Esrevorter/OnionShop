@@ -66,10 +66,16 @@ func (s *LedgerService) RecordLedgerTx(ctx context.Context, txRef pgtype.UUID, i
 			return fmt.Errorf("ledger: resolve account %q: %w", leg.AccountName, err)
 		}
 
+		// Each leg needs its OWN key: idempotency_key is UNIQUE, so reusing one
+		// key for both legs made every multi-leg post fail and roll back (the
+		// withdrawal payout was broadcast but never ledgered). Deriving the key
+		// from direction+account keeps replays idempotent per leg.
+		legKey := idempotencyKey + ":" + leg.Direction + ":" + leg.AccountName
 		_, err = tx.Exec(ctx, `
 			INSERT INTO ledger_entries (tx_ref, idempotency_key, account_id, amount_piconero, direction, order_id, memo)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)
-		`, txRef, idempotencyKey, accountID, leg.AmountPiconero, leg.Direction, orderID, memo)
+			ON CONFLICT (idempotency_key) DO NOTHING
+		`, txRef, legKey, accountID, leg.AmountPiconero, leg.Direction, orderID, memo)
 		if err != nil {
 			return fmt.Errorf("ledger: insert entry: %w", err)
 		}

@@ -54,3 +54,6 @@ Withdrawal payout now claims the state transition first (serialised, terminal-gu
 
 ## Semantics pass (step 2)
 Order cron now settles money before state: auto-refund only flips to refunded after a successful broadcast+ledger, auto-release credits the vendor before flipping (errors logged and retried next pass). Migration 0026 adds orders.stock_restored; restoreOrderStock claims the flag and increments stock in one transaction, called on refund and on payment-timeout cancellation, fixing the inventory leak from expired orders. Reviews are gated on released orders only and the 7-day window is measured from released_at rather than updated_at.
+
+## Money suite green (step 3)
+Fixture cloner now mints fresh values for every UNIQUE column (discovered from pg_index) and lets order_items.id default, so cloned orders no longer collide on orders_xmr_payment_id_key. Suite passes in-network against a disposable clone: release/refund idempotency, payout leg replay, unbalanced rejection, append-only enforcement, over-balance and terminal-withdrawal refusal, stock-restore-once.
