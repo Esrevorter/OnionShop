@@ -45,3 +45,6 @@
 
 ## Spider fixes re-applied + monerod healthcheck
 Six fixes re-applied idempotently (lost to a reverted run); monerod recreated with bash-based healthcheck (dash lacks /dev/tcp); health=starting. Offline-mode Dandelion++ relay warnings are benign: txs enter the local pool and are confirmed by our own mining.
+
+## Payment detection root cause (production-relevant)
+get_transfers was unbounded (in:true, filter_by_height:false) with a 10s http.Client timeout. After ~52k mined blocks the escrow wallet held tens of thousands of coinbase in-transfers; the response body exceeded the timeout and the poller logged 'decode response: context deadline exceeded', silently blinding detection. Fixed: queries scoped to the order's subaddress index (resolved via get_address, cached) and timeout raised to 60s. Rehearsal mining is now bounded (start/stop) instead of continuous.

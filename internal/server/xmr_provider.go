@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -36,6 +37,8 @@ type RPCProvider struct {
 	walletPass    string
 	confirmations int
 	client        *http.Client
+	idxMu         sync.Mutex
+	idxCache      map[string]int
 }
 
 func NewRPCProvider() *RPCProvider {
@@ -58,7 +61,7 @@ func NewRPCProvider() *RPCProvider {
 		walletName:    get("XMR_WALLET_NAME", "onionshop"),
 		walletPass:    get("XMR_WALLET_PASSWORD", "testpass123"),
 		confirmations: confirmations,
-		client:        &http.Client{Timeout: 10 * time.Second},
+		client:        &http.Client{Timeout: 60 * time.Second},
 	}
 }
 
@@ -139,8 +142,46 @@ func (p *RPCProvider) callRPC(ctx context.Context, method string, params interfa
 	return res, err
 }
 
+// subaddrIndex resolves the wallet subaddress index for an order address so
+// transfer queries can be scoped. An unbounded get_transfers returns every
+// incoming transfer ever (tens of thousands of coinbase outputs on a long-lived
+// chain); that body exceeded the client timeout and silently blinded detection.
+func (p *RPCProvider) subaddrIndex(ctx context.Context, address string) (int, bool) {
+	p.idxMu.Lock()
+	if idx, ok := p.idxCache[address]; ok {
+		p.idxMu.Unlock()
+		return idx, true
+	}
+	p.idxMu.Unlock()
+	result, err := p.callRPC(ctx, "get_address", map[string]interface{}{"account_index": 0})
+	if err != nil { return 0, false }
+	var resp struct {
+		Addresses []struct {
+			Address      string `json:"address"`
+			AddressIndex int    `json:"address_index"`
+		} `json:"addresses"`
+	}
+	if err := json.Unmarshal(result, &resp); err != nil { return 0, false }
+	p.idxMu.Lock()
+	if p.idxCache == nil { p.idxCache = map[string]int{} }
+	for _, a := range resp.Addresses { p.idxCache[a.Address] = a.AddressIndex }
+	idx, ok := p.idxCache[address]
+	p.idxMu.Unlock()
+	return idx, ok
+}
+
+// inTransfersParams scopes incoming-transfer queries to one subaddress when its
+// index is known, keeping responses small regardless of chain height.
+func (p *RPCProvider) inTransfersParams(ctx context.Context, address string) map[string]interface{} {
+	params := map[string]interface{}{"in": true, "account_index": 0, "filter_by_height": false}
+	if idx, ok := p.subaddrIndex(ctx, address); ok {
+		params["subaddr_indices"] = []int{idx}
+	}
+	return params
+}
+
 func (p *RPCProvider) ObservedAmount(ctx context.Context, orderID pgtype.UUID, address string) (int64, string, int, bool, error) {
-	result, err := p.callRPC(ctx, "get_transfers", map[string]interface{}{"in": true, "account_index": 0, "filter_by_height": false})
+	result, err := p.callRPC(ctx, "get_transfers", p.inTransfersParams(ctx, address))
 	if err != nil { return 0, "", 0, false, err }
 	var resp struct { In []struct {
 		TxID string `json:"txid"`; Amount int64 `json:"amount"`; Confirmations int `json:"confirmations"`; Address string `json:"address"`
@@ -171,11 +212,7 @@ func (p *RPCProvider) CreatePaymentAddress(ctx context.Context, orderID pgtype.U
 }
 
 func (p *RPCProvider) CheckPayment(ctx context.Context, orderID pgtype.UUID, address string, expectedPiconero int64) (bool, string, error) {
-	result, err := p.callRPC(ctx, "get_transfers", map[string]interface{}{
-		"in":               true,
-		"account_index":    0,
-		"filter_by_height": false,
-	})
+	result, err := p.callRPC(ctx, "get_transfers", p.inTransfersParams(ctx, address))
 	if err != nil {
 		return false, "", fmt.Errorf("get_transfers: %w", err)
 	}
