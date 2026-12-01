@@ -169,6 +169,8 @@ services:
     command: >
       --testnet
       --fixed-difficulty 1
+      --start-mining 9vAT5QTxbQ3dW8dzyNnUxA8bghBbuMzsKcYZ6aqh5M8SaS2T7EgxCM6Y4gSYVdBLytBcVCJE71pgiA7fDQoevkzgBr3Vvep
+      --mining-threads 1
       --offline
       --prune-blockchain
       --sync-pruned-blocks
@@ -229,6 +231,39 @@ services:
     volumes:
       - /mnt/secure_monero/wallet:/home/monero/wallet_data
     restart: unless-stopped
+  # Rehearsal-only payer wallet: proves external payment detection. Profile-gated
+  # so default `docker compose up` never starts it. Testnet only.
+  payer-wallet:
+    image: ${WALLET_RPC_IMAGE:-ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.3.4}
+    entrypoint: ["monero-wallet-rpc"]
+    profiles: ["rehearsal"]
+    command:
+      - "--testnet"
+      - "--daemon-address"
+      - "http://monerod:18081"
+      - "--wallet-dir"
+      - "/home/monero/payer"
+      - "--rpc-bind-ip"
+      - "0.0.0.0"
+      - "--rpc-bind-port"
+      - "18084"
+      - "--disable-rpc-login"
+      - "--confirm-external-bind"
+      - "--trusted-daemon"
+      - "--non-interactive"
+    <<: *default-hardening
+    read_only: false
+    security_opt:
+      - no-new-privileges:false
+    mem_limit: 1000m
+    depends_on:
+      - monerod
+    networks: [internal_net]
+    tmpfs: [/tmp]
+    volumes:
+      - /mnt/secure_monero/payer:/home/monero/payer
+    restart: unless-stopped
+
   backup:
     build:
       context: .
