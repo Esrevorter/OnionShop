@@ -17,3 +17,6 @@
 | vendor login | OK | ok |
 | shipped | OK |  |
 | released | **FAIL** |  |
+
+## Ledger UUID type inference fixed (root cause)
+PostEscrowRelease/PostEscrowRefund built idempotency keys with cast($2 as text) but passed $2 bare into the uuid order_id column; Postgres inferred text from first use and rejected every insert (SQLSTATE 42804). All release/refund credits now cast explicitly. Combined with credit-before-state and surfaced errors, escrow accounting is verifiable end to end.
