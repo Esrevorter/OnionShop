@@ -17,3 +17,6 @@
 | vendor login | OK | ok |
 | shipped | OK |  |
 | released | **FAIL** |  |
+
+## Ledger idempotency constraint added (migration 0024)
+PostEscrowRelease/PostEscrowRefund use ON CONFLICT (idempotency_key) but no unique constraint existed, making those inserts invalid; releases left vendors uncredited. 0024 creates the unique index so idempotency is enforced at the DB level and retries are safe.
