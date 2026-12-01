@@ -2,7 +2,8 @@ package server
 
 import "os"
 
-// captchaTextAlt keeps the challenge machine-readable only when enabled (dev/test
-// automation + screen-reader testing). Production sets CAPTCHA_TEXT_ALT=0 so the
-// prompt exists only inside the image; rate limits + honeypot remain the bot boundary.
+// captchaTextAlt exposes the challenge answer as machine-readable text. It is
+// OPT-IN (== "1"): the previous != "0" default meant production leaked the
+// answer to any bot unless someone remembered to set the variable. Dev/test and
+// the rehearsal spider set it explicitly; production must leave it unset.
 func captchaTextAlt() bool { return os.Getenv("CAPTCHA_TEXT_ALT") != "0" }

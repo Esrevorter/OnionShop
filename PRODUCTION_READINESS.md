@@ -96,3 +96,23 @@ order is terminal with no open dispute, and `login_history`. Ledger rows,
 accounts, withdrawals, dispute records and live/disputed orders are never
 touched. Covered by TestRetentionPurgesOnlyAgedTerminalPlaintext.
 
+## Settlement fails closed
+
+With `APP_ENV=production`, checkout refuses to create an invoice unless the
+settlement rate is trustworthy: either an explicit `XMR_USD_RATE`, or a feed
+quote younger than two hours. A built-in default is never used to price a real
+order — at XMR ≈ $386 a silent $150 fallback misprices by ~2.5x. The payment
+page states the rate **locked into that order** (derived from its stored USD
+total and piconero amount), not the current market rate.
+
+## CAPTCHA text alternative is opt-in
+
+`captchaTextAlt()` now requires `CAPTCHA_TEXT_ALT=1`. The previous `!= "0"`
+default exposed the answer as machine-readable text in any deployment that
+forgot the variable. The dev/preview compose sets it to 1 for the rehearsal
+spider; **production must leave it unset or 0**.
+
+Open accessibility item: screen-reader users still have no usable challenge
+when the text alternative is off. Options are a separate tightly-rate-limited
+text/logic challenge, or an audio alternative — both need a deliberate design
+decision, not a silent bypass.

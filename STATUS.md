@@ -75,3 +75,14 @@ plaintext, aged non-disputed messages and login_history at 180 days, never
 ledger/dispute/live-order data. Probe: ok; app shows live rate: True.
 Qwen.md is ground-truth alignment, not a changelog — left untouched.
 Skips: 
+
+## Rate safety + honest lock label + CAPTCHA default (step 6)
+
+Live feed confirmed through the Whonix Gateway (XMR/USD 386.63). Production
+checkout now fails closed without an operator rate or a <2h feed quote, so a
+restart can never price at the $150 built-in default. The pay page previously
+printed the LIVE rate under "Invoice locked at"; it now derives the rate from
+the order's own stored USD/piconero amounts. captchaTextAlt flipped to opt-in
+(== "1"); dev compose sets it explicitly for the spider, production must not.
+Unit tests pin fail-closed behaviour, override precedence and locked-rate math.
+Skips: internal/server/captcha_textalt.go:captchaTextAlt

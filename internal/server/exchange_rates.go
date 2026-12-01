@@ -148,3 +148,27 @@ func (e *ExchangeRates) ApplyFeed(xmrUSD, eurUSD, audUSD float64, at time.Time, 
 	e.feedAt = at
 	if source != "" { e.source = source }
 }
+
+// SettlementReady reports whether an invoice may be priced at all. A built-in
+// default is NOT a market price: with XMR near $386 a silent $150 fallback
+// misprices by ~2.5x. Production must have either an explicit operator rate or
+// a fresh feed quote; otherwise checkout refuses rather than guessing.
+func (e *ExchangeRates) SettlementReady() (bool, string) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	if e.override { return true, "" }
+	if e.feedAt.IsZero() {
+		return false, "no live exchange rate is available yet. Please try again shortly."
+	}
+	if age := time.Since(e.feedAt); age > 2*time.Hour {
+		return false, "the exchange rate feed is stale. Please try again shortly."
+	}
+	return true, ""
+}
+
+// LockedXMRUSD derives the rate actually baked into an order from its stored
+// USD total and piconero amount, so the payment page can state the truth.
+func LockedXMRUSD(usdCents, piconero int64) float64 {
+	if usdCents <= 0 || piconero <= 0 { return 0 }
+	return (float64(usdCents) / 100.0) / (float64(piconero) / 1e12)
+}

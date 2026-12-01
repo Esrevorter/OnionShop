@@ -1,6 +1,7 @@
 package server
 
 import (
+	"os"
 	"context"
 	"log"
 	"net/http"
@@ -320,6 +321,14 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Fail closed on price: never create an invoice from a guessed rate.
+	if os.Getenv("APP_ENV") == "production" && ratesOracle != nil {
+		if ready, why := ratesOracle.SettlementReady(); !ready {
+			log.Printf("server: checkout refused, settlement rate not trustworthy")
+			fail("Checkout is temporarily unavailable: " + why)
+			return
+		}
+	}
 	checkoutRef, orderIDs, err := SplitCartIntoVendorOrders(ctx, pool, customerUUID, cart)
 	if err != nil {
 		log.Printf("server: order splitting failed: %v", sanitizedErr(err))

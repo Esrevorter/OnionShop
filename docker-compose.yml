@@ -79,6 +79,9 @@ services:
       - XMR_CONFIRMATIONS_REQUIRED=${XMR_CONFIRMATIONS_REQUIRED:-3}
       - XMR_USD_RATE=${XMR_USD_RATE:-}
       - RETENTION_DAYS=${RETENTION_DAYS:-180}
+      # Dev/preview only: exposes CAPTCHA answers for the rehearsal spider.
+      # Production MUST set CAPTCHA_TEXT_ALT=0 (code default is now off).
+      - CAPTCHA_TEXT_ALT=${CAPTCHA_TEXT_ALT:-1}
     depends_on:
       postgres:
         condition: service_healthy

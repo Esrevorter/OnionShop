@@ -271,6 +271,7 @@ type PayData struct {
 	Remaining          string
 	Expires            string
 	OutstandingPiconero int64
+	LockedRate string
 }
 
 func (a *App) handlePayPage(w http.ResponseWriter, r *http.Request) {
@@ -300,5 +301,8 @@ func (a *App) handlePayPage(w http.ResponseWriter, r *http.Request) {
 	_ = pool.QueryRow(ctx, `SELECT COALESCE(observed_piconero,0) FROM orders WHERE id=$1`, oid).Scan(&paid)
 	data.OutstandingPiconero = order.XmrPiconero - paid
 	if data.OutstandingPiconero < 0 { data.OutstandingPiconero = 0 }
+	if r := LockedXMRUSD(order.TotalUSDCents, order.XmrPiconero); r > 0 {
+		data.LockedRate = fmt.Sprintf("$%.2f", r)
+	}
 	a.renderAs(w, "pay", http.StatusOK, data)
 }
