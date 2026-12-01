@@ -36,3 +36,7 @@ The messages intro was rendered twice (page paragraph repeating copy already sup
 ## Per-user clear actions (inbox / completed orders / resolved disputes)
 Migration 0025 adds viewer-scoped order_hides/dispute_hides; list queries scoped so terminal orders and resolved disputes can be hidden per user while active orders, open disputes, ledger rows, counterparty copies and mod evidence are untouched. Messages clear reuses the existing per-thread hide semantics. UI uses confirmation-gated forms (no JS). Hides reduce on-site footprint per user; true purge remains a retention-policy decision.
 Skips: orders list WHERE anchors, messages hide/list store signatures
+
+## Clear actions completed
+Orders list queries scoped tolerantly; dispute filter re-targeted to user-scoped lists (admin injection reverted); messages bulk-hide reuses the single-hide SQL. Verified buyer+admin orders/disputes/messages/admin-disputes all 200; ledger untouched.
+Skips: 

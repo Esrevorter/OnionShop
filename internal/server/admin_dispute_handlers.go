@@ -40,7 +40,7 @@ func (a *App) handleAdminDisputes(w http.ResponseWriter, r *http.Request) {
 		SELECT d.id, d.order_id, u.username, d.reason,
 		       CASE WHEN d.resolution IS NULL THEN 'open' ELSE d.resolution END,
 		       d.created_at
-		FROM disputes d AND (d.resolution IS NULL OR NOT EXISTS (SELECT 1 FROM dispute_hides h WHERE h.dispute_id=d.id AND h.user_id=$1)) JOIN users u ON u.id = d.opened_by
+		FROM disputes d JOIN users u ON u.id = d.opened_by
 		ORDER BY d.created_at DESC`)
 	if err != nil {
 		log.Printf("server: admin disputes list failed: %v", err)

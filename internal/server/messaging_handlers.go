@@ -25,6 +25,7 @@ type ThreadData struct {
 func (a *App) registerMessagingRoutes(r chi.Router) {
 	anyUser := a.RequireRole("customer", "vendor", "mod", "admin")
 	r.Method(http.MethodGet, "/messages", anyUser(http.HandlerFunc(a.handleMessagesInbox)))
+	r.Method(http.MethodPost, "/messages/clear", anyUser(http.HandlerFunc(a.handleClearInbox)))
 	r.Method(http.MethodGet, "/messages/start", anyUser(http.HandlerFunc(a.handleMessageStart)))
 	r.Method(http.MethodGet, "/messages/{id}", anyUser(http.HandlerFunc(a.handleMessageThread)))
 	r.Method(http.MethodPost, "/messages/{id}/reply", anyUser(http.HandlerFunc(a.handleMessageReply)))
@@ -196,4 +197,23 @@ func (a *App) handleMessageDelete(w http.ResponseWriter, r *http.Request) {
 	_ = pool.QueryRow(r.Context(), `SELECT thread_id FROM messages WHERE id=$1`, mid).Scan(&tid)
 	_ = DeleteOwnMessage(r.Context(), pool, mid, uid)
 	http.Redirect(w, r, "/messages/"+uuidString(tid), http.StatusSeeOther)
+}
+
+func (a *App) handleClearInbox(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	_ = r.ParseForm()
+	if honeypotTriggered(r) { http.Redirect(w, r, "/messages", http.StatusSeeOther); return }
+	uid, ok := a.currentUUID(r)
+	if !ok { writeGenericError(w); return }
+	pool, okp := a.deps.Pool.(*pgxpool.Pool)
+	if !okp { writeGenericError(w); return }
+	rows, err := pool.Query(ctx, `SELECT id FROM message_threads WHERE buyer_id=$1 OR vendor_id IN (SELECT id FROM vendors WHERE user_id=$1)`, uid)
+	if err != nil { writeGenericError(w); return }
+	var ids []pgtype.UUID
+	for rows.Next() { var id pgtype.UUID; if rows.Scan(&id)==nil { ids=append(ids,id) } }
+	rows.Close()
+	for _, id := range ids {
+		_, _ = pool.Exec(ctx, `INSERT INTO thread_hidden (user_id, thread_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, uid, id)
+	}
+	http.Redirect(w, r, "/messages", http.StatusSeeOther)
 }

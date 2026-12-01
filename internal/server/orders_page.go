@@ -79,7 +79,7 @@ func ListCustomerOrders(ctx context.Context, pool *pgxpool.Pool, customerID pgty
 		FROM orders o
 		LEFT JOIN vendors v ON v.id = o.vendor_id
 		LEFT JOIN shipping_options s ON s.id = o.shipping_option_id
-		WHERE o.customer_id = $1 ORDER BY o.created_at DESC`, customerID)
+		WHERE o.customer_id = $1 AND NOT EXISTS (SELECT 1 FROM order_hides h WHERE h.order_id=o.id AND h.user_id=$1) ORDER BY o.created_at DESC`, customerID)
 	if err != nil { return nil, fmt.Errorf("server: list customer orders: %w", err) }
 	defer rows.Close()
 	var out []OrderView
