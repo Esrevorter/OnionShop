@@ -61,3 +61,17 @@ Fixture cloner now mints fresh values for every UNIQUE column (discovered from p
 ## Un-shabby pass (step 4)
 FX: XMR_USD_RATE operator override + honest rate-source note site-wide and locked on the pay page; mainnet gate + egress posture documented (live feed NOT added — isolation preserved). Rate limits: authenticated reads of /messages//tickets/ ride the default bucket, writes stay tight. Tidy: VendorRating and pay-page probes collapsed to the verified schema, 12h window named, redundant 0024 index dropped (0027), unreferenced handleWallet removed, 35 untracked one-off scripts deleted.
 Skips: 
+
+## Live FX via Tor sidecar + 180-day retention (step 5)
+
+The egress blocker was `internal: true` (no gateway/DNS), not Tor. Added
+`cmd/onionshop-fx`, a minimal sidecar on `edge_net` + a Redis-only `fx_net`;
+on Whonix its traffic is torified by the Gateway. It publishes XMR/USD and
+fiat cross-rates to Redis (2h TTL); the app reads them, labels the age, and
+still honours `XMR_USD_RATE` as an explicit override. The doomed in-app HTTP
+refresh was removed. Fiat defaults corrected to USD→EUR 0.92 / USD→AUD 1.52
+(they previously inverted the convention). Retention purges aged terminal-order
+plaintext, aged non-disputed messages and login_history at 180 days, never
+ledger/dispute/live-order data. Probe: ok; app shows live rate: True.
+Qwen.md is ground-truth alignment, not a changelog — left untouched.
+Skips: 

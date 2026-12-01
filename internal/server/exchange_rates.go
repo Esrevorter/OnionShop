@@ -20,24 +20,28 @@ type ExchangeRates struct {
 	lastFetch time.Time
 	client    *http.Client
 	source string
+	override bool
+	feedAt time.Time
 }
 
 // NewExchangeRates initializes the oracle.
 // Whonix-Gateway handles all routing; we just use standard HTTP.
 func NewExchangeRates() *ExchangeRates {
 	rates := map[string]float64{
-		"EUR_USD": 1.08,
-		"AUD_USD": 0.65,
+		"EUR_USD": 0.92,
+		"AUD_USD": 1.52,
 		"XMR_USD": 150.0,
 	}
 	source := "built-in default rate — not a live market price"
+	override := false
 	if v := os.Getenv("XMR_USD_RATE"); v != "" {
 		if fv, err := strconv.ParseFloat(v, 64); err == nil && fv > 0 {
 			rates["XMR_USD"] = fv
 			source = "operator-set rate (XMR_USD_RATE)"
+			override = true
 		}
 	}
-	return &ExchangeRates{rates: rates, client: &http.Client{Timeout: 15 * time.Second}, source: source}
+	return &ExchangeRates{rates: rates, client: &http.Client{Timeout: 15 * time.Second}, source: source, override: override}
 }
 
 // FetchRates updates the cache from CoinGecko (or similar).
@@ -124,5 +128,23 @@ func fmtUSDCents(cents int64) string {
 func (e *ExchangeRates) InvoiceNote() string {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return fmt.Sprintf("1 XMR = $%.2f (%s)", e.rates["XMR_USD"], e.source)
+	src := e.source
+	if !e.override && !e.feedAt.IsZero() {
+		age := int(time.Since(e.feedAt).Minutes())
+		if age < 0 { age = 0 }
+		src = fmt.Sprintf("live feed via Tor, %d min old", age)
+	}
+	return fmt.Sprintf("1 XMR = $%.2f (%s)", e.rates["XMR_USD"], src)
+}
+
+// ApplyFeed installs a live quote. An explicit operator override always wins
+// for settlement; fiat display rates still track the feed.
+func (e *ExchangeRates) ApplyFeed(xmrUSD, eurUSD, audUSD float64, at time.Time, source string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.override && xmrUSD > 0 { e.rates["XMR_USD"] = xmrUSD }
+	if eurUSD > 0 { e.rates["EUR_USD"] = eurUSD }
+	if audUSD > 0 { e.rates["AUD_USD"] = audUSD }
+	e.feedAt = at
+	if source != "" { e.source = source }
 }

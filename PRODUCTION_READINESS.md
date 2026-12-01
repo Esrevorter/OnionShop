@@ -78,3 +78,21 @@ without intervention every invoice uses the built-in **$150/XMR** default.
 Before mainnet the operator MUST either set `XMR_USD_RATE` in `.env` to a
 deliberate rate, or implement a Tor-routed live XMR/USD feed. The rate and its
 provenance are now shown site-wide and locked on the payment page.
+
+## Settlement rate: live feed
+
+Settlement now uses a live XMR/USD quote fetched by the Tor-egress `fx-feed`
+sidecar, published to Redis with a 2h TTL and shown with its age site-wide and
+on the payment page. Operator override (`XMR_USD_RATE`) takes precedence.
+Before mainnet: confirm the feed is fresh in production, and decide the
+staleness policy (currently: refuse quotes older than 2h, fall back to a
+labelled default rather than silently pricing at a stale rate).
+
+## Retention policy (180 days)
+
+A daily job purges plaintext older than `RETENTION_DAYS` (default 180):
+terminal-order delivery ciphertext and refund addresses, aged messages whose
+order is terminal with no open dispute, and `login_history`. Ledger rows,
+accounts, withdrawals, dispute records and live/disputed orders are never
+touched. Covered by TestRetentionPurgesOnlyAgedTerminalPlaintext.
+

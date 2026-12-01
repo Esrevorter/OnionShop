@@ -106,3 +106,14 @@ therefore always fails and is expected to. Any future live-rate feed must be
 routed through Tor with an explicit egress policy — never by attaching the app
 to a routable network. Until then, settlement uses the operator-set
 `XMR_USD_RATE` (labelled in the UI) rather than a silent market assumption.
+
+## FX egress: implemented sidecar
+
+`internal_net` is `internal: true`, so it has no gateway and no upstream DNS —
+that, not Tor, is why the old in-app refresh always failed. `fx-feed` sits on
+`edge_net` (egress) plus `fx_net` (Redis only). On Whonix the Workstation's
+default route is the Gateway, so the sidecar's traffic is transparently
+torified. It holds no database, wallet or node access. The app reads the
+published quote from Redis and labels its age; `XMR_USD_RATE` still overrides
+settlement explicitly, and a stale/absent feed falls back to a labelled default.
+

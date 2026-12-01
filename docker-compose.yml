@@ -78,6 +78,7 @@ services:
       - XMR_WALLET_RPC_PASSWORD=${XMR_WALLET_RPC_PASSWORD:-}
       - XMR_CONFIRMATIONS_REQUIRED=${XMR_CONFIRMATIONS_REQUIRED:-3}
       - XMR_USD_RATE=${XMR_USD_RATE:-}
+      - RETENTION_DAYS=${RETENTION_DAYS:-180}
     depends_on:
       postgres:
         condition: service_healthy
@@ -139,7 +140,7 @@ services:
       --bind 0.0.0.0
       --save "" --appendonly no
       --rename-command FLUSHALL "" --rename-command DEBUG "" --rename-command CONFIG ""
-    networks: [internal_net]
+    networks: [internal_net, fx_net]
     tmpfs: [/tmp]
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
@@ -265,6 +266,26 @@ services:
       - /mnt/secure_monero/payer:/home/monero/payer
     restart: unless-stopped
 
+  # FX feed sidecar: the ONLY component with outbound egress. On Whonix the
+  # Workstation's default route is the Gateway, so this traffic is torified.
+  # Shares fx_net with Redis only — it cannot reach Postgres, monerod or the
+  # wallet, and the app itself stays on the egress-less internal_net.
+  fx-feed:
+    image: onionshop-app:local
+    entrypoint: ["/usr/local/bin/onionshop-fx"]
+    <<: *default-hardening
+    user: "1000:1000"
+    mem_limit: 96m
+    pids_limit: 32
+    environment:
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - FX_INTERVAL_SECONDS=${FX_INTERVAL_SECONDS:-900}
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [fx_net, edge_net]
+    tmpfs: [/tmp]
+
   backup:
     build:
       context: .
@@ -301,3 +322,7 @@ networks:
   # for host-side Tor (deploy/torrc) to reach 127.0.0.1:8443 in production too.
   edge_net:
     driver: bridge
+  # Redis-only rendezvous for the feed sidecar; no route to the data stores.
+  fx_net:
+    driver: bridge
+    internal: true

@@ -2,10 +2,7 @@ package server
 
 import (
 	"context"
-	"encoding/json"
-	"log"
 	"math"
-	"net/http"
 	"sync/atomic"
 	"time"
 )
@@ -54,37 +51,4 @@ func pad2(v int64) string {
 	return itoa(v)
 }
 
-func StartLiveRates(ctx context.Context) {
-	fetch := func() {
-		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		defer cancel()
-		req, err := http.NewRequestWithContext(cctx, http.MethodGet, "https://open.er-api.com/v6/latest/USD", nil)
-		if err != nil { return }
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			log.Printf("fx: refresh failed: %v", err)
-			return
-		}
-		defer resp.Body.Close()
-		var payload struct {
-			Rates map[string]float64 `json:"rates"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil { return }
-		eur, ok1 := payload.Rates["EUR"]
-		aud, ok2 := payload.Rates["AUD"]
-		if !ok1 || !ok2 || eur <= 0 || aud <= 0 { return }
-		liveRatesStore.Store(&liveRates{EUR: eur, AUD: aud, at: time.Now()})
-		log.Printf("fx: live rates updated EUR=%f AUD=%f", eur, aud)
-	}
-	go func() {
-		fetch()
-		t := time.NewTicker(15 * time.Minute)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done(): return
-			case <-t.C: fetch()
-			}
-		}
-	}()
-}
+func StartLiveRates(ctx context.Context) { startRatesFeed(ctx) }
