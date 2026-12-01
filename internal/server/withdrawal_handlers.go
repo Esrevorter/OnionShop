@@ -153,46 +153,51 @@ func (a *App) handleAdminWithdrawals(w http.ResponseWriter, r *http.Request) {
 func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	_ = r.ParseForm()
-	withdrawalIDStr := chi.URLParam(r, "id")
-	status := r.FormValue("status") // approved, paid, rejected
+	status := r.FormValue("status")
 	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil || (status != "approved" && status != "paid" && status != "rejected") {
-		w.WriteHeader(http.StatusBadRequest)
+	if uid == nil || (status != "approved" && status != "paid" && status != "rejected") { w.WriteHeader(http.StatusBadRequest); return }
+	wid, ok := parseUUID(chi.URLParam(r, "id"))
+	if !ok { w.WriteHeader(http.StatusBadRequest); return }
+	ws, ok := a.vendor.(WithdrawalStore)
+	if !ok { writeGenericError(w); return }
+	// CLAIM FIRST. ReviewWithdrawal is serialised and rejects terminal states, so
+	// two concurrent/duplicate POSTs cannot both reach SendTransaction. Paying
+	// before this guard is what allowed a double payout.
+	if err := ws.ReviewWithdrawal(ctx, wid, *uid, status); err != nil {
+		log.Printf("server: withdrawal review refused for %s: %v", uuidString(wid), err)
+		http.Error(w, "withdrawal already finalized or cannot be reviewed", http.StatusConflict)
 		return
 	}
-
-	wid, ok := parseUUID(withdrawalIDStr)
-	if !ok {
-		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-
-	if ws, ok := a.vendor.(WithdrawalStore); ok {
-		if status == "paid" {
-			if wr, err := ws.GetWithdrawal(ctx, wid); err == nil && wr != nil {
-				if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
-					tx, serr := NewMoneroProvider().SendTransaction(ctx, wr.XmrAddress, wr.AmountPiconero)
-					if serr != nil { w.WriteHeader(http.StatusBadGateway); return }
-					if _, err := pool.Exec(ctx, `UPDATE withdrawals SET tx_hash=$2 WHERE id=$1`, wid, tx); err != nil {
-						log.Printf("server: withdrawal tx record failed: %v", err)
-					}
-					var txref pgtype.UUID
-					_ = pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref)
-					_ = NewLedgerService(pool).RecordLedgerTx(ctx, txref, "withdraw:"+uuidString(wid), &wr.VendorID, "vendor withdrawal paid", []LedgerLeg{
-						{AccountName: vendorAccountName(wr.VendorID), AmountPiconero: wr.AmountPiconero, Direction: "debit"},
-						{AccountName: "escrow", AmountPiconero: wr.AmountPiconero, Direction: "credit"},
-					})
-				}
+	if status == "paid" {
+		wr, err := ws.GetWithdrawal(ctx, wid)
+		if err != nil || wr == nil { writeGenericError(w); return }
+		pool, ok := a.deps.Pool.(*pgxpool.Pool)
+		if !ok { writeGenericError(w); return }
+		txh, serr := NewMoneroProvider().SendTransaction(ctx, wr.XmrAddress, wr.AmountPiconero)
+		if serr != nil {
+			// Nothing left the wallet: release the claim so it can be retried.
+			if _, rerr := pool.Exec(ctx, `UPDATE withdrawals SET status='approved', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 AND status='paid'`, wid); rerr != nil {
+				log.Printf("server: withdrawal claim revert failed for %s: %v", uuidString(wid), rerr)
 			}
-		}
-		if err := ws.ReviewWithdrawal(ctx, wid, *uid, status); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
+			log.Printf("server: withdrawal payout failed for %s: %v", uuidString(wid), serr)
+			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		if a.auth != nil {
-			_ = a.auth.AuditAppend(ctx, *uid, "user", "withdrawal."+status, "withdrawals:"+withdrawalIDStr, "{}")
+		// Funds are gone: never revert the claim from here on.
+		if _, err := pool.Exec(ctx, `UPDATE withdrawals SET tx_hash=$2 WHERE id=$1`, wid, txh); err != nil {
+			log.Printf("server: withdrawal tx record failed for %s: %v", uuidString(wid), err)
+		}
+		var txref pgtype.UUID
+		_ = pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref)
+		if err := NewLedgerService(pool).RecordLedgerTx(ctx, txref, "withdraw:"+uuidString(wid), &wr.VendorID, "vendor withdrawal paid", []LedgerLeg{
+			{AccountName: vendorAccountName(wr.VendorID), AmountPiconero: wr.AmountPiconero, Direction: "debit"},
+			{AccountName: "escrow", AmountPiconero: wr.AmountPiconero, Direction: "credit"},
+		}); err != nil {
+			log.Printf("server: withdrawal ledger post failed for %s (tx %s) — RECONCILE MANUALLY: %v", uuidString(wid), txh, err)
 		}
 	}
-
+	if a.auth != nil {
+		_ = a.auth.AuditAppend(ctx, *uid, "user", "withdrawal."+status, "withdrawals:"+uuidString(wid), "{}")
+	}
 	http.Redirect(w, r, "/admin/withdrawals", http.StatusSeeOther)
 }

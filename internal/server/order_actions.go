@@ -144,7 +144,12 @@ func (a *App) handleOrderCancel(w http.ResponseWriter, r *http.Request) {
 	if err := pool.QueryRow(r.Context(), `SELECT customer_id, status FROM orders WHERE id=$1`, id).Scan(&cid, &status); err != nil { http.NotFound(w, r); return }
 	if uuidString(cid) != uuidString(u) { http.Error(w, "forbidden", http.StatusForbidden); return }
 	if status != "in_escrow" { http.Error(w, "cannot cancel", http.StatusBadRequest); return }
+	// Refund FIRST: if the broadcast or ledger fails the order stays in escrow
+	// and the buyer can retry, instead of showing "refunded" with no money moved.
+	if err := refundOrder(r.Context(), pool, NewMoneroProvider(), id); err != nil {
+		log.Printf("server: cancel refund failed for order %s: %v", uuidString(id), err)
+		writeGenericError(w); return
+	}
 	if _, err := pool.Exec(r.Context(), `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1 AND status='in_escrow'`, id); err != nil { writeGenericError(w); return }
-	_ = refundOrder(r.Context(), pool, NewMoneroProvider(), id)
 	http.Redirect(w, r, "/orders/"+uuidString(id), http.StatusSeeOther)
 }

@@ -48,3 +48,6 @@ Skips:
 ## Written reviews surfaced on shop and listing pages
 New read model PublicReview + queries over reviews -> order_items -> orders, restricted to released orders and non-empty bodies: /u/{handle} shows up to 20 shop reviews, /product/{id} up to 10 for that listing plus the shop's aggregate. Reviewer identity is never rendered (anonymous-marketplace correlation risk); bodies are escaped by html/template. Execution guard extended to the product page; both pages verified anonymously.
 Skips: 
+
+## Money-before-state pass (step 1)
+Withdrawal payout now claims the state transition first (serialised, terminal-guarded) so duplicate POSTs cannot double-pay; the claim is reverted only when nothing was broadcast. Admin force-cancel refunds escrowed funds instead of stranding them. Buyer cancel refunds before flipping state. Dispute resolution settles money (vendor credit / buyer refund) before recording the decision — notifyOrderEvent only writes messages and never credited anyone. refundOrder no longer ledgers or announces a refund when the broadcast failed, and never re-broadcasts an existing refund_tx. /disputes/{id} renders the real template with reason, evidence, reply form and moderator decision.

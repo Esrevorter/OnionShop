@@ -3,12 +3,40 @@
 {{define "body"}}
 <section class="auth-layout">
   <div class="auth-intro">
-    
-    <h1>Dispute Details</h1>
+    <p class="eyebrow">Escrow dispute</p>
+    <h1>Dispute details</h1>
+    <p class="lede">Order {{.D.OrderIDStr}} · status {{.D.OrderStatus}} · opened {{.D.CreatedAt}}</p>
   </div>
   <div class="auth-card">
-    <p>Your dispute conversation and any evidence will appear here. Our moderation team reviews every case carefully.</p>
-    <div class="form-actions row-start"><a href="/disputes" class="button">Back to disputes</a></div>
+    {{if .D.Resolved}}<p><span class="badge badge-success">Resolved: {{.D.Resolution}}</span></p>{{else}}<p><span class="badge badge-warning">Awaiting moderation</span></p>{{end}}
+    <h2>Reason given</h2>
+    <p>{{.D.Reason}}</p>
+    <div class="divider"></div>
+    <h2>Evidence and messages</h2>
+    {{if .Ms}}{{range .Ms}}<div class="divider"><p class="muted">{{.CreatedAt}}</p><p>{{.Body}}</p></div>{{end}}{{else}}<p class="muted">No messages yet.</p>{{end}}
+    {{if not .D.Resolved}}
+    <form method="post" action="/disputes/{{.D.IDStr}}/messages" class="u-mt-2">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      <label>Add evidence or a comment<textarea name="body" rows="4" maxlength="5000" required></textarea></label>
+      <div class="form-actions"><button type="submit" class="button">Post</button></div>
+    </form>
+    {{end}}
+    {{if .CanResolve}}
+    <div class="divider"></div>
+    <h2>Moderator decision</h2>
+    <p class="form-help">Releasing credits the vendor from escrow; refunding returns the funds to the buyer's refund address. Both settle on-chain before the decision is recorded.</p>
+    <form method="post" action="/disputes/{{.D.IDStr}}/resolve">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      <label>Resolution
+        <select name="resolution" required>
+          <option value="released">Release to vendor</option>
+          <option value="refunded">Refund buyer</option>
+        </select>
+      </label>
+      <div class="form-actions"><button type="submit" class="btn-danger">Apply decision</button></div>
+    </form>
+    {{end}}
+    <div class="form-actions"><a href="/disputes" class="button">Back to disputes</a></div>
   </div>
 </section>
 {{end}}

@@ -83,13 +83,29 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	if err := pool.QueryRow(ctx, `SELECT xmr_amount_piconero, COALESCE(refund_address,'') FROM orders WHERE id=$1`, orderID).Scan(&pico, &addr); err != nil {
 		return err
 	}
-	if addr != "" {
-		if tx, err := provider.SendTransaction(ctx, addr, pico); err == nil {
-			if _, err := pool.Exec(ctx, `UPDATE orders SET refund_tx=$1 WHERE id=$2`, tx, orderID); err != nil {
-				log.Printf("server: order state write failed: %v", err)
-			}
+	// Already broadcast? Never pay twice; just ensure the ledger legs exist.
+	var prior string
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(refund_tx,'') FROM orders WHERE id=$1`, orderID).Scan(&prior)
+	if prior != "" {
+		if err := PostEscrowRefund(ctx, pool, orderID, pico); err != nil {
+			return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
 		}
+		return notifyOrderEvent(ctx, pool, orderID, "refunded", "")
 	}
-	_ = PostEscrowRefund(ctx, pool, orderID, pico)
+	if addr == "" {
+		return fmt.Errorf("order %s has no refund address", uuidString(orderID))
+	}
+	// Money integrity: a failed broadcast must NOT ledger a refund or tell the
+	// buyer their funds were returned.
+	tx, err := provider.SendTransaction(ctx, addr, pico)
+	if err != nil {
+		return fmt.Errorf("refund broadcast failed for order %s: %w", uuidString(orderID), err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE orders SET refund_tx=$1 WHERE id=$2`, tx, orderID); err != nil {
+		log.Printf("server: refund tx record failed for order %s: %v", uuidString(orderID), err)
+	}
+	if err := PostEscrowRefund(ctx, pool, orderID, pico); err != nil {
+		return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
+	}
 	return notifyOrderEvent(ctx, pool, orderID, "refunded", "")
 }
