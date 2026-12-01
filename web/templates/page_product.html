@@ -34,4 +34,16 @@
 {{else}}
 <section class="empty-state"><h1>Listing unavailable</h1><p>It may have been removed or is no longer available.</p><a class="button secondary" href="/">Return to marketplace</a></section>
 {{end}}
+  <div class="auth-card u-mt-2">
+    <h2>Reviews of this listing</h2>
+    <p class="form-help">Shop rating: <span class="star-row">{{.ShopStars}}</span>{{if .ShopRatingCount}} {{printf "%.1f" .ShopRating}} / 5 · {{.ShopRatingCount}} ratings{{else}} no ratings yet{{end}} · {{.ShopTier.Name}} vendor</p>
+    {{if .ProductReviews}}
+    {{range .ProductReviews}}
+    <div class="review-item">
+      <div class="review-meta"><span class="star-row">{{.Stars}}</span> <span class="muted">{{.Date}}</span> <span class="badge badge-success">Verified purchase</span></div>
+      <p>{{.Body}}</p>
+    </div>
+    {{end}}
+    {{else}}<p class="muted">No written reviews for this listing yet.</p>{{end}}
+  </div>
 {{end}}

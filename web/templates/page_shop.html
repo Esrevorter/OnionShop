@@ -22,4 +22,16 @@
     <p class="lede"><span class="star-row">{{.ShopStars}}</span> {{if .ShopRatingCount}}{{printf "%.1f" .ShopRating}} / 5 · {{.ShopRatingCount}} ratings{{else}}No ratings yet{{end}}</p>
     <p class="form-help">{{.ShopTier.Name}} vendor · level {{.ShopTier.Level}} · {{fmtXMR .ShopTier.TotalPico}} XMR settled</p>
   </div>
+  <div class="auth-card u-mt-2">
+    <h2>Buyer reviews</h2>
+    {{if .ShopReviews}}
+    <p class="form-help">Written feedback from settled orders. Buyer identities are never shown.</p>
+    {{range .ShopReviews}}
+    <div class="review-item">
+      <div class="review-meta"><span class="star-row">{{.Stars}}</span> <span class="muted">{{.Date}}</span>{{if .ProductTitle}} <span class="muted">· {{.ProductTitle}}</span>{{end}} <span class="badge badge-success">Verified purchase</span></div>
+      <p>{{.Body}}</p>
+    </div>
+    {{end}}
+    {{else}}<p class="muted">No written reviews yet.</p>{{end}}
+  </div>
 {{end}}

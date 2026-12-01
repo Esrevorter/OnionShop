@@ -467,3 +467,7 @@ footer a{color:var(--text-dim)}
 .tier-badge[data-level="5"]{border-color:#3ddc84}
 
 .card-rep{display:block;font-size:.75rem;margin-top:4px;color:var(--muted,#9fb3ab)}
+
+.review-item{padding:10px 0;border-top:1px solid var(--border,#2a3a33)}
+
+.review-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.8rem;margin-bottom:4px}

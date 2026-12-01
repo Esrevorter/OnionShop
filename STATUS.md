@@ -44,3 +44,7 @@ Skips:
 ## Ratings made reachable
 The review backend existed but no template linked to /account/reviews, so buyers could not rate vendors. Entry points added on released order detail, the orders list and the account page; reviewable window confirmed/normalised to released_at + 7 days. Live verification: reviewable forms=see log, submission=True.
 Skips: 
+
+## Written reviews surfaced on shop and listing pages
+New read model PublicReview + queries over reviews -> order_items -> orders, restricted to released orders and non-empty bodies: /u/{handle} shows up to 20 shop reviews, /product/{id} up to 10 for that listing plus the shop's aggregate. Reviewer identity is never rendered (anonymous-marketplace correlation risk); bodies are escaped by html/template. Execution guard extended to the product page; both pages verified anonymously.
+Skips: 

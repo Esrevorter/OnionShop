@@ -38,6 +38,8 @@ type CatalogData struct {
 	ShopRating float64
 	ShopRatingCount int64
 	ShopStars string
+	ShopReviews []PublicReview
+	ProductReviews []PublicReview
 }
 
 
@@ -240,6 +242,12 @@ func (a *App) handleProductPage(w http.ResponseWriter, r *http.Request) {
 		_ = pool.QueryRow(r.Context(), `SELECT COALESCE(MIN(price_usd_cents),0) FROM shipping_options WHERE vendor_id=$1 AND active`, p.VendorID).Scan(&mc)
 		data.ShippingFromCents = mc
 	}
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
+		data.ProductReviews = ProductReviews(r.Context(), pool, p.ID, 10)
+		data.ShopTier = VendorTierForVendor(r.Context(), pool, p.VendorID)
+		data.ShopRating, data.ShopRatingCount = VendorRating(r.Context(), pool, p.VendorID)
+		data.ShopStars = fmtStars(data.ShopRating)
+	}
 	a.renderCatalog(w, r, "product", http.StatusOK, data)
 }
 
@@ -303,6 +311,9 @@ func (a *App) handleShopPage(w http.ResponseWriter, r *http.Request) {
 		data.ShopStars = fmtStars(data.ShopRating)
 	}
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok { DecorateProducts(r.Context(), pool, data.Products) }
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
+		data.ShopReviews = VendorReviews(r.Context(), pool, v.ID, 20)
+	}
 	a.renderCatalog(w, r, "shop", http.StatusOK, data)
 }
 

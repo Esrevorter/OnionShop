@@ -35,8 +35,9 @@ func TestCatalogTemplatesExecuteWithReputation(t *testing.T) {
 	data := CatalogData{
 		TopVendors: []TopVendorRow{{}},
 		Products:   []StorefrontProduct{{}},
+		Product:    &StorefrontProduct{},
 	}
-	for _, name := range []string{"catalog_home", "search", "category", "shop"} {
+	for _, name := range []string{"catalog_home", "search", "category", "shop", "product"} {
 		tpl := a.templates[name]
 		if tpl == nil {
 			t.Fatalf("template %q missing", name)
