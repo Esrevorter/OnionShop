@@ -19,3 +19,6 @@
 | released | OK |  |
 | vendor ledger credited | OK | 1466666000000 piconero |
 | withdrawal requested | **FAIL** |  |
+
+## Withdrawal request field mismatch fixed
+page_wallet.html posts amount_xmr but handleWithdrawSubmit read amount_piconero, so every withdrawal request failed validation (422). Handler now accepts amount_xmr (fallback amount_piconero), rejects non-positive amounts, and enforces available balance (ledger balance less pending/approved withdrawals). Payout executes only on status=paid; rehearsal now approves then pays and asserts tx_hash plus the vendor ledger debit.

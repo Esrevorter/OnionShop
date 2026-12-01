@@ -76,8 +76,22 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	if a.auth == nil { fail("service unavailable"); return }
 	v, err := a.auth.VendorGetByUser(ctx, *uid)
 	if err != nil || v == nil || !v.Approved { fail("only approved vendors can request withdrawals"); return }
-	amountPiconero, err := parseDecimalUnits(r.FormValue("amount_piconero"), 12)
+	// The wallet form posts amount_xmr (decimal XMR). Reading amount_piconero
+	// meant the value was always empty and every request failed validation.
+	amountStr := strings.TrimSpace(r.FormValue("amount_xmr"))
+	if amountStr == "" { amountStr = strings.TrimSpace(r.FormValue("amount_piconero")) }
+	amountPiconero, err := parseDecimalUnits(amountStr, 12)
 	if err != nil { fail("invalid withdrawal amount: " + err.Error()); return }
+	if amountPiconero <= 0 { fail("withdrawal amount must be greater than zero"); return }
+	// Money integrity: never accept a request beyond available balance
+	// (ledger credits minus debits, less withdrawals still pending/approved).
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
+		var reserved int64
+		_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('pending','approved')`, v.ID).Scan(&reserved)
+		if available := VendorBalancePiconero(ctx, pool, v.ID) - reserved; amountPiconero > available {
+			fail("amount exceeds your available balance"); return
+		}
+	}
 	xmrAddress := strings.TrimSpace(r.FormValue("xmr_address"))
 	if xmrAddress == "" { fail("monero address is required"); return }
 	ws, ok := a.vendor.(WithdrawalStore)
