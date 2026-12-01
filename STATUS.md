@@ -57,3 +57,7 @@ Order cron now settles money before state: auto-refund only flips to refunded af
 
 ## Money suite green (step 3)
 Fixture cloner now mints fresh values for every UNIQUE column (discovered from pg_index) and lets order_items.id default, so cloned orders no longer collide on orders_xmr_payment_id_key. Suite passes in-network against a disposable clone: release/refund idempotency, payout leg replay, unbalanced rejection, append-only enforcement, over-balance and terminal-withdrawal refusal, stock-restore-once.
+
+## Un-shabby pass (step 4)
+FX: XMR_USD_RATE operator override + honest rate-source note site-wide and locked on the pay page; mainnet gate + egress posture documented (live feed NOT added — isolation preserved). Rate limits: authenticated reads of /messages//tickets/ ride the default bucket, writes stay tight. Tidy: VendorRating and pay-page probes collapsed to the verified schema, 12h window named, redundant 0024 index dropped (0027), unreferenced handleWallet removed, 35 untracked one-off scripts deleted.
+Skips: 

@@ -263,6 +263,8 @@ func getOrderDetailPrivileged(ctx context.Context, pool *pgxpool.Pool, orderID p
 
 // PayData drives the dedicated payment page: countdown, outstanding balance,
 // and the per-order subaddress, so buyers never hunt inside a collapsed block.
+const orderPaymentWindow = 12 * time.Hour // mirrors payment_poller's 12h expiry
+
 type PayData struct {
 	AuthData
 	Order              OrderView
@@ -288,16 +290,14 @@ func (a *App) handlePayPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil { a.renderErrorPage(w, r, http.StatusNotFound, "We could not find that order in your account."); return }
 	data := PayData{AuthData: a.baseData(r), Order: *order}
 	if ct, perr := time.Parse("2006-01-02 15:04", order.CreatedAt); perr == nil {
-		exp := ct.Add(12 * time.Hour)
+		exp := ct.Add(orderPaymentWindow)
 		data.Expires = exp.Format("2006-01-02 15:04") + " UTC"
 		rem := time.Until(exp)
 		if rem < 0 { rem = 0 }
 		data.Remaining = fmt.Sprintf("%dh %02dm", int(rem.Hours()), int(rem.Minutes())%60)
 	}
 	var paid int64
-	for _, col := range []string{"paid_piconero", "observed_piconero", "xmr_paid_piconero"} {
-		if e := pool.QueryRow(ctx, "SELECT COALESCE("+col+",0) FROM orders WHERE id=$1", oid).Scan(&paid); e == nil { break }
-	}
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(observed_piconero,0) FROM orders WHERE id=$1`, oid).Scan(&paid)
 	data.OutstandingPiconero = order.XmrPiconero - paid
 	if data.OutstandingPiconero < 0 { data.OutstandingPiconero = 0 }
 	a.renderAs(w, "pay", http.StatusOK, data)

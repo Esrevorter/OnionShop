@@ -69,3 +69,12 @@ scoped to the order subaddress with a 60s timeout.
 
 Still gated: airgapped view-only ceremony, backup restore drill, Tor Browser
 acceptance pass, peered stagenet payout rehearsal.
+
+## Settlement rate gate (mainnet blocker)
+
+XMR invoices are priced by `ratesOracle`. `FetchRates` is a stub and the live
+EUR/AUD feed cannot egress (`internal_net` is `internal: true` by design), so
+without intervention every invoice uses the built-in **$150/XMR** default.
+Before mainnet the operator MUST either set `XMR_USD_RATE` in `.env` to a
+deliberate rate, or implement a Tor-routed live XMR/USD feed. The rate and its
+provenance are now shown site-wide and locked on the payment page.

@@ -16,6 +16,7 @@
     <label>Payment address (click to select, then copy)</label>
     <code class="crypto">{{.Order.XmrAddress}}</code>
     {{if .Order.XmrPaymentID}}<label>Payment reference</label><code class="crypto">{{.Order.XmrPaymentID}}</code>{{end}}
+    <p class="form-help">Invoice locked at {{.FxNote}}.</p>
     <p class="muted">Send exactly {{fmtXMR .Order.XmrPiconero}} XMR in a single transfer. Overpayments are flagged for manual review; underpayments leave the outstanding balance shown above.</p>
     <div class="form-actions">
       <a class="button" href="/orders/{{.Order.IDStr}}/pay">Refresh status</a>

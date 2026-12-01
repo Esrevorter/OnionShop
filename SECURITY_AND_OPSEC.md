@@ -98,3 +98,11 @@ Follow `PRODUCTION_READINESS.md`. Production requires actual Tor Browser TLS beh
 - **No address reuse:** one subaddress per order, never rebound. Amounts are integer piconero; the money path contains no floating point.
 - **Delivery privacy:** buyer address/instructions are encrypted to the vendor's public key at checkout; the server stores ciphertext only and performs no decryption. Vendors without a published key cannot receive orders.
 - **Refunds:** a buyer-supplied refund address is required at checkout so every refund path returns value on-chain instead of stranding it in an internal pool.
+
+## FX egress posture
+
+The app container has no external egress by design; the open.er-api.com refresh
+therefore always fails and is expected to. Any future live-rate feed must be
+routed through Tor with an explicit egress policy — never by attaching the app
+to a routable network. Until then, settlement uses the operator-set
+`XMR_USD_RATE` (labelled in the UI) rather than a silent market assumption.

@@ -66,18 +66,15 @@ func VendorTierForVendor(ctx context.Context, pool *pgxpool.Pool, vendorID pgtyp
 // VendorRating tolerates historical reviews-table shapes; unknown shape yields
 // "no ratings yet" rather than erroring the page.
 func VendorRating(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID) (float64, int64) {
-	for _, q := range []string{
-		`SELECT COALESCE(AVG(rating),0), COUNT(*) FROM reviews WHERE vendor_id=$1`,
-		`SELECT COALESCE(AVG(r.rating),0), COUNT(*) FROM reviews r JOIN order_items oi ON oi.id=r.order_item_id JOIN orders o ON o.id=oi.order_id WHERE o.vendor_id=$1`,
-		`SELECT COALESCE(AVG(r.rating),0), COUNT(*) FROM reviews r JOIN order_items oi ON oi.id=r.item_id JOIN orders o ON o.id=oi.order_id WHERE o.vendor_id=$1`,
-	} {
-		var avg float64
-		var n int64
-		if err := pool.QueryRow(ctx, q, vendorID).Scan(&avg, &n); err == nil {
-			return avg, n
-		}
-	}
-	return 0, 0
+	var avg float64
+	var n int64
+	err := pool.QueryRow(ctx, `SELECT COALESCE(AVG(r.rating),0), COUNT(*)
+		FROM reviews r
+		JOIN order_items oi ON oi.id = r.order_item_id
+		JOIN orders o       ON o.id = oi.order_id
+		WHERE o.vendor_id = $1 AND o.status = 'released'`, vendorID).Scan(&avg, &n)
+	if err != nil { return 0, 0 }
+	return avg, n
 }
 
 func fmtStars(avg float64) string {

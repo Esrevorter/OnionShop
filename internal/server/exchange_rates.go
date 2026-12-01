@@ -1,6 +1,8 @@
 package server
 
 import (
+	"strconv"
+	"os"
 	"context"
 	"fmt"
 	"net/http"
@@ -17,19 +19,25 @@ type ExchangeRates struct {
 	rates     map[string]float64 // e.g., "EUR_USD": 1.08, "XMR_USD": 150.0
 	lastFetch time.Time
 	client    *http.Client
+	source string
 }
 
 // NewExchangeRates initializes the oracle.
 // Whonix-Gateway handles all routing; we just use standard HTTP.
 func NewExchangeRates() *ExchangeRates {
-	return &ExchangeRates{
-		rates: map[string]float64{
-			"EUR_USD": 1.08, // Safe defaults to prevent zero-division on startup
-			"AUD_USD": 0.65,
-			"XMR_USD": 150.0,
-		},
-		client: &http.Client{Timeout: 15 * time.Second},
+	rates := map[string]float64{
+		"EUR_USD": 1.08,
+		"AUD_USD": 0.65,
+		"XMR_USD": 150.0,
 	}
+	source := "built-in default rate — not a live market price"
+	if v := os.Getenv("XMR_USD_RATE"); v != "" {
+		if fv, err := strconv.ParseFloat(v, 64); err == nil && fv > 0 {
+			rates["XMR_USD"] = fv
+			source = "operator-set rate (XMR_USD_RATE)"
+		}
+	}
+	return &ExchangeRates{rates: rates, client: &http.Client{Timeout: 15 * time.Second}, source: source}
 }
 
 // FetchRates updates the cache from CoinGecko (or similar).
@@ -45,7 +53,7 @@ func (e *ExchangeRates) FetchRates(ctx context.Context) {
 	// TODO: Implement actual HTTP fetch here. 
 	// Example: resp, err := e.client.Get("https://api.coingecko.com/...")
 	// Parse JSON and update e.rates["XMR_USD"], etc.
-	fmt.Println("Exchange rates refreshed (mock)")
+	fmt.Println("fx: no live feed configured; settlement uses operator/default rate")
 }
 
 // GetRate returns the multiplier to convert a foreign currency to USD.
@@ -109,4 +117,12 @@ func fmtUSDCents(cents int64) string {
 		sign, cents = "-", -cents
 	}
 	return fmt.Sprintf("%s%d.%02d", sign, cents/100, cents%100)
+}
+
+// InvoiceNote describes the settlement rate and its provenance so the UI can
+// be honest about whether a price is live, operator-set, or a built-in default.
+func (e *ExchangeRates) InvoiceNote() string {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return fmt.Sprintf("1 XMR = $%.2f (%s)", e.rates["XMR_USD"], e.source)
 }

@@ -471,3 +471,5 @@ footer a{color:var(--text-dim)}
 .review-item{padding:10px 0;border-top:1px solid var(--border,#2a3a33)}
 
 .review-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.8rem;margin-bottom:4px}
+
+.fx-note{font-size:.72rem;color:var(--muted,#9fb3ab);margin:4px 0}

@@ -292,6 +292,11 @@ func bucketForRequest(custom func(*http.Request, string) string) func(*http.Requ
 			if userID == "" {
 				return "default"
 			}
+			// Reads are browsing, not posting: riding the tight write bucket
+			// 429'd normal navigation. Only state-changing calls stay tight.
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				return "default"
+			}
 			return "message"
 		default:
 			return "default"

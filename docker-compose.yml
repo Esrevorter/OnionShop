@@ -77,6 +77,7 @@ services:
       - XMR_WALLET_RPC_USER=${XMR_WALLET_RPC_USER:-}
       - XMR_WALLET_RPC_PASSWORD=${XMR_WALLET_RPC_PASSWORD:-}
       - XMR_CONFIRMATIONS_REQUIRED=${XMR_CONFIRMATIONS_REQUIRED:-3}
+      - XMR_USD_RATE=${XMR_USD_RATE:-}
     depends_on:
       postgres:
         condition: service_healthy

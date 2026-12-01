@@ -286,8 +286,18 @@ func TestBucketForRequest(t *testing.T) {
 			t.Errorf("bucket(%s) = %q, want %q", path, got, want)
 		}
 	}
-	if got := fn(httptest.NewRequest(http.MethodGet, "/messages/1", nil), "u42"); got != "message" {
-		t.Errorf("authenticated /messages bucket = %q, want message", got)
+	// Policy: authenticated reads browse on the default bucket; only writes
+	// ride the tight message bucket, so navigation no longer 429s.
+	if got := fn(httptest.NewRequest(http.MethodGet, "/messages/1", nil), "u42"); got != "default" {
+		t.Errorf("authenticated GET /messages bucket = %q, want default", got)
+	}
+	for _, path := range []string{"/messages/1", "/tickets/7"} {
+		if got := fn(httptest.NewRequest(http.MethodPost, path, nil), "u42"); got != "message" {
+			t.Errorf("authenticated POST %s bucket = %q, want message", path, got)
+		}
+		if got := fn(httptest.NewRequest(http.MethodGet, path, nil), "u42"); got != "default" {
+			t.Errorf("authenticated GET %s bucket = %q, want default", path, got)
+		}
 	}
 	// Custom override wins wholesale.
 	custom := bucketForRequest(func(*http.Request, string) string { return "mine" })
