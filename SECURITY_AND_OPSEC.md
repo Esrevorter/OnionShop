@@ -117,3 +117,11 @@ torified. It holds no database, wallet or node access. The app reads the
 published quote from Redis and labels its age; `XMR_USD_RATE` still overrides
 settlement explicitly, and a stale/absent feed falls back to a labelled default.
 
+## CAPTCHA boundary
+
+The image CAPTCHA is the human-proof gate. No text/logic/audio alternative exists
+by design (docs/DECISIONS.md): machine-readable challenges are solvable by the
+bots they would be meant to stop. `CAPTCHA_TEXT_ALT=1` exposes the answer for
+dev/test automation, warns loudly at first use, and must never be set in
+production. Note that the dev/preview compose sets it — that file is not a
+production artefact.

@@ -63,3 +63,26 @@ amount gating in our own escrow state machine.
 ## Superseded material
 The original MoneroPay plan is preserved as historical rationale in
 `docs/archive/PHASE10_MONEROPAY_PLAN.md` (if present). It is **not** a TODO list.
+
+## No machine-readable CAPTCHA alternative (2026-12-02)
+
+**Context.** The image CAPTCHA is the only human-proof step in a server-rendered,
+JavaScript-free onion marketplace (`script-src 'none'`). Screen-reader users
+cannot solve it. Candidate remedies were a text/logic challenge, an audio
+challenge, or exposing the answer as assistive text.
+
+**Decision.** Declined. No text, logic, or audio alternative will be implemented.
+Every such alternative is machine-solvable and would convert a real bot boundary
+into a cosmetic one on a marketplace where automated abuse (scraping, bulk
+registration, order spam) is the primary threat.
+
+**Consequences.**
+- The image CAPTCHA remains the human-proof gate; per-identity rate limits and
+  the honeypot are defence in depth, not substitutes.
+- `CAPTCHA_TEXT_ALT` is opt-in (`== "1"`), for dev/test automation only, and logs
+  a loud warning when enabled. Production must leave it unset.
+- The dev/preview compose enables it for the rehearsal spider. That compose file
+  is **not** a production deployment artefact.
+- Accessibility for screen-reader users is a known, accepted limitation rather
+  than an open bug. Revisit only if a genuinely non-machine-solvable alternative
+  exists that does not require JavaScript.

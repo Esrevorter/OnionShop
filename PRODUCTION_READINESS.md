@@ -112,7 +112,7 @@ default exposed the answer as machine-readable text in any deployment that
 forgot the variable. The dev/preview compose sets it to 1 for the rehearsal
 spider; **production must leave it unset or 0**.
 
-Open accessibility item: screen-reader users still have no usable challenge
-when the text alternative is off. Options are a separate tightly-rate-limited
-text/logic challenge, or an audio alternative — both need a deliberate design
-decision, not a silent bypass.
+Accessibility decision (closed): no screen-reader/text/audio CAPTCHA alternative
+will be implemented — every machine-readable alternative defeats the human-proof
+step. See docs/DECISIONS.md. The image CAPTCHA plus rate limits and honeypot remain
+the bot boundary; `CAPTCHA_TEXT_ALT` is a dev-only, opt-in escape hatch.

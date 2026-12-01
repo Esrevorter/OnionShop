@@ -110,3 +110,14 @@ Digest pinning freezes updates: re-resolve, read the upstream changelog, rebuild
 gate, and commit deliberately. Running postgres/redis/nginx containers were not
 recreated — pull and roll them at a maintenance window.
 Unresolved: none
+
+## CAPTCHA accessibility: declined by decision
+
+No text/logic/audio CAPTCHA alternative will be implemented — every
+machine-readable challenge is bot-solvable and would replace a real boundary
+with a cosmetic one. Recorded as an ADR in docs/DECISIONS.md; the stale "open
+accessibility item" wording in PRODUCTION_READINESS.md is retired and
+SECURITY_AND_OPSEC.md states the boundary explicitly. `captchaTextAlt` stays
+opt-in and now logs a one-shot warning when enabled, so the dev-only escape
+hatch is visible in `docker compose logs app`. Unit test pins opt-in behaviour.
+Accepted limitation: screen-reader users cannot complete the challenge.
