@@ -450,6 +450,7 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 	a.registerCatalogRoutes(r)
 	a.registerHelpRoutes(r)
 	a.registerWalletRoutes(r)
+	a.registerUserHideRoutes(r)
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		a.RegisterWithdrawalRoutes(r, NewPGCatalogStore(pool))
 	}

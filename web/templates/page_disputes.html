@@ -12,4 +12,13 @@
     <div class="form-actions row-start"><a href="/orders" class="button">View your orders</a></div>
   </div>
 </section>
+  <details class="u-mt-2">
+    <summary class="btn-secondary u-inline">Hide resolved disputes</summary>
+    <form method="post" action="/disputes/clear-resolved" class="u-mt-half">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      <input type="text" name="{{HoneypotField}}" class="sr-only" tabindex="-1" autocomplete="off">
+      <p class="form-help">Removes resolved disputes from your list only. Open disputes stay visible; moderation records are retained.</p>
+      <button type="submit" class="btn-danger">Confirm</button>
+    </form>
+  </details>
 {{end}}

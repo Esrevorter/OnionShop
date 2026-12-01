@@ -32,3 +32,7 @@ The card-rep snippet was inserted into page_catalog_home.html's TopVendors range
 
 ## Duplicated page copy removed
 The messages intro was rendered twice (page paragraph repeating copy already supplied by the layout/handler). Removed the duplicate, swept every template for adjacent identical paragraphs and layout-owned copy, and added TestNoDuplicatedIntroCopy so the class fails at test time rather than in the browser. Verified live: /messages intro appears exactly once; messages/orders/disputes/tickets/account/wallet render 200 with no duplicated paragraphs; anonymous /, /help, /login, /register still 200.
+
+## Per-user clear actions (inbox / completed orders / resolved disputes)
+Migration 0025 adds viewer-scoped order_hides/dispute_hides; list queries scoped so terminal orders and resolved disputes can be hidden per user while active orders, open disputes, ledger rows, counterparty copies and mod evidence are untouched. Messages clear reuses the existing per-thread hide semantics. UI uses confirmation-gated forms (no JS). Hides reduce on-site footprint per user; true purge remains a retention-policy decision.
+Skips: orders list WHERE anchors, messages hide/list store signatures

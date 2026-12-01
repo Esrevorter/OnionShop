@@ -29,4 +29,13 @@
   </div>
   {{end}}
 </section>
+  <details class="u-mt-2">
+    <summary class="btn-secondary u-inline">Hide completed orders</summary>
+    <form method="post" action="/orders/clear-completed" class="u-mt-half">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      <input type="text" name="{{HoneypotField}}" class="sr-only" tabindex="-1" autocomplete="off">
+      <p class="form-help">Removes released, refunded and cancelled orders from your list only. Active orders stay visible; records remain for escrow and dispute integrity.</p>
+      <button type="submit" class="btn-danger">Confirm</button>
+    </form>
+  </details>
 {{end}}
