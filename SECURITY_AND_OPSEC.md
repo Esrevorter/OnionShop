@@ -125,3 +125,19 @@ bots they would be meant to stop. `CAPTCHA_TEXT_ALT=1` exposes the answer for
 dev/test automation, warns loudly at first use, and must never be set in
 production. Note that the dev/preview compose sets it — that file is not a
 production artefact.
+
+## Front-door gate: scope and limits
+
+`ONION_GATE=1` serves a no-JavaScript interstitial at the anonymous index: a
+pulsating onion, a five-second dwell enforced **server-side** (`gateReady`),
+and a single-use HMAC pass bound to the session, burned in Redis. Authenticated
+sessions and /login, /register, /healthz, /captcha, /static bypass it.
+
+What it does: raises the per-session cost of naive scripted clients and gives
+the marketplace a branded threshold. What it does NOT do: stop DDoS. Volumetric
+traffic exhausts the intro point or socket before this handler runs, and a
+determined client skips or replays the page. The actual defenses are Tor's
+onion-service proof-of-work (`deploy/torrc-pow.example`), global nginx
+connection/request backstops (`nginx/limits.conf.example`), and the app's
+identity-keyed rate limits. The interstitial adds no JavaScript and changes no
+CSP directive.

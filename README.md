@@ -152,6 +152,10 @@ when Redis is unavailable; `/healthz` is exempt from limiting.
   unset. A screen-reader alternative was deliberately declined — see
   `docs/DECISIONS.md`.
 - Optional TOTP 2FA.
+- Optional front-door gate (`ONION_GATE=1`): a no-JS interstitial with a
+  server-enforced five-second dwell and a single-use signed pass. Friction for
+  naive scripts and a branded threshold — not a DDoS defense; see
+  `SECURITY_AND_OPSEC.md` and `deploy/torrc-pow.example`.
 - Rate limits (per hashed identity, never IP): `default` 300/min, `login`
   10/5min, `register` 3/h, `captcha` 20/5min, `ticket` 5/h, `message` 30/5min
   (writes only; reads ride `default`), plus a shared `global` 80/min anonymous

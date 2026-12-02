@@ -82,6 +82,8 @@ services:
       # Dev/preview only: exposes CAPTCHA answers for the rehearsal spider.
       # Production MUST set CAPTCHA_TEXT_ALT=0 (code default is now off).
       - CAPTCHA_TEXT_ALT=${CAPTCHA_TEXT_ALT:-1}
+      # Front-door interstitial: UX + naive-script friction, NOT DDoS defense.
+      - ONION_GATE=${ONION_GATE:-0}
     depends_on:
       postgres:
         condition: service_healthy
