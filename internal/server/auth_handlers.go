@@ -885,7 +885,7 @@ func (a *App) handle2FASetup(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeGenericError(w); return }
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil { writeGenericError(w); return }
-	data.TOTPQRCode = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes()))
+	data.TOTPQRCode = qrDataURL(buf.Bytes())
 	
 	a.sm.Put(ctx, "pending_totp_secret", key.Secret())
 
@@ -1134,19 +1134,7 @@ var templateFuncs = template.FuncMap{
 		}
 		return fmt.Sprintf("%s%d.%02d", sign, cents/100, cents%100)
 	},
-	"inertURL": func(s string) template.HTML {
-		fields := strings.Fields(s)
-		out := make([]string, len(fields))
-		for i, f := range fields {
-			lf := strings.ToLower(f)
-			if strings.HasPrefix(lf, "http://") || strings.HasPrefix(lf, "https://") {
-				out[i] = `<span class="inert-url">` + template.HTMLEscapeString(f) + `</span>`
-				continue
-			}
-			out[i] = template.HTMLEscapeString(f)
-		}
-		return template.HTML(strings.Join(out, " "))
-	},
+	"inertURL": inertURL,
 	"split": strings.Split,
 	"fmtStars": fmtStars,
 	"mul": func(a, b int64) int64 { return a * b },
@@ -1344,3 +1332,28 @@ func safeLocalReferrer(r *http.Request) string {
     return ref
 }
 
+// qrDataURL is the ONLY place a template.URL is minted. The scheme is fixed and
+// the payload is standard base64, whose alphabet cannot carry quotes, angle
+// brackets or a scheme change — so no user input can reach an unescaped URL.
+// Pinned by TestQRDataURLIsBase64PNG.
+func qrDataURL(png []byte) template.URL {
+	return template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(png))
+}
+
+// inertURL renders text with URLs made non-clickable. Every fragment passes
+// through HTMLEscapeString; the only raw markup is the wrapper span this
+// function adds itself. Pinned by TestInertURLEscapesEveryFragment.
+func inertURL(s string) template.HTML {
+		fields := strings.Fields(s)
+		out := make([]string, len(fields))
+		for i, f := range fields {
+			lf := strings.ToLower(f)
+			if strings.HasPrefix(lf, "http://") || strings.HasPrefix(lf, "https://") {
+				out[i] = `<span class="inert-url">` + template.HTMLEscapeString(f) + `</span>`
+				continue
+			}
+			out[i] = template.HTMLEscapeString(f)
+		}
+		return template.HTML(strings.Join(out, " "))
+	
+}
