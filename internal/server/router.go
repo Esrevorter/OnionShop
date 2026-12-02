@@ -161,6 +161,7 @@ func newApp(cfg Config, deps Deps, sessionStore scs.Store, withRateLimit bool) (
 	}
 	r.Use(a.CSRFProtect())
 	r.Use(middleware.StripSlashes)
+	r.Use(a.maintenanceGate)
 	r.Use(a.onionGate)
 
 	r.Get("/healthz", a.handleHealth)
@@ -189,6 +190,7 @@ func newApp(cfg Config, deps Deps, sessionStore scs.Store, withRateLimit bool) (
 	a.registerAdminAuditRoutes(r)
 	a.registerAdminOrderRoutes(r)
 	a.registerAdminSessionRoutes(r)
+	a.registerMaintenanceRoutes(r)
 	a.registerShipsFromRoutes(r)
 	a.registerAdminUserAdminRoutes(r)
 	a.registerShippingRoutes(r)
