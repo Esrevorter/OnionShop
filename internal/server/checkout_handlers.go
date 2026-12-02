@@ -413,7 +413,7 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	if err := SaveCart(ctx, a.deps.RDB, uid, emptyCart); err != nil {
 		log.Printf("server: clear cart after checkout failed: %v", sanitizedErr(err))
 	}
-	http.Redirect(w, r, "/orders?ref="+uuidString(checkoutRef), http.StatusSeeOther)
+	http.Redirect(w, r, checkoutLandingPath(orderIDs, checkoutRef), http.StatusSeeOther)
 }
 
 // vendorShopInfo resolves a vendor's display name and shop handle for UI.
@@ -432,4 +432,16 @@ func vendorShopInfo(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUI
 		return name, ""
 	}
 	return "", ""
+}
+
+// checkoutLandingPath drops the buyer straight onto the invoice when there is
+// exactly one, instead of making them hunt the orders list while the 12-hour
+// payment window burns. Multi-vendor carts produce several invoices, so those
+// still land on the reference list — sending them to one pay page would hide
+// the others and strand unpaid orders.
+func checkoutLandingPath(orderIDs []pgtype.UUID, checkoutRef pgtype.UUID) string {
+	if len(orderIDs) == 1 && orderIDs[0].Valid {
+		return "/orders/" + uuidString(orderIDs[0]) + "/pay"
+	}
+	return "/orders?ref=" + uuidString(checkoutRef)
 }
