@@ -176,3 +176,13 @@ MaintenanceOn, populated from the in-memory flag cache so the indicator costs no
 query. Tests pin that the dot follows the real flag, that exactly one entry
 exists, and that .nav-dot is defined. Verified live against the database flag.
 Skips: 
+
+## Pay page: outstanding figure fits its card
+
+The XMR figure rendered far larger than the summary column, overflowing the
+OUTSTANDING card. The figure, countdown and order id now carry dedicated classes
+injected onto the real elements in page_pay.html, styled last in shop.css:
+amount capped at 1.3rem with tabular figures and no digit breaking, countdown no
+longer wraps, order id reduced so it stops consuming four lines. Money is never
+truncated. Verified live: stylesheet served with the rules and the rendered pay
+page carries the class. Skips: outstanding figure (already tagged), countdown (already tagged), order id (already tagged), css already present
