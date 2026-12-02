@@ -186,3 +186,24 @@ amount capped at 1.3rem with tabular figures and no digit breaking, countdown no
 longer wraps, order id reduced so it stops consuming four lines. Money is never
 truncated. Verified live: stylesheet served with the rules and the rendered pay
 page carries the class. Skips: outstanding figure (already tagged), countdown (already tagged), order id (already tagged), css already present
+
+## Operational fixes (wallet auto-open, monerod probe, site_flags consolidation)
+
+Both monero-wallet-rpc and payer-wallet now pass `--wallet-file` (escrow/payer)
+so they auto-open on container recreate rather than serving a JSON-RPC endpoint
+with no wallet loaded — the root cause of "No wallet file" after up -d.
+
+monerod healthcheck rewritten: the bash+`/dev/tcp` probe could never pass on the
+image (no bash), masking real outages behind a permanent-red status. Now uses
+`wget` against `/getheight` and asserts `"status":"OK"`, which checks the RPC
+layer, not merely that a socket is bound.
+
+Migration 0029 consolidates site_flags (introduced 0028 for maintenance mode)
+into the pre-existing site_settings table, copying rows and dropping the
+duplicated table. maintenance.go reads/writes site_settings now; sweeped for
+leftover references. A single key/value table is easier to audit and back up.
+
+Verified live: payer-wallet returns its address, escrow wallet returns balance,
+monerod health status green, maintenance flag readable from site_settings,
+site_flags gone.
+Skips: monero-wallet-rpc wallet-dir anchor, payer-wallet wallet-dir anchor
