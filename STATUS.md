@@ -121,3 +121,14 @@ SECURITY_AND_OPSEC.md states the boundary explicitly. `captchaTextAlt` stays
 opt-in and now logs a one-shot warning when enabled, so the dev-only escape
 hatch is visible in `docker compose logs app`. Unit test pins opt-in behaviour.
 Accepted limitation: screen-reader users cannot complete the challenge.
+
+## README rewritten with diagrams
+
+README.md now documents the whole solution for a security-literate audience:
+threat model, logical and network SVG diagrams (docs/diagrams/), service
+inventory, middleware order, the full money path with its invariants, auth and
+anti-abuse posture, reputation, retention, configuration, operations, supply
+chain, testing (including the money suite and settlement rehearsal) and the
+accepted-risk list. Any Quickstart section from the previous README is
+preserved as an appendix. Diagrams are validated as well-formed XML and all
+relative links resolve.
