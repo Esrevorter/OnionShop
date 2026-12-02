@@ -207,3 +207,11 @@ Verified live: payer-wallet returns its address, escrow wallet returns balance,
 monerod health status green, maintenance flag readable from site_settings,
 site_flags gone.
 Skips: monero-wallet-rpc wallet-dir anchor, payer-wallet wallet-dir anchor
+
+## Branch cleanup
+
+Audited every remote branch against origin/main (default branch read from the
+GitHub API, not assumed). Deleted only branches fully merged into it with no
+open PR: find-security-vulnerabilities-3492a, fix-go-build-errors-5f55d, fix-open-audit-points-313ad, fix/currency-orange-highlight, fix/fixmefirst-actions, fix/sqlc-build, github-onion-shop-continuation-307e7, go-image-scrubbing-and-catalog-tasks-3c8bf, qwen-code-900feda5-d20c-4130-8f35-f752151307e7, qwen-code-9e2a012c-b9a9-4d88-8425-f5a0d0929430, qwen-phase4-product-crud, qwen-security-fixes, shopping-platform-interface-optimization-29430. Pruned local branches that were merged or whose upstream is gone:
+shopping-platform-interface-optimization-29430. Unmerged branches were left untouched for review: none. Branches with open
+PRs were protected: none.
