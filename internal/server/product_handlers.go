@@ -198,6 +198,7 @@ func handleImageUploads(r *http.Request, existingPaths string) (string, error) {
 	}
 
 	var newPaths []string
+	var total int64
 	if err := os.MkdirAll(uploadDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to prepare upload directory")
 	}
@@ -217,6 +218,13 @@ func handleImageUploads(r *http.Request, existingPaths string) (string, error) {
 		file.Close()
 		if err != nil || int64(len(buf)) > maxUploadBytes {
 			return "", fmt.Errorf("image file too large")
+		}
+		// Per-file caps alone allowed 5 x 10 MiB through a 10 MB edge limit, so
+		// legitimate multi-photo uploads died as raw nginx 413s. Enforce the
+		// aggregate here, where the error is styled and explainable.
+		total += int64(len(buf))
+		if !withinUploadTotal(total) {
+			return "", fmt.Errorf("images exceed the 10 MB total upload budget")
 		}
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(buf))
 		if err != nil {
@@ -690,3 +698,7 @@ func (a *App) auditProduct(ctx context.Context, actorID pgtype.UUID, action stri
 		log.Printf("server: %s audit write failed (non-fatal): %v", action, sanitizedErr(err))
 	}
 }
+
+// withinUploadTotal bounds the whole request's image payload, matching the
+// documented 10 MB total rather than only the per-file cap.
+func withinUploadTotal(total int64) bool { return total <= maxUploadSize }
