@@ -63,6 +63,7 @@
           <a href="/admin/settings">Settings</a>
           <a href="/admin/vendors">Vendors</a>
           <a href="/admin/withdrawals">Withdrawals</a>
+          <a href="/admin/maintenance" title="{{if .MaintenanceOn}}Maintenance mode is ON — visitors see the status page{{else}}Site is live — pause the marketplace{{end}}">Maintenance<span class="nav-dot" data-on="{{if .MaintenanceOn}}1{{else}}0{{end}}" aria-hidden="true"></span><span class="sr-only">{{if .MaintenanceOn}}maintenance on{{else}}site live{{end}}</span></a>
             <a href="/help/admins">Admin Guide</a>
           </div>
         </details>

@@ -164,3 +164,15 @@ Verification: header presence asserted live on /, /static/, /uploads/ and
 asserts differentially that it cannot read the first buyer's orders, disputes
 or tickets (content-based, since the app styles its 403/404 and redirects
 anonymous users, making status-only checks unreliable).
+
+## Maintenance in the Admin dropdown
+
+The Admin menu now carries a Maintenance entry beside Settings/Vendors/
+Withdrawals, cloned from a sibling anchor so it inherits the exact dropdown
+classes. A status dot rides a data attribute (static class token, CSS-contract
+safe): steady green when the site is live, amber pulse when paused, with a
+screen-reader label and a tooltip stating the current state. AuthData gained
+MaintenanceOn, populated from the in-memory flag cache so the indicator costs no
+query. Tests pin that the dot follows the real flag, that exactly one entry
+exists, and that .nav-dot is defined. Verified live against the database flag.
+Skips: 

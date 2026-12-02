@@ -86,6 +86,7 @@ type AuthData struct {
 	ShipsFromOptions []string
 	MyTier TierInfo
 	FxNote string
+	MaintenanceOn bool
 }
 
 type UserRecord struct {
@@ -1276,6 +1277,7 @@ func (a *App) baseData(r *http.Request) AuthData {
 		}
 	}
 	if ratesOracle != nil { d.FxNote = ratesOracle.InvoiceNote() }
+	d.MaintenanceOn = maintenanceCurrent().On
 	return d
 }
 
