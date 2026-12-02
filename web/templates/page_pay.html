@@ -9,9 +9,9 @@
   </div>
   <div class="auth-card pay-card">
     <div class="pay-grid">
-      <div class="stat-card"><div class="stat-label">Time remaining</div><div class="stat-value pay-count">{{.Remaining}}</div><div class="form-help">Expires {{.Expires}}</div></div>
-      <div class="stat-card"><div class="stat-label">Outstanding</div><div class="stat-value">{{fmtXMR .OutstandingPiconero}} XMR</div><div class="form-help">Invoice {{fmtFiat .Order.TotalUSDCents .PreferredCurrency}}</div></div>
-      <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value"><span class="badge {{statusBadge .Order.Status}}">{{.Order.Status}}</span></div><div class="form-help">Order {{.Order.IDStr}}</div></div>
+      <div class="stat-card"><div class="stat-label">Time remaining</div><div class="pay-clock stat-value pay-count">{{.Remaining}}</div><div class="form-help">Expires {{.Expires}}</div></div>
+      <div class="stat-card"><div class="stat-label">Outstanding</div><div class="pay-amount stat-value">{{fmtXMR .OutstandingPiconero}} XMR</div><div class="form-help">Invoice {{fmtFiat .Order.TotalUSDCents .PreferredCurrency}}</div></div>
+      <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value"><span class="badge {{statusBadge .Order.Status}}">{{.Order.Status}}</span></div><div class="pay-oid form-help">Order {{.Order.IDStr}}</div></div>
     </div>
     <label>Payment address (click to select, then copy)</label>
     <code class="crypto">{{.Order.XmrAddress}}</code>

@@ -481,3 +481,29 @@ footer a{color:var(--text-dim)}
   animation:navdot 2.4s ease-in-out infinite}
 @keyframes navdot{0%,100%{opacity:1}50%{opacity:.4}}
 @media (prefers-reduced-motion: reduce){.nav-dot[data-on="1"]{animation:none}}
+
+/* Pay page summary cards. The outstanding figure previously rendered far
+   larger than its column, so a six-decimal XMR amount overflowed the card.
+   Sized so amount + unit fit the narrowest summary column with digits never
+   breaking; doubled class outranks the earlier single-class rule without
+   needing !important. Money is never truncated or ellipsised. */
+.pay-amount.pay-amount{
+  display:block;
+  font-size:clamp(1rem,2.8vw,1.3rem);
+  line-height:1.15;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.01em;
+  white-space:nowrap;
+  margin:0 0 2px;
+}
+.pay-clock.pay-clock{
+  white-space:nowrap;
+  font-size:clamp(1rem,2.6vw,1.3rem);
+  line-height:1.15;
+}
+.pay-oid.pay-oid{
+  font-size:.72rem;
+  line-height:1.4;
+  word-break:break-all;
+  opacity:.85;
+}
