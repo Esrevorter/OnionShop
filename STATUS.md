@@ -132,3 +132,14 @@ chain, testing (including the money suite and settlement rehearsal) and the
 accepted-risk list. Any Quickstart section from the previous README is
 preserved as an appendix. Diagrams are validated as well-formed XML and all
 relative links resolve.
+
+## Incident: broken refactor published by carry-forward
+
+An aborted run left a half-applied inertURL extraction (doubled comma) in
+auth_handlers.go. The next script's carry-forward (`git add -u` + commit + push)
+published it, so origin/main stopped building; later runs skipped the pin block
+because the helper already existed, and the revert never touched the file
+because those runs had not modified it. Repaired by restoring the file from the
+newest commit in which it parses, verified with build + full tests, pushed.
+Carry-forward is now gated on `gofmt -e` and discards local edits instead of
+publishing an unparseable tree.
