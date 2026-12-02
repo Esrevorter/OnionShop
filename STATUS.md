@@ -143,3 +143,24 @@ because those runs had not modified it. Repaired by restoring the file from the
 newest commit in which it parses, verified with build + full tests, pushed.
 Carry-forward is now gated on `gofmt -e` and discards local edits instead of
 publishing an unparseable tree.
+
+## Edge hardening + XSS/SQLi/IDOR audit
+
+nginx: /uploads/ now restates every security header (a location with its own
+add_header inherits none) and uses a strict upload CSP — default-src 'none',
+script-src 'none', object-src 'none', frame-ancestors 'none', base-uri 'none' —
+plus X-Frame-Options and Permissions-Policy that were previously dropped.
+Added a GET/HEAD/POST allowlist, dotfile deny, and raised the body cap to 12M to
+match the app's newly enforced 10 MiB aggregate image budget (per-file caps
+alone allowed 5x10 MiB past a 10M edge limit, surfacing as raw nginx 413s).
+
+Audit: no template.HTML/JS/URL constructors anywhere in non-test code; all SQL
+uses pgx placeholders except retention.go's column loop, which iterates a
+hardcoded literal slice (reviewed-safe). No WAF was added: generic rulesets
+false-positive on PGP keys, encrypted blobs and Monero addresses.
+
+Verification: header presence asserted live on /, /static/, /uploads/ and
+/health; TRACE rejected; vet/idor_matrix.py provisions a second buyer and
+asserts differentially that it cannot read the first buyer's orders, disputes
+or tickets (content-based, since the app styles its 403/404 and redirects
+anonymous users, making status-only checks unreliable).
