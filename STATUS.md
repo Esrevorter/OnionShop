@@ -621,3 +621,20 @@ global sum zero, and no paid withdrawal remains unledgered.
 The earlier attempt failed on a bare NULL in a UNION ALL being inferred as text
 against a uuid column; NULL::uuid fixes it. ledger_entries carries a deferred
 double-entry constraint trigger and an append-only trigger, both satisfied.
+
+
+## Payout confirmed; escrow wallet restart behaviour is a real risk
+
+The payout tx was in the daemon's pool with its key images registered, so the vendor
+debit was correct even though the wallet showed the pre-payout balance. The escrow
+wallet RPC has RestartCount=4 (clean exits, not OOM); on restart it loses unconfirmed
+outgoing spends and cannot reconstruct them from the pool, so get_transfer_by_txid
+returned "Transaction not found" and the balance appeared restored.
+
+Consequences for mainnet:
+  - SendTransaction can return a txid the wallet later cannot find. Payout verification
+    must consult the DAEMON (in_pool or mined), never the wallet's local transfer list.
+  - A stale wallet balance overstates spendable funds; sufficiency checks must not rely
+    on it alone.
+  - The repeated clean exits need a cause (restart policy / healthcheck / orchestrator)
+    and the wallet's persistence must be verified across restarts.
