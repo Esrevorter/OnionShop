@@ -170,6 +170,12 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if status == "paid" {
+		// Money-side effects must survive client disconnect. The claim revert once
+		// failed with "context canceled", stranding a withdrawal at 'paid' with no
+		// tx and no legs; the same hazard applies to the post-broadcast ledger post.
+		moneyCtx, moneyCancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer moneyCancel()
+
 		wr, err := ws.GetWithdrawal(ctx, wid)
 		if err != nil || wr == nil { writeGenericError(w); return }
 		pool, ok := a.deps.Pool.(*pgxpool.Pool)
@@ -177,7 +183,7 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 		txh, serr := NewMoneroProvider().SendTransaction(ctx, wr.XmrAddress, wr.AmountPiconero)
 		if serr != nil {
 			// Nothing left the wallet: release the claim so it can be retried.
-			if _, rerr := pool.Exec(ctx, `UPDATE withdrawals SET status='approved', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 AND status='paid'`, wid); rerr != nil {
+			if _, rerr := pool.Exec(moneyCtx, `UPDATE withdrawals SET status='approved', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 AND status='paid'`, wid); rerr != nil {
 				log.Printf("server: withdrawal claim revert failed for %s: %v", uuidString(wid), rerr)
 			}
 			log.Printf("server: withdrawal payout failed for %s: %v", uuidString(wid), serr)
@@ -185,12 +191,12 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 			return
 		}
 		// Funds are gone: never revert the claim from here on.
-		if _, err := pool.Exec(ctx, `UPDATE withdrawals SET tx_hash=$2 WHERE id=$1`, wid, txh); err != nil {
+		if _, err := pool.Exec(moneyCtx, `UPDATE withdrawals SET tx_hash=$2 WHERE id=$1`, wid, txh); err != nil {
 			log.Printf("server: withdrawal tx record failed for %s: %v", uuidString(wid), err)
 		}
 		var txref pgtype.UUID
-		_ = pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref)
-		if err := NewLedgerService(pool).RecordLedgerTx(ctx, txref, "withdraw:"+uuidString(wid), nil, "vendor withdrawal paid", []LedgerLeg{
+		_ = pool.QueryRow(moneyCtx, `SELECT gen_random_uuid()`).Scan(&txref)
+		if err := NewLedgerService(pool).RecordLedgerTx(moneyCtx, txref, "withdraw:"+uuidString(wid), nil, "vendor withdrawal paid", []LedgerLeg{
 			{AccountName: vendorAccountName(wr.VendorID), AmountPiconero: wr.AmountPiconero, Direction: "debit"},
 			{AccountName: "escrow", AmountPiconero: wr.AmountPiconero, Direction: "credit"},
 		}); err != nil {

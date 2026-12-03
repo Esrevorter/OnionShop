@@ -29,12 +29,15 @@ func TestWithdrawalPayoutLedgerCallHasNoOrderID(t *testing.T) {
 	if src == "" {
 		t.Skip("withdrawal_handlers.go not locatable")
 	}
-	m := regexp.MustCompile(`RecordLedgerTx\(ctx, txref, "withdraw:"\+uuidString\(wid\), ([^,]+),`).FindStringSubmatch(src)
+	m := regexp.MustCompile(`RecordLedgerTx\((\w+), txref, "withdraw:"\+uuidString\(wid\), ([^,]+),`).FindStringSubmatch(src)
 	if m == nil {
 		t.Fatal("withdrawal payout ledger call not found")
 	}
-	if m[1] != "nil" {
-		t.Fatalf("withdrawal payout passes %s as the order id; withdrawals have no order and the FK will reject it", m[1])
+	if m[1] != "moneyCtx" {
+		t.Fatalf("payout ledger runs on %s; it must use the detached moneyCtx", m[1])
+	}
+	if m[2] != "nil" {
+		t.Fatalf("withdrawal payout passes %s as the order id; withdrawals have no order and the FK will reject it", m[2])
 	}
 }
 

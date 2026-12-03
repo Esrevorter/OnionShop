@@ -664,3 +664,24 @@ Confirmed live: the monitor logs the known solvency shortfall (vendor obligation
 exceed the hot wallet's unlocked balance, a consequence of the pre-swap wallet
 history). Withdrawal addresses are validated by the daemon at request time and a
 foreign-network address is refused with an actionable message.
+
+
+## Money-side effects detached from the request context
+
+A payout failed (wallet EOF) and the compensating claim revert ALSO failed with
+"context canceled" because it ran on the HTTP request context after the client
+disconnected. The withdrawal was stranded at 'paid' with tx_hash NULL and no legs —
+a terminal state that could never be reviewed or retried. The integrity monitor found
+it within one tick.
+
+The payout branch now uses a detached 60s context for the claim revert, the tx_hash
+record and RecordLedgerTx. TestPayoutMoneyEffectsUseDetachedContext pins all three,
+and TestWithdrawalPayoutLedgerCallHasNoOrderID now requires BOTH moneyCtx and a nil
+order id.
+
+The stranded row was rejected: nothing was broadcast (tx_hash NULL, escrow2 unchanged,
+mainnet destination on a testnet stack). Request-time daemon validation refuses such
+addresses up front.
+
+Remaining audit: releases, refunds and fee postings share this hazard — any effect
+that must happen because money moved cannot be bound to the caller's context.
