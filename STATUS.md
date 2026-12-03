@@ -215,3 +215,15 @@ GitHub API, not assumed). Deleted only branches fully merged into it with no
 open PR: find-security-vulnerabilities-3492a, fix-go-build-errors-5f55d, fix-open-audit-points-313ad, fix/currency-orange-highlight, fix/fixmefirst-actions, fix/sqlc-build, github-onion-shop-continuation-307e7, go-image-scrubbing-and-catalog-tasks-3c8bf, qwen-code-900feda5-d20c-4130-8f35-f752151307e7, qwen-code-9e2a012c-b9a9-4d88-8425-f5a0d0929430, qwen-phase4-product-crud, qwen-security-fixes, shopping-platform-interface-optimization-29430. Pruned local branches that were merged or whose upstream is gone:
 shopping-platform-interface-optimization-29430. Unmerged branches were left untouched for review: none. Branches with open
 PRs were protected: none.
+
+
+## Action-row consistency across all templates
+
+Audited every web/templates/*.html for action rows (class matching actions /
+toolbar / btn-group) that mix a styled button with bare anchors, and normalised
+those anchors to the existing .btn-secondary class. The pay page's "Back to order" and
+"Message vendor" now match "Refresh status". Prose, nav, footer, chip and badge
+links are excluded by rule so inline links stay inline. Ground truth (container
+tag + bare-anchor labels) printed for every row before editing; app image
+rebuilt because templates are COPY'd into the runtime image, not bind-mounted.
+Rows normalised: 3 across 2 file(s).
