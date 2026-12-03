@@ -477,3 +477,17 @@ image URL directly showed the PGP setup page, which identified it immediately.
 
 /captcha/ is now a prefix exemption, pinned by TestPGP2FAGateExemptions and verified
 live with a privileged unenrolled vendor: the challenge URL returns image/png.
+
+
+## Styled nginx offline page
+
+nginx-generated failures (500/502/503/504) now serve deploy/nginx/offline.html:
+one self-contained page with inline CSS and an inline SVG mark, no external assets
+and no JS, because when the app is down its stylesheet is unreachable too. Copy
+reassures that orders and escrow are preserved and asks for a retry rather than
+repeated refreshing.
+
+proxy_intercept_errors stays OFF so the app's own styled error responses pass
+through unchanged; server_tokens is off; the page carries a no-store header and a
+restrictive CSP that permits only its own inline styles. Verified by stopping the
+app and fetching through nginx, then restarting it.

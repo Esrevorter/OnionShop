@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Temporarily offline · OnionShop</title>
+<style>
+  :root{--bg:#0a0d0b;--card:#111613;--line:#1e2a22;--fg:#e8f0ea;--dim:#9fb3a6;--accent:#a855f7;--accent2:#7c3aed}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:var(--bg);color:var(--fg);
+       font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       padding:2rem;line-height:1.6}
+  .wrap{max-width:44rem;width:100%}
+  .brand{display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:1.35rem;margin-bottom:2.5rem}
+  .onion{width:1.6rem;height:1.6rem;flex:0 0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:2rem}
+  .eyebrow{color:var(--accent);font-weight:800;letter-spacing:.14em;font-size:.72rem;text-transform:uppercase;margin:0 0 .75rem}
+  h1{margin:0 0 1rem;font-size:2rem;line-height:1.2}
+  p{margin:0 0 1rem;color:var(--dim)}
+  p.lead{color:var(--fg);font-size:1.05rem}
+  .actions{margin-top:1.75rem}
+  a.btn{display:inline-block;background:linear-gradient(135deg,var(--accent),var(--accent2));
+        color:#fff;text-decoration:none;font-weight:700;padding:.7rem 1.4rem;border-radius:9px}
+  a.btn:focus{outline:2px solid var(--accent);outline-offset:3px}
+  .note{margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--line);font-size:.9rem}
+  code{background:#0d120f;border:1px solid var(--line);border-radius:5px;padding:.1rem .35rem;color:var(--fg)}
+</style></head>
+<body><div class="wrap">
+  <div class="brand">
+    <svg class="onion" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2c.6 1.6.2 2.6-.6 3.4C9 7 6 9.4 6 13.2 6 17.5 8.7 21 12 21s6-3.5 6-7.8c0-3.8-3-6.2-5.4-7.8C11.8 4.6 11.4 3.6 12 2z" fill="#a855f7"/>
+      <path d="M12 7.5c-1.6 1.6-2.6 3.4-2.6 5.7 0 2.6 1.2 4.8 2.6 5.8 1.4-1 2.6-3.2 2.6-5.8 0-2.3-1-4.1-2.6-5.7z" fill="#c98bff" opacity=".55"/>
+    </svg>
+    <span>OnionShop</span>
+  </div>
+  <div class="card">
+    <p class="eyebrow">Service interruption</p>
+    <h1>Sorry — we&rsquo;re temporarily offline</h1>
+    <p class="lead">We&rsquo;ll be back shortly. This is on our side, not yours.</p>
+    <p>Nothing has been lost: orders, messages and escrow are preserved. If you were mid-checkout, your order will still be there when we return — you don&rsquo;t need to send anything again.</p>
+    <div class="actions"><a class="btn" href="/">Try again</a></div>
+    <p class="note">If this persists, the operator is likely deploying or restarting a service. Please retry in a few minutes rather than repeatedly refreshing.</p>
+  </div>
+</div></body></html>
