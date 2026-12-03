@@ -556,3 +556,20 @@ generic message, consistent with the rest of the codebase.
 
 Note: the money suite is run against a disposable money_test clone in this pass, and
 the gate FAILS if any money/withdrawal test skips.
+
+
+## Admin withdrawal UI: vocabulary fixed and the payout action added
+
+page_admin_withdrawals.html tested Status=="pending" while the schema uses
+'requested', so Approve/Reject never rendered and every row showed "Processed".
+Beyond the vocabulary, the template offered only approved/rejected — but the
+handler's status=paid branch is the ONLY one that calls SendTransaction and posts
+the vendor-debit/escrow-credit legs. There was no UI path to a payout at all.
+
+Now: requested -> Approve/Reject; approved -> "Pay now" (status=paid) with an
+explicit warning that paying broadcasts from the hot wallet and is irreversible;
+terminal rows show Paid/Processed. TestWithdrawalAdminTemplateMatchesSchema pins the
+template's status literals to the CHECK constraint and requires all three actions.
+
+Note: payout has no friction challenge (adminOnly + CSRF only). Worth considering a
+challenge on the single most sensitive money action.
