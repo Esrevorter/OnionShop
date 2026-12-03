@@ -270,3 +270,15 @@ per-order decisions logged. Pinned by TestPayableRejectsUnpayableRows.
 
 Verified: the pre-existing paid order 00c52ba1 transitioned to in_escrow with
 observed_piconero recorded, with no new payment.
+
+
+## Checkout: failed CAPTCHA kept its shipping options
+
+fail() in handleCheckoutSubmit set Error/Cart/TotalSat/Captcha but never
+VendorGroups, so the re-render had a nil group slice and {{range .VendorGroups}}
+emitted neither the radios nor the "no options" fallback. The checkout GET's
+group-building block is now a shared helper (checkoutGroups) used by both paths.
+Extraction is scoped to handleCheckoutGet — handleCartGet has an identical
+prologue and was corrupted by an earlier first-match attempt. Pinned by a
+regression test on fail()'s body; verified live with a deliberately wrong CAPTCHA
+and a check that /cart still renders.

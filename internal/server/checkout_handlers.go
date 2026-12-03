@@ -145,24 +145,11 @@ func (a *App) handleCartAction(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/cart", http.StatusSeeOther)
 }
 
-func (a *App) handleCheckoutGet(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	uid := CurrentUserID(ctx, a.sm)
-	cart, err := GetCart(ctx, a.deps.RDB, uid)
-	if err != nil {
-		log.Printf("server: get cart failed: %v", err)
-		writeGenericError(w)
-		return
-	}
-	if len(cart) == 0 {
-		http.Redirect(w, r, "/cart", http.StatusSeeOther)
-		return
-	}
-	pool, ok := a.deps.Pool.(*pgxpool.Pool)
-	if !ok {
-		writeGenericError(w)
-		return
-	}
+// checkoutGroups assembles per-vendor groups: items, totals, active shipping
+// options and shop identity. EVERY checkout render must use it. The failure
+// path previously left VendorGroups nil, so a CAPTCHA mistake removed all
+// shipping radios and the buyer could not re-submit.
+func (a *App) checkoutGroups(ctx context.Context, pool *pgxpool.Pool, cart Cart) ([]CheckoutVendorGroup, int64) {
 	var total int64
 	groupsMap := map[string]*CheckoutVendorGroup{}
 	for _, item := range cart {
@@ -197,6 +184,28 @@ func (a *App) handleCheckoutGet(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.Slice(groups, func(i, j int) bool { return groups[i].VendorID < groups[j].VendorID })
+	return groups, total
+}
+
+func (a *App) handleCheckoutGet(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid := CurrentUserID(ctx, a.sm)
+	cart, err := GetCart(ctx, a.deps.RDB, uid)
+	if err != nil {
+		log.Printf("server: get cart failed: %v", err)
+		writeGenericError(w)
+		return
+	}
+	if len(cart) == 0 {
+		http.Redirect(w, r, "/cart", http.StatusSeeOther)
+		return
+	}
+	pool, ok := a.deps.Pool.(*pgxpool.Pool)
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	groups, total := a.checkoutGroups(ctx, pool, cart)
 
 	data := CheckoutData{AuthData: a.baseData(r), Cart: cart, TotalSat: total, VendorGroups: groups}
 	if data.Captcha = a.newChallenge(w, r, "checkout"); data.Captcha == nil {
@@ -214,11 +223,10 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		data.Error = msg
 		cart, _ := GetCart(ctx, a.deps.RDB, uid)
 		data.Cart = cart
-		var total int64
-		for _, item := range cart {
-			total += item.PriceUSDCents * int64(item.Qty)
+		if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
+			groups, total := a.checkoutGroups(ctx, pool, cart)
+			data.VendorGroups, data.TotalSat = groups, total
 		}
-		data.TotalSat = total
 		if data.Captcha = a.newChallenge(w, r, "checkout"); data.Captcha == nil {
 			return
 		}
