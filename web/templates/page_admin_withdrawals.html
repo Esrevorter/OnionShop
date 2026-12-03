@@ -49,7 +49,7 @@
             </form>
             <span class="muted">Approved — paying broadcasts from the hot wallet and cannot be undone.</span>
             {{else}}
-            <span class="muted">{{if .TxHash}}Paid{{else}}Processed{{end}}</span>
+            <span class="muted">{{if eq .Status "paid"}}Paid{{else}}Processed{{end}}</span>
             {{end}}
           </td>
         </tr>

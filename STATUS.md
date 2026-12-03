@@ -589,3 +589,22 @@ All four now use 'requested'. TestWithdrawalStatusLiteralsAcrossCodeAndTemplates
 scans every non-test Go file and withdrawal template for status literals in
 withdrawal SQL and fails on any value the CHECK constraint forbids, converting this
 whole class of silent breakage into a build failure.
+
+
+## Payout sent funds but posted no ledger legs (FK violation)
+
+handleAdminReviewWithdrawal passed &wr.VendorID into RecordLedgerTx's ORDER-id
+parameter. Withdrawals have no order, so ledger_entries_order_id_fkey rejected the
+insert (SQLSTATE 23503): 0.2 XMR left escrow2 (tx 83d79278...) while the vendor was
+never debited. The handler logged RECONCILE MANUALLY and the withdrawal stayed
+'paid', so the books overstated the withdrawable balance.
+
+Fixed to nil, matching every other call site. TestWithdrawalPayoutLedgerCallHasNoOrderID
+pins the argument; TestMoneyWithdrawalPayoutPostsBalancedLegs proves the payout posts
+a vendor debit and escrow credit that balance.
+
+Also fixed: the admin template referenced .TxHash, which AdminWithdrawalView does not
+have, causing a 500 on /admin/withdrawals. It now keys on Status.
+
+OUTSTANDING: the paid withdrawal d3c5d577 still needs its legs posted so the vendor
+balance reflects the 0.2 XMR already sent. Do not approve further payouts until then.

@@ -190,7 +190,7 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 		}
 		var txref pgtype.UUID
 		_ = pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref)
-		if err := NewLedgerService(pool).RecordLedgerTx(ctx, txref, "withdraw:"+uuidString(wid), &wr.VendorID, "vendor withdrawal paid", []LedgerLeg{
+		if err := NewLedgerService(pool).RecordLedgerTx(ctx, txref, "withdraw:"+uuidString(wid), nil, "vendor withdrawal paid", []LedgerLeg{
 			{AccountName: vendorAccountName(wr.VendorID), AmountPiconero: wr.AmountPiconero, Direction: "debit"},
 			{AccountName: "escrow", AmountPiconero: wr.AmountPiconero, Direction: "credit"},
 		}); err != nil {
