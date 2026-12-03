@@ -348,3 +348,16 @@ percent (basis points), capped at 20%.
 pollVendorFees had the SAME NULL-scan abort that stalled order payments: it now
 scans nullably, filters unpayable rows in SQL, checks rows.Err() and logs each
 cycle.
+
+
+## PGP card: one form, one challenge
+
+The account page rendered the SAME challenge five times (five friction includes
+all drawing .Captcha), and the PGP card split upload and clear into two forms with
+the textarea prefilled with the stored armored key. No verification bug — one
+purpose, one slot — but it read as several unrelated tasks.
+
+The card is now a single form: fingerprint prominent, stored key behind a
+disclosure, an empty paste field, and Save/Replace plus Remove as a second submit
+button using formaction. One verification covers both actions. Pinned by
+TestPGPCardIsSingleFormSingleChallenge.

@@ -67,22 +67,26 @@
 
   <div class="auth-card">
     <h2>PGP Public Key</h2>
-    <p>Only <strong>public</strong> keys are accepted. See the <a href="/pgp">PGP tool page</a> for details.</p>
     {{if .PGPPublicKey}}
-      <p>Stored key fingerprint: <code>{{if .PGPFingerprint}}{{.PGPFingerprint}}{{else}}(unparseable){{end}}</code></p>
-      <pre class="crypto-frame"><code class="crypto">{{.PGPPublicKey}}</code></pre>
-      <form method="post" action="/account/pgp/clear" autocomplete="off">
-        {{template "friction" .}}
-        <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
-        <div class="form-actions"><button type="submit" class="secondary">Remove Key</button></div>
-      </form>
+      <p class="form-help">Buyers encrypt your delivery instructions to this key. Only you can read them.</p>
+      <p>Fingerprint: <code class="crypto">{{if .PGPFingerprint}}{{.PGPFingerprint}}{{else}}(unparseable){{end}}</code></p>
+      <details>
+        <summary>Show stored public key</summary>
+        <pre class="crypto-frame"><code class="crypto">{{.PGPPublicKey}}</code></pre>
+      </details>
+    {{else}}
+      <p class="form-help">No key yet. Buyers cannot check out until you add one — it is what keeps their address readable only by you.</p>
     {{end}}
     <form method="post" action="/account/pgp" autocomplete="off">
       {{template "friction" .}}
       <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
-      <label for="pgp_public_key">ASCII-armored PUBLIC key block</label>
-      <textarea id="pgp_public_key" name="pgp_public_key" rows="8" spellcheck="false">{{.PGPPublicKey}}</textarea>
-      <div class="form-actions"><button type="submit">{{if .PGPPublicKey}}Replace Key{{else}}Upload Key{{end}}</button></div>
+      <label for="pgp_public_key">{{if .PGPPublicKey}}Paste a new PUBLIC key to replace it{{else}}Paste your ASCII-armored PUBLIC key{{end}}</label>
+      <textarea id="pgp_public_key" name="pgp_public_key" rows="6" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
+      <div class="form-actions">
+        <button type="submit">{{if .PGPPublicKey}}Replace key{{else}}Save key{{end}}</button>
+        {{if .PGPPublicKey}}<button type="submit" formaction="/account/pgp/clear" class="btn-danger">Remove key</button>{{end}}
+      </div>
+      <p class="form-help">One verification covers both actions. Removing your key blocks new checkouts. <a href="/pgp">How PGP works here</a>.</p>
     </form>
   </div>
 </section>
