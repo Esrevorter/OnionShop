@@ -1,0 +1,31 @@
+{{template "layout" .}}
+{{define "title"}}Second factor · OnionShop{{end}}
+{{define "body"}}
+<section class="auth-layout">
+  <div class="auth-intro">
+    <h1>PGP second factor</h1>
+    <p class="lede">Prove you hold the private key for the public key on your account. No codes, no clock, no shared secret stored here.</p>
+  </div>
+  <div class="auth-card">
+    {{if .Error}}<p class="notice error">{{.Error}}</p>{{end}}
+    {{if .Enabled}}<p class="notice">Your PGP second factor is already enabled.</p>{{end}}
+    {{if not .HasKey}}
+      <p class="notice error">You need a PGP public key on your account first. Add one on the <a href="/account">account page</a>, then return here.</p>
+    {{else}}
+      <p class="form-help">Decrypt this block with your private key, then paste the whole resulting line below.</p>
+      <pre class="crypto-frame"><code class="crypto">{{.Sealed}}</code></pre>
+      <p class="form-help">For example: <code>gpg --decrypt challenge.asc</code>. The plaintext begins <code>ONIONSHOP-2FA:</code> — that prefix is what makes it a login proof rather than any other message.</p>
+      <form method="post" action="/account/2fa/pgp" autocomplete="off">
+        {{template "friction" .}}
+        <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+        <label for="pgp_response">Decrypted challenge</label>
+        <input id="pgp_response" type="text" name="pgp_response" spellcheck="false" autocomplete="off" placeholder="ONIONSHOP-2FA:…">
+        <div class="form-actions">
+          <button type="submit">Enable second factor</button>
+          <a class="btn-secondary" href="/account">Back to account</a>
+        </div>
+      </form>
+    {{end}}
+  </div>
+</section>
+{{end}}

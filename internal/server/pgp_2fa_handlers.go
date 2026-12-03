@@ -1,0 +1,143 @@
+package server
+
+// PGP second-factor enrolment. The user proves possession of the private key by
+// decrypting a challenge sealed to their stored PUBLIC key. Additive surface:
+// login and the role gate are wired in a later pass, so nothing here can lock
+// anyone out.
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// pgp2faEnrolTTL bounds a challenge. Server-side only: the client clock is never
+// consulted, which is the point of replacing TOTP.
+const pgp2faEnrolTTL = 10 * time.Minute
+
+const (
+	pgp2faEnrolChallengeKey = "pgp2fa_enrol_challenge"
+	pgp2faEnrolIssuedKey    = "pgp2fa_enrol_issued"
+)
+
+// pgp2faChallengeFresh reports whether an issued-at unix second is within the
+// TTL. Missing issuance or a future timestamp is always stale.
+func pgp2faChallengeFresh(issued, now int64) bool {
+	if issued <= 0 {
+		return false
+	}
+	d := now - issued
+	return d >= 0 && d < int64(pgp2faEnrolTTL/time.Second)
+}
+
+// PGP2FAEnrolData renders the enrolment page.
+type PGP2FAEnrolData struct {
+	AuthData
+	Sealed  string
+	HasKey  bool
+	Enabled bool
+}
+
+func (a *App) pgp2faUserKey(ctx context.Context, pool *pgxpool.Pool, uid pgtype.UUID) string {
+	var k string
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(pgp_public_key,'') FROM users WHERE id=$1`, uid).Scan(&k)
+	return k
+}
+
+func (a *App) handlePGP2FAEnrolForm(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid := currentUserUUID(ctx, a.sm)
+	if uid == nil {
+		writeGenericError(w)
+		return
+	}
+	pg, ok := a.auth.(*PGAuthStore)
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	u, err := a.auth.AuthUserByID(ctx, *uid)
+	if err != nil {
+		writeGenericError(w)
+		return
+	}
+	data := PGP2FAEnrolData{AuthData: a.baseData(r), Enabled: u.PGP2FAEnabled}
+	key := a.pgp2faUserKey(ctx, pg.pool, *uid)
+	data.HasKey = key != ""
+	if data.HasKey {
+		ch, cerr := newPGPChallenge()
+		if cerr != nil {
+			writeGenericError(w)
+			return
+		}
+		sealed, serr := sealPGPChallenge(key, ch)
+		if serr != nil {
+			data.Error = "your stored key cannot be encrypted to; upload a key with an encryption subkey"
+		} else {
+			a.sm.Put(ctx, pgp2faEnrolChallengeKey, ch)
+			a.sm.Put(ctx, pgp2faEnrolIssuedKey, strconv.FormatInt(time.Now().Unix(), 10))
+			data.Sealed = sealed
+		}
+	}
+	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+		return
+	}
+	a.renderAs(w, "pgp2fa_enrol", http.StatusOK, data)
+}
+
+func (a *App) handlePGP2FAEnrolSubmit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	_ = r.ParseForm()
+	uid := currentUserUUID(ctx, a.sm)
+	if uid == nil {
+		writeGenericError(w)
+		return
+	}
+	pg, ok := a.auth.(*PGAuthStore)
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	fail := func(msg string) {
+		data := PGP2FAEnrolData{AuthData: a.baseData(r)}
+		data.Error = msg
+		key := a.pgp2faUserKey(ctx, pg.pool, *uid)
+		data.HasKey = key != ""
+		if ch := a.sm.GetString(ctx, pgp2faEnrolChallengeKey); ch != "" && key != "" {
+			if sealed, e := sealPGPChallenge(key, ch); e == nil {
+				data.Sealed = sealed
+			}
+		}
+		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+			return
+		}
+		a.renderAs(w, "pgp2fa_enrol", http.StatusUnprocessableEntity, data)
+	}
+	if honeypotTriggered(r) || !a.requireFriction(w, r, "account") {
+		fail("challenge failed, please try again")
+		return
+	}
+	ch := a.sm.GetString(ctx, pgp2faEnrolChallengeKey)
+	issued, _ := strconv.ParseInt(a.sm.GetString(ctx, pgp2faEnrolIssuedKey), 10, 64)
+	if ch == "" || !pgp2faChallengeFresh(issued, time.Now().Unix()) {
+		fail("this challenge expired; load the page again for a fresh one")
+		return
+	}
+	if !verifyPGPResponse(ch, r.FormValue("pgp_response")) {
+		fail("that is not the decrypted challenge; decrypt the block with your private key and paste the whole line")
+		return
+	}
+	if _, err := pg.pool.Exec(ctx, `UPDATE users SET pgp_2fa_enabled=true, updated_at=now() WHERE id=$1`, *uid); err != nil {
+		log.Printf("server: pgp 2fa enrol write failed: %v", sanitizedErr(err))
+		fail("could not enable the second factor")
+		return
+	}
+	a.sm.Remove(ctx, pgp2faEnrolChallengeKey)
+	a.sm.Remove(ctx, pgp2faEnrolIssuedKey)
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}

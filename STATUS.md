@@ -417,3 +417,14 @@ including the operator's, requires shell access to the host:
 
 Losing a PGP private key is unrecoverable by design; this command is the escape
 hatch. It is documented BEFORE enforcement is switched on, deliberately.
+
+
+## PGP second factor: enrolment live (enforcement still off)
+
+/account/2fa/pgp seals a fresh challenge to the account's stored public key and
+accepts the decrypted plaintext. Challenges expire after 10 minutes on SERVER
+time only, are single-use, and carry ONIONSHOP-2FA: inside the ciphertext. Works
+with encryption-only keys, so vendors need no new key. The page carries no eyebrow
+because TestNoDuplicatedIntroCopy forbids repeating layout copy.
+
+Login, the role gate and TOTP removal are deferred until enrolment is proven.

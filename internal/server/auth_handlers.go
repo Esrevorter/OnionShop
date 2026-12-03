@@ -439,6 +439,8 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 	r.Post("/login", a.handleLoginSubmit)
 	r.Get("/login/2fa", a.handle2FALoginForm)
 	r.Post("/login/2fa", a.handle2FALoginSubmit)
+	r.Get("/account/2fa/pgp", a.handlePGP2FAEnrolForm)
+	r.Post("/account/2fa/pgp", a.handlePGP2FAEnrolSubmit)
 	r.Post("/logout", a.handleLogout)
 	
 	accountMW := a.RequireRole("customer", "vendor", "mod", "admin")
