@@ -282,3 +282,18 @@ Extraction is scoped to handleCheckoutGet — handleCartGet has an identical
 prologue and was corrupted by an earlier first-match attempt. Pinned by a
 regression test on fail()'s body; verified live with a deliberately wrong CAPTCHA
 and a check that /cart still renders.
+
+
+## PGP: crypto proven by round-trip; two competing key stores found
+
+encryptToVendor's crypto is now split into encryptToKey and PROVEN by a test that
+encrypts with the production helper and decrypts with the matching private key,
+and asserts an unrelated key cannot. Previously "produces an armored blob" was the
+only evidence, which was never sufficient.
+
+Recipient bug identified: encryptToVendor reads users.pgp_public_key (the
+account-level key uploaded at /account/pgp) while the vendor application stores a
+separate vendors.pgp_public_key. A vendor holding the private half of the
+application key cannot decrypt delivery instructions encrypted to the account key.
+The two stores must be resolved through one function used by both the checkout
+gate and the encryption, with the recipient fingerprint shown to the vendor.
