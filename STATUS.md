@@ -608,3 +608,16 @@ have, causing a 500 on /admin/withdrawals. It now keys on Status.
 
 OUTSTANDING: the paid withdrawal d3c5d577 still needs its legs posted so the vendor
 balance reflects the 0.2 XMR already sent. Do not approve further payouts until then.
+
+
+## Withdrawal payout reconciled
+
+The paid withdrawal's missing legs were posted with RecordLedgerTx's exact key
+format (prefix:direction:accountName) and ON CONFLICT DO NOTHING, so a retry of the
+payout path is a no-op. Verified: two legs, per-tx signed sum zero, vendor balance
+reduced by exactly the paid amount, chain amount matched via get_transfer_by_txid,
+global sum zero, and no paid withdrawal remains unledgered.
+
+The earlier attempt failed on a bare NULL in a UNION ALL being inferred as text
+against a uuid column; NULL::uuid fixes it. ledger_entries carries a deferred
+double-entry constraint trigger and an append-only trigger, both satisfied.
