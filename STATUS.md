@@ -523,3 +523,20 @@ Procedure to run them for real (host can reach the Postgres container IP directl
 A run that reports SKIP for money tests must be treated as NOT proven. The commission
 release test asserts vendor net, platform fee, escrow debit, one leg each after two
 releases, and a zero signed per-order sum.
+
+
+## Release proven over HTTP; checkout commission lock proven; solvency gap noted
+
+The earlier "release" was a no-op: handleOrderRelease requires requireFriction
+purpose "order" and redirects to /orders on failure, which the harness followed and
+reported as 200. Using vetlib's submit (which solves the challenge) posts real legs;
+the rehearsal now requires release: and vendor-credit: to EXIST before checking the
+signed sum, because a zero sum over zero rows is false comfort.
+
+A fresh order locks platform_fee_bps=100 at checkout, proven live. All pre-existing
+orders remain grandfathered at 0.
+
+Solvency: escrow2 holds less than total vendor obligations because earlier releases
+were funded by the OLD onionshop wallet before the swap. Withdrawals must be sized
+to the hot wallet's actual balance. A permanent invariant check (sum of vendor
+balances <= escrow wallet balance) is worth adding before mainnet.
