@@ -86,6 +86,8 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 	for _, order := range orders {
 		amt, txHash, conf, found, err := provider.ObservedAmount(ctx, order.id, order.addr)
 		if err != nil { log.Printf("xmr: observe failed for order %s: %v", uuidString(order.id), err); continue }
+		log.Printf("xmr: order %s observe found=%v amt=%d expected=%d conf=%d/%d",
+			uuidString(order.id)[:8], found, amt, order.pico, conf, confReq)
 		if !found { continue }
 		if amt > order.pico {
 			if _, err := pool.Exec(ctx, `UPDATE orders SET payment_flag='over', observed_piconero=$1 WHERE id=$2`, amt, order.id); err != nil {
@@ -113,8 +115,8 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 		// Update order status atomically
 		_, err = pool.Exec(ctx, `
 			UPDATE orders 
-			SET status = $1, updated_at = now()
-			WHERE id = $2 AND status = 'awaiting_payment'`, string(next), order.id)
+			SET status = $1, observed_piconero = $3, payment_flag = NULL, updated_at = now()
+			WHERE id = $2 AND status = 'awaiting_payment'`, string(next), order.id, amt)
 		if err != nil {
 			log.Printf("xmr: update order failed: %v", err)
 			continue

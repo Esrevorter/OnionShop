@@ -242,3 +242,14 @@ hover/active/focus states and narrow-screen width parity.
 Payment note: the raw RPC entry proves address equality holds, so the earlier
 subaddr_index hypothesis was NOT the cause; incomingFor remains as a hardening
 improvement. pollPayments has been dumped in full for the next fix.
+
+
+## Poller observability (why the payment path was undiagnosable)
+
+pollPayments silently `continue`d when ObservedAmount reported not-found, and on
+the success path it never wrote observed_piconero — so "observed=0" carried no
+information and every diagnosis based on it was unfounded. It now logs
+found/amt/expected/conf per order and records observed_piconero on success.
+Exact-amount equality is required, while the UI shows only 6 decimals, so a
+stored amount with sub-micro-XMR precision would read as an underpayment; the
+log now makes that distinction visible.
