@@ -305,3 +305,19 @@ Paid exactly from the DB amount after topping up the payer (a -17 despite
 sufficient reported unlocked balance was locked change). Confirmations mined to
 the unwatched buyer address. Delivery ciphertext recipient compared against the
 vendor account key and exported for local decryption.
+
+
+## PGP verdict: implementation valid; the machine had no secret keys
+
+GnuPG 2.4.7 independently parsed the delivery ciphertext, identified the ECDH
+recipient 5C92AF99345B2F93 (the encryption subkey of the vendor's stored key), and
+read PKESK + SEIP v1 with MDC — the standard interoperable format, no AEAD. The
+decryption failure was "No secret key": ~/.gnupg was created by that very command,
+so the keyring was empty. The private counterpart of
+CCC5CD1D583BA4907F54EBE65C92AF99345B2F93 has never existed on this host.
+
+Two corrections to earlier claims: the "two competing key stores" finding was a
+false positive from a query against a non-existent column, and "the crypto is
+proven" was overstated while the only evidence was a same-library round-trip.
+Interoperability is now pinned by TestEncryptToKeyEmitsGnuPGCompatiblePackets,
+which asserts PKESK + SEIP v1 and the encryption-subkey recipient on the wire.
