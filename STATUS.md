@@ -372,3 +372,15 @@ secret instead of scanning the QR, including the +/-1 step skew tolerance.
 TestTOTPParametersMatchWhatThePageStates asserts the otpauth URL carries
 algorithm=SHA1, digits=6, period=30 and that a fresh code validates, so the page's
 promise cannot drift from the code.
+
+
+## 2FA setup: secret no longer silently regenerated; QR restored on failure
+
+handle2FASetup minted a NEW secret on every GET and overwrote pending_totp_secret.
+handle2FAEnable's fail() left TOTPQRCode empty, so the template displayed "QR code
+could not be generated — restart setup" on any failed attempt. Following that
+advice regenerated the secret while the authenticator kept the old one, producing
+an unrecoverable "invalid authentication code" loop.
+
+Setup now reuses an in-flight pending secret, and the failure re-render rebuilds
+the QR from that same secret. Parameters remain SHA1/6/30.

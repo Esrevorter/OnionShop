@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/base32"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -880,6 +881,34 @@ func (a *App) handle2FASetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// reuse the in-flight secret: a reload or a "restart setup" click must NOT
+	// silently swap the secret while the user's authenticator still holds the
+	// old one — that produced an unrecoverable "invalid authentication code".
+	if pending := a.sm.GetString(ctx, "pending_totp_secret"); pending != "" {
+		if raw, derr := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(pending)); derr == nil {
+			if k, gerr := totp.Generate(totp.GenerateOpts{
+				Issuer: "OnionShop", AccountName: user.Username,
+				Algorithm: otp.AlgorithmSHA1, Digits: otp.DigitsSix, Period: 30,
+				Secret: raw,
+			}); gerr == nil {
+				if img, ierr := k.Image(200, 200); ierr == nil {
+					var b bytes.Buffer
+					if png.Encode(&b, img) == nil {
+						data.TOTPQRCode = qrDataURL(b.Bytes())
+					}
+				}
+				data.TOTPSecret = k.Secret()
+				if existing := a.sm.GetString(ctx, "pending_totp_backup"); existing != "" {
+					data.BackupCodes = nil
+				}
+				if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+					return
+				}
+				a.render(w, "2fa_setup", http.StatusOK, data)
+				return
+			}
+		}
+	}
 	key, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      "OnionShop",
 		AccountName: user.Username,
@@ -926,6 +955,27 @@ func (a *App) handle2FAEnable(w http.ResponseWriter, r *http.Request) {
 	fail := func(msg string) {
 		data.Error = msg
 		data.TOTPSecret = a.sm.GetString(ctx, "pending_totp_secret")
+		// restore the QR from the pending secret: without it the template showed
+		// "QR could not be generated, restart setup", and restarting minted a NEW
+		// secret while the authenticator kept the old one — an endless failure.
+		if data.TOTPSecret != "" {
+			if raw, derr := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(data.TOTPSecret)); derr == nil {
+				if u, uerr := a.auth.AuthUserByID(ctx, *uid); uerr == nil {
+					if k, gerr := totp.Generate(totp.GenerateOpts{
+						Issuer: "OnionShop", AccountName: u.Username,
+						Algorithm: otp.AlgorithmSHA1, Digits: otp.DigitsSix, Period: 30,
+						Secret: raw,
+					}); gerr == nil {
+						if img, ierr := k.Image(200, 200); ierr == nil {
+							var b bytes.Buffer
+							if png.Encode(&b, img) == nil {
+								data.TOTPQRCode = qrDataURL(b.Bytes())
+							}
+						}
+					}
+				}
+			}
+		}
 		// NOTE: pending_totp_backup now holds SHA-256 hashes; never render it.
 		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
 		a.render(w, "2fa_setup", http.StatusUnprocessableEntity, data)
