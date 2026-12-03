@@ -428,3 +428,14 @@ with encryption-only keys, so vendors need no new key. The page carries no eyebr
 because TestNoDuplicatedIntroCopy forbids repeating layout copy.
 
 Login, the role gate and TOTP removal are deferred until enrolment is proven.
+
+
+## 2FA pass 2b prep: debug logging removed, gate defined (unmounted)
+
+TOTP_DEBUG and its compose flag are gone; authentication codes are no longer
+written to logs. RequirePGP2FA is defined with an exemption list that always
+allows the enrolment page, key upload, logout and static assets, so mounting it
+cannot strand a privileged account. Pinned by TestPGP2FAGateExemptions.
+
+Still to land: login flip to the sealed challenge, mounting the gate, refusing
+disable for privileged roles, and TOTP removal.

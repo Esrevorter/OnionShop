@@ -1,0 +1,55 @@
+package server
+
+// Privileged-role second-factor gate. DEFINED but deliberately NOT mounted yet:
+// enrolment is live and proven, and the login flip lands in the next pass.
+// Mounting it is a one-line change in the router once login is wired.
+
+import (
+	"net/http"
+	"strings"
+)
+
+// pgp2faRequiredRoles are the roles for which a second factor is mandatory.
+// Customers may opt in but are never forced.
+var pgp2faRequiredRoles = map[string]bool{"admin": true, "mod": true, "vendor": true}
+
+// pgp2faGateExempt lists paths a privileged user must still reach while not
+// enrolled — otherwise the gate would block the very page that resolves it.
+var pgp2faGateExempt = []string{
+	"/account/2fa/pgp",
+	"/account/pgp",
+	"/logout",
+	"/static/",
+	"/help",
+	"/pgp",
+}
+
+func pgp2faPathExempt(p string) bool {
+	for _, e := range pgp2faGateExempt {
+		if p == e || strings.HasPrefix(p, e) {
+			return true
+		}
+	}
+	return false
+}
+
+// RequirePGP2FA forces privileged accounts without an enrolled factor to the
+// enrolment page. It reads the factor flag from the session, which login sets.
+func (a *App) RequirePGP2FA(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		if CurrentUserID(ctx, a.sm) == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !pgp2faRequiredRoles[CurrentRole(ctx, a.sm)] || pgp2faPathExempt(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if a.sm.GetBool(ctx, "pgp_2fa_ok") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		http.Redirect(w, r, "/account/2fa/pgp", http.StatusSeeOther)
+	})
+}
