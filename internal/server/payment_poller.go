@@ -38,7 +38,27 @@ func StartPaymentPoller(ctx context.Context, pool *pgxpool.Pool, provider Monero
 	}
 }
 
+// payableOrder is one candidate for payment detection. addr is scanned nullably:
+// pgx aborts the ENTIRE row iteration on a scan error, so a single order with a
+// NULL xmr_address used to discard every payable order and stall all payments.
+type payableOrder struct {
+	id   pgtype.UUID
+	pico int64
+	addr string
+}
+
+// payable reports whether a scanned row can possibly be paid.
+func payable(addr pgtype.Text, pico int64) bool {
+	return addr.Valid && addr.String != "" && pico > 0
+}
+
 func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) error {
+	log.Printf("xmr: poll tick")
+	if _, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now()
+		WHERE status='awaiting_payment' AND (xmr_address IS NULL OR xmr_amount_piconero <= 0)
+		AND created_at < now() - interval '5 minutes'`); err != nil {
+		log.Printf("xmr: unpayable order cleanup failed: %v", err)
+	}
 	expRows, _ := pool.Query(ctx, `SELECT id FROM orders WHERE status='awaiting_payment' AND created_at <= now() - interval '12 hours'`)
 	var expIDs []pgtype.UUID
 	if expRows != nil { for expRows.Next() { var e pgtype.UUID; if expRows.Scan(&e)==nil { expIDs=append(expIDs,e) } }; expRows.Close() }
@@ -52,29 +72,33 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 	rows, err := pool.Query(ctx, `
 		SELECT id, xmr_amount_piconero, xmr_address 
 		FROM orders 
-		WHERE status = 'awaiting_payment' 
-		AND created_at > now() - interval '12 hours'`)
+		WHERE status = 'awaiting_payment'
+		AND created_at > now() - interval '12 hours'
+		AND xmr_address IS NOT NULL AND xmr_amount_piconero > 0`)
 	if err != nil {
 		return fmt.Errorf("query awaiting orders: %w", err)
 	}
 	defer rows.Close()
 	
-	var orders []struct{
-		id pgtype.UUID
-		pico int64
-		addr string
-	}
+	var orders []payableOrder
 	for rows.Next() {
-		var o struct{
-			id pgtype.UUID
-			pico int64
-			addr string
+		var id pgtype.UUID
+		var pico int64
+		var addr pgtype.Text
+		if err := rows.Scan(&id, &pico, &addr); err != nil {
+			log.Printf("xmr: row scan failed: %v", err)
+			continue
 		}
-		if err := rows.Scan(&o.id, &o.pico, &o.addr); err == nil {
-			orders = append(orders, o)
+		if !payable(addr, pico) {
+			continue
 		}
+		orders = append(orders, payableOrder{id: id, pico: pico, addr: addr.String})
 	}
-	
+
+	if err := rows.Err(); err != nil {
+		log.Printf("xmr: rows iteration error: %v", err)
+	}
+	log.Printf("xmr: poll selected %d payable orders", len(orders))
 	if len(orders) == 0 {
 		return nil
 	}

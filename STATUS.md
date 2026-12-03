@@ -253,3 +253,20 @@ found/amt/expected/conf per order and records observed_piconero on success.
 Exact-amount equality is required, while the UI shows only 6 decimals, so a
 stored amount with sub-micro-XMR precision would read as an underpayment; the
 log now makes that distinction visible.
+
+
+## ROOT CAUSE of all stalled payments: one NULL address aborted the whole scan
+
+pollPayments scanned xmr_address into *string. Order 14125212 (created by a
+failed checkout attempt) had xmr_address NULL and amount 0. pgx ABORTS the entire
+row iteration on a scan error, and with no ORDER BY that row came first, so every
+payable order was discarded: "poll selected 0 payable orders" while the wallet
+held a confirmed 111-confirmation payment. A single malformed row stalled
+payment detection site-wide.
+
+Fixed: scan into pgtype.Text and continue on bad rows; exclude NULL/zero rows in
+SQL; self-heal unpayable awaiting orders after 5 minutes; rows.Err() checked and
+per-order decisions logged. Pinned by TestPayableRejectsUnpayableRows.
+
+Verified: the pre-existing paid order 00c52ba1 transitioned to in_escrow with
+observed_piconero recorded, with no new payment.
