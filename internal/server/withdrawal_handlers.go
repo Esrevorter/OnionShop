@@ -97,7 +97,8 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	ws, ok := a.vendor.(WithdrawalStore)
 	if !ok { fail("withdrawal service unavailable"); return }
 	if err := ws.CreateWithdrawalRequest(ctx, v.ID, amountPiconero, xmrAddress); err != nil {
-		fail("could not create withdrawal request: " + err.Error())
+		log.Printf("server: create withdrawal failed: %v", sanitizedErr(err))
+		fail("could not create withdrawal request; please try again")
 		return
 	}
 	a.renderWalletPage(w, r, http.StatusOK, "", "Withdrawal request submitted (subject to review).")

@@ -540,3 +540,19 @@ Solvency: escrow2 holds less than total vendor obligations because earlier relea
 were funded by the OLD onionshop wallet before the swap. Withdrawals must be sized
 to the hot wallet's actual balance. A permanent invariant check (sum of vendor
 balances <= escrow wallet balance) is worth adding before mainnet.
+
+
+## Withdrawal request bug: 'pending' violated withdrawals_status_check
+
+catalog_store.go inserted status 'pending', but the constraint permits only
+requested/approved/paid/rejected, so EVERY withdrawal request failed with
+SQLSTATE 23514. The INSERT now uses 'requested'. TestWithdrawalStatusVocabularyMatchesSchema
+pins the literals in the INSERT to the schema vocabulary so the mismatch cannot
+silently recur.
+
+The handler also surfaced the raw Postgres error to the browser, disclosing table
+and constraint names plus SQLSTATE. It now logs sanitizedErr detail and shows a
+generic message, consistent with the rest of the codebase.
+
+Note: the money suite is run against a disposable money_test clone in this pass, and
+the gate FAILS if any money/withdrawal test skips.

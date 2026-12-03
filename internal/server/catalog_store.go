@@ -663,7 +663,7 @@ func (s *PGCatalogStore) CreateWithdrawalRequest(ctx context.Context, vendorID p
 	if amount > bal-outstanding {
 		return fmt.Errorf("insufficient available balance")
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO withdrawals (vendor_id, amount_piconero, xmr_address, status) VALUES ($1,$2,$3,'pending')`, vendorID, amount, address); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO withdrawals (vendor_id, amount_piconero, xmr_address, status) VALUES ($1,$2,$3,'requested')`, vendorID, amount, address); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
