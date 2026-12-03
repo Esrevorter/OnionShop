@@ -297,3 +297,11 @@ and reported a mismatch against an empty set. There is ONE store,
 users.pgp_public_key, and encryptToVendor reads it correctly by the vendor's user
 id. The crypto is proven by TestEncryptToKeyRoundTrips (encrypt with the production
 helper, decrypt with the matching private key, unrelated key refused).
+
+
+## Rehearsal order d598666c paid and escrowed
+
+Paid exactly from the DB amount after topping up the payer (a -17 despite
+sufficient reported unlocked balance was locked change). Confirmations mined to
+the unwatched buyer address. Delivery ciphertext recipient compared against the
+vendor account key and exported for local decryption.
