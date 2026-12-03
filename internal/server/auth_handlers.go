@@ -101,6 +101,7 @@ type UserRecord struct {
 	TOTPEnabled  bool
 	BackupCodes  string
 	CreatedAt    time.Time
+	PGP2FAEnabled bool
 }
 
 type SessionInvalidator interface {
@@ -141,8 +142,8 @@ type SessionLinker interface {
 var ErrNoSuchUser = errors.New("store: no such user")
 
 const (
-	qAuthUserByUsername     = `SELECT id, username, password_hash, role, status, COALESCE(totp_secret, ''), COALESCE(totp_enabled, false), COALESCE(backup_codes, ''), created_at FROM public.users WHERE username = $1`
-	qAuthUserByID           = `SELECT id, username, password_hash, role, status, COALESCE(totp_secret, ''), COALESCE(totp_enabled, false), COALESCE(backup_codes, ''), created_at FROM public.users WHERE id = $1`
+	qAuthUserByUsername     = `SELECT id, username, password_hash, role, status, COALESCE(totp_secret, ''), COALESCE(totp_enabled, false), COALESCE(backup_codes, ''), created_at, COALESCE(pgp_2fa_enabled, false) FROM public.users WHERE username = $1`
+	qAuthUserByID           = `SELECT id, username, password_hash, role, status, COALESCE(totp_secret, ''), COALESCE(totp_enabled, false), COALESCE(backup_codes, ''), created_at, COALESCE(pgp_2fa_enabled, false) FROM public.users WHERE id = $1`
 	qAuthCreateUser         = `INSERT INTO public.users (username, password_hash, role, status) VALUES ($1, $2, 'customer', $3) RETURNING id, username, password_hash, role, status, '', false, '', created_at`
 	qAuthUpdatePasswordHash = `UPDATE public.users SET password_hash = $2, updated_at = now() WHERE id = $1`
 	qAuthSetPhrase          = `UPDATE public.users SET personal_phrase = $2, updated_at = now() WHERE id = $1`
@@ -161,7 +162,7 @@ func NewPGAuthStore(pool *pgxpool.Pool) *PGAuthStore { return &PGAuthStore{pool:
 
 func scanUser(row pgx.Row) (*UserRecord, error) {
 	u := &UserRecord{}
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Status, &u.TOTPSecret, &u.TOTPEnabled, &u.BackupCodes, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Status, &u.TOTPSecret, &u.TOTPEnabled, &u.BackupCodes, &u.CreatedAt, &u.PGP2FAEnabled)
 	if err != nil { return nil, err }
 	return u, nil
 }

@@ -400,3 +400,20 @@ Migration 0031 adds users.pgp_2fa_enabled.
 Enforcement seam identified: RequireRole in sessions.go:107, and the login branch
 at auth_handlers.go:694 which already redirects to /login/2fa via pending_2fa_uid.
 Recovery stance: admin recovery is console/DB access with a documented scriptlet.
+
+
+## EMERGENCY 2FA RECOVERY (console/DB access only)
+
+Policy: admin/mod/vendor require a PGP second factor; customer is optional.
+There is deliberately NO helpdesk reset for an admin — that would be a
+social-engineering path into the operator account. Recovery for ANY account,
+including the operator's, requires shell access to the host:
+
+    docker compose exec -T postgres psql -U onionshop -d onionshop -c \
+      "UPDATE users SET pgp_2fa_enabled=false, updated_at=now() WHERE username='ACCOUNT'"
+
+    docker compose exec -T postgres psql -U onionshop -d onionshop -tAc \
+      "SELECT username, role, pgp_2fa_enabled FROM users ORDER BY role"
+
+Losing a PGP private key is unrecoverable by design; this command is the escape
+hatch. It is documented BEFORE enforcement is switched on, deliberately.
