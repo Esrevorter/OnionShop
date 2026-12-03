@@ -227,3 +227,18 @@ links are excluded by rule so inline links stay inline. Ground truth (container
 tag + bare-anchor labels) printed for every row before editing; app image
 rebuilt because templates are COPY'd into the runtime image, not bind-mounted.
 Rows normalised: 3 across 2 file(s).
+
+
+## .btn-secondary had no box model (site-wide button inconsistency)
+
+The class received only colour declarations and was absent from the base
+`button,.button,input[type=submit]` selector, so any standalone
+<a class="btn-secondary"> rendered as a plain link — the pay page's "Back to
+order" and "Message vendor" beside the properly boxed "Refresh status". Templates
+were already correct; the stylesheet was incomplete, which is why a template-only
+audit found nothing. Fixed in CSS once, for every page using the class, with
+hover/active/focus states and narrow-screen width parity.
+
+Payment note: the raw RPC entry proves address equality holds, so the earlier
+subaddr_index hypothesis was NOT the cause; incomingFor remains as a hardening
+improvement. pollPayments has been dumped in full for the next fix.

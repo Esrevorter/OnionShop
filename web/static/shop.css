@@ -507,3 +507,21 @@ footer a{color:var(--text-dim)}
   word-break:break-all;
   opacity:.85;
 }
+
+/* btn-secondary box model. The class only ever received colour declarations;
+   it was absent from the base `button,.button,input[type=submit]` selector, so
+   standalone <a class="btn-secondary"> had no display/padding/border and
+   rendered as a plain link (pay page: Back to order / Message vendor).
+   Appended last so it wins over the earlier dim-link override. */
+.btn-secondary{
+  display:inline-flex;justify-content:center;align-items:center;gap:.4rem;
+  min-height:2.5rem;padding:.55rem 1.1rem;border-radius:var(--r-m);
+  border:1px solid var(--line);background:var(--ink-3);color:var(--text);
+  font-size:1rem;font-weight:600;text-decoration:none;cursor:pointer;
+}
+.btn-secondary:hover{background:var(--ink-2);border-color:var(--onion-deep);color:var(--text)}
+.btn-secondary:active{transform:translateY(1px)}
+.btn-secondary:focus-visible{outline:2px solid var(--onion);outline-offset:2px}
+@media (max-width:640px){
+  .form-actions .button,.form-actions .btn-secondary{width:100%}
+}
