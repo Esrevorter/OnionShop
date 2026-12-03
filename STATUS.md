@@ -384,3 +384,19 @@ an unrecoverable "invalid authentication code" loop.
 
 Setup now reuses an in-flight pending secret, and the failure re-render rebuilds
 the QR from that same secret. Parameters remain SHA1/6/30.
+
+
+## PGP second factor: decrypt-based core, proven (login not yet wired)
+
+Operator's design, better than my signature proposal: the server encrypts a random
+challenge to the stored PUBLIC key and the user returns the decrypted plaintext.
+Works with encryption-only keys (zero enrolment for vendors) and reuses
+encryptToKey. No durable shared secret at rest and no client clock involvement,
+removing the plaintext-seed exposure and the TOTP skew/stale-code lockout class.
+ONIONSHOP-2FA: lives inside the ciphertext so delivery plaintexts cannot be
+replayed as login proofs; comparison is constant-time and tolerates gpg's newline.
+Migration 0031 adds users.pgp_2fa_enabled.
+
+Enforcement seam identified: RequireRole in sessions.go:107, and the login branch
+at auth_handlers.go:694 which already redirects to /login/2fa via pending_2fa_uid.
+Recovery stance: admin recovery is console/DB access with a documented scriptlet.
