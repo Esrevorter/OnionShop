@@ -87,7 +87,7 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	// (ledger credits minus debits, less withdrawals still pending/approved).
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		var reserved int64
-		_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('pending','approved')`, v.ID).Scan(&reserved)
+		_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('requested','approved')`, v.ID).Scan(&reserved)
 		if available := VendorBalancePiconero(ctx, pool, v.ID) - reserved; amountPiconero > available {
 			fail("amount exceeds your available balance"); return
 		}

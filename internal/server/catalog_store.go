@@ -657,7 +657,7 @@ func (s *PGCatalogStore) CreateWithdrawalRequest(ctx context.Context, vendorID p
 		return err
 	}
 	var outstanding int64
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('pending','approved')`, vendorID).Scan(&outstanding); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('requested','approved')`, vendorID).Scan(&outstanding); err != nil {
 		return err
 	}
 	if amount > bal-outstanding {
@@ -698,7 +698,7 @@ func (s *PGCatalogStore) ListWithdrawalsByVendor(ctx context.Context, vendorID p
 	return out, rows.Err()
 }
 func (s *PGCatalogStore) ListPendingWithdrawals(ctx context.Context) ([]WithdrawalRecord, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, vendor_id, amount_piconero, xmr_address, status, created_at FROM withdrawals WHERE status IN ('pending','approved') ORDER BY created_at`)
+	rows, err := s.pool.Query(ctx, `SELECT id, vendor_id, amount_piconero, xmr_address, status, created_at FROM withdrawals WHERE status IN ('requested','approved') ORDER BY created_at`)
 	if err != nil { return nil, err }
 	defer rows.Close()
 	var out []WithdrawalRecord
@@ -728,7 +728,7 @@ func (s *PGCatalogStore) ReviewWithdrawal(ctx context.Context, id, reviewer pgty
 	// handler re-ran the Monero payout + ledger write on every "paid" POST,
 	// even for already-paid withdrawals, sending funds twice.
 	switch cur {
-	case "pending", "approved":
+	case "requested", "approved":
 	case "paid", "rejected":
 		return fmt.Errorf("withdrawal already finalized")
 	default:

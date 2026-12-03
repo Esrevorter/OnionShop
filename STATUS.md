@@ -573,3 +573,19 @@ template's status literals to the CHECK constraint and requires all three action
 
 Note: payout has no friction challenge (adminOnly + CSRF only). Worth considering a
 challenge on the single most sensitive money action.
+
+
+## Over-draw guard was disarmed by the same vocabulary split
+
+'pending' appeared in FOUR withdrawal places while the schema uses 'requested':
+the ReviewWithdrawal state machine (which caused the 409 on approve), the admin
+queue query, and BOTH outstanding-reservation sums (catalog_store.go:660 and
+withdrawal_handlers.go:90). Because rows are 'requested', those SUMs always returned
+zero — so a vendor could request their full balance repeatedly and every request
+would pass. The visible 409 was the symptom; the disabled over-draw guard was the
+real defect.
+
+All four now use 'requested'. TestWithdrawalStatusLiteralsAcrossCodeAndTemplates
+scans every non-test Go file and withdrawal template for status literals in
+withdrawal SQL and fails on any value the CHECK constraint forbids, converting this
+whole class of silent breakage into a build failure.
