@@ -291,9 +291,9 @@ encrypts with the production helper and decrypts with the matching private key,
 and asserts an unrelated key cannot. Previously "produces an armored blob" was the
 only evidence, which was never sufficient.
 
-Recipient bug identified: encryptToVendor reads users.pgp_public_key (the
-account-level key uploaded at /account/pgp) while the vendor application stores a
-separate vendors.pgp_public_key. A vendor holding the private half of the
-application key cannot decrypt delivery instructions encrypted to the account key.
-The two stores must be resolved through one function used by both the checkout
-gate and the encryption, with the recipient fingerprint shown to the vendor.
+RETRACTION: an earlier entry claimed two competing key stores. That was wrong —
+vendors.pgp_public_key does not exist. The audit query errored, parsed zero keys,
+and reported a mismatch against an empty set. There is ONE store,
+users.pgp_public_key, and encryptToVendor reads it correctly by the vendor's user
+id. The crypto is proven by TestEncryptToKeyRoundTrips (encrypt with the production
+helper, decrypt with the matching private key, unrelated key refused).
