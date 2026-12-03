@@ -1,0 +1,161 @@
+package server
+
+// Money-integrity monitor. Two invariants that a rehearsal found by accident and
+// that must be checked continuously:
+//
+//  1. every withdrawal marked 'paid' has ledger legs (a payout was once broadcast
+//     while its ledger post failed on an FK, leaving the vendor unde­bited);
+//  2. total vendor obligations do not exceed the hot wallet's unlocked balance.
+//
+// Violations are logged loudly, never auto-corrected: silently mutating money
+// records would be worse than the drift itself.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func daemonURL() string {
+	for _, k := range []string{"XMR_DAEMON_URL", "XMR_DAEMON_RPC_URL", "MONEROD_URL"} {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return strings.TrimRight(v, "/")
+		}
+	}
+	return "http://monerod:18081"
+}
+
+// daemonPost performs a JSON-RPC/HTTP call against monerod.
+func daemonPost(ctx context.Context, path string, payload any, out any) error {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, daemonURL()+path, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	c := &http.Client{Timeout: 20 * time.Second}
+	res, err := c.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("daemon: status %d", res.StatusCode)
+	}
+	return json.NewDecoder(res.Body).Decode(out)
+}
+
+// CheckXMRAddress asks the DAEMON to validate an address and report its network.
+// Reimplementing base58/checksum locally would risk accepting a bad address; the
+// daemon is authoritative and already knows the running nettype.
+func CheckXMRAddress(ctx context.Context, addr string) (bool, string, error) {
+	var r struct {
+		Valid   bool   `json:"valid"`
+		Nettype string `json:"nettype"`
+	}
+	if err := daemonPost(ctx, "/validate_address", map[string]any{
+		"address": addr, "any_net_type": true, "allow_openalias": false,
+	}, &r); err != nil {
+		return false, "", err
+	}
+	return r.Valid, r.Nettype, nil
+}
+
+// DaemonNettype returns the running network ("mainnet"/"testnet"/"stagenet").
+func DaemonNettype(ctx context.Context) (string, error) {
+	var r struct {
+		Nettype string `json:"nettype"`
+	}
+	if err := daemonPost(ctx, "/get_info", map[string]any{}, &r); err != nil {
+		return "", err
+	}
+	return r.Nettype, nil
+}
+
+// StartIntegrityMonitor runs the money invariants on a slow ticker.
+func StartIntegrityMonitor(ctx context.Context, pool *pgxpool.Pool) {
+	if pool == nil {
+		return
+	}
+	t := time.NewTicker(5 * time.Minute)
+	go func() {
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				checkMoneyInvariants(ctx, pool)
+			}
+		}
+	}()
+}
+
+func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
+	var unledgered int
+	if err := pool.QueryRow(ctx, `
+		SELECT count(*) FROM withdrawals w
+		WHERE w.status='paid' AND NOT EXISTS (
+			SELECT 1 FROM ledger_entries l
+			WHERE l.idempotency_key LIKE 'withdraw:'||w.id::text||':%')`).Scan(&unledgered); err == nil && unledgered > 0 {
+		log.Printf("MONEY INVARIANT VIOLATED: %d paid withdrawal(s) have no ledger legs — RECONCILE", unledgered)
+	}
+	var owed int64
+	if err := pool.QueryRow(ctx, `
+		SELECT COALESCE(SUM(CASE WHEN l.direction='credit' THEN l.amount_piconero ELSE -l.amount_piconero END),0)
+		FROM accounts a JOIN ledger_entries l ON l.account_id=a.id
+		WHERE a.name LIKE 'vendor\_%'`).Scan(&owed); err != nil {
+		return
+	}
+	var bal struct {
+		Result struct {
+			UnlockedBalance int64 `json:"unlocked_balance"`
+		} `json:"result"`
+	}
+	if err := walletPost(ctx, "get_balance", map[string]any{"account_index": 0}, &bal); err != nil {
+		log.Printf("money invariant: wallet balance unavailable (outcome unknown): %v", err)
+		return
+	}
+	if owed > bal.Result.UnlockedBalance {
+		log.Printf("MONEY INVARIANT VIOLATED: vendor obligations %d exceed hot-wallet unlocked %d (shortfall %d)",
+			owed, bal.Result.UnlockedBalance, owed-bal.Result.UnlockedBalance)
+	}
+}
+
+// walletPost calls the escrow wallet RPC using the same URL the provider uses.
+func walletPost(ctx context.Context, method string, params any, out any) error {
+	u := strings.TrimSpace(os.Getenv("XMR_WALLET_RPC_URL"))
+	if u == "" {
+		u = "http://monero-wallet-rpc:18083/json_rpc"
+	}
+	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": "0", "method": method, "params": params})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	c := &http.Client{Timeout: 30 * time.Second}
+	res, err := c.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("wallet rpc: status %d", res.StatusCode)
+	}
+	return json.NewDecoder(res.Body).Decode(out)
+}

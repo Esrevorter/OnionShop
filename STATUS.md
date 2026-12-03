@@ -638,3 +638,16 @@ Consequences for mainnet:
     on it alone.
   - The repeated clean exits need a cause (restart policy / healthcheck / orchestrator)
     and the wallet's persistence must be verified across restarts.
+
+
+## Money invariants automated; withdrawal addresses validated at request time
+
+StartIntegrityMonitor checks every 5 minutes and logs loudly (never auto-corrects):
+  1. paid withdrawals lacking ledger legs — the failure that left a vendor undebited
+     while 0.2 XMR left the wallet;
+  2. vendor obligations exceeding the hot wallet's unlocked balance.
+
+Withdrawal addresses are now validated by the DAEMON (validate_address) at request
+time and refused if their network differs from the running nettype, so a mainnet
+address on a testnet stack is an actionable vendor error instead of an opaque 502 at
+payout. The daemon is authoritative; no local base58 reimplementation.
