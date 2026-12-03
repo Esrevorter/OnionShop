@@ -2,18 +2,15 @@ package server
 
 import (
 	"strconv"
-	"encoding/base32"
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"html/template"
-	"image/png"
 	"log"
 	"net/http"
 	"net/url"
@@ -27,8 +24,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pquerna/otp"
-	"github.com/pquerna/otp/totp"
 )
 
 // Honeypot field name (AUDIT.md §2): the repo default is "sta", but operators
@@ -91,6 +86,7 @@ type AuthData struct {
 	FxNote string
 	MaintenanceOn bool
 	PGPChallenge string
+	PGP2FAEnabled bool
 }
 
 type UserRecord struct {
@@ -450,9 +446,6 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 	r.Method(http.MethodPost, "/account/phrase", accountMW(http.HandlerFunc(a.handlePhraseSubmit)))
 	r.Method(http.MethodPost, "/account/pgp", accountMW(http.HandlerFunc(a.handlePGPUpload)))
 	r.Method(http.MethodPost, "/account/pgp/clear", accountMW(http.HandlerFunc(a.handlePGPClear)))
-	r.Method(http.MethodGet, "/account/2fa/setup", accountMW(http.HandlerFunc(a.handle2FASetup)))
-	r.Method(http.MethodPost, "/account/2fa/enable", accountMW(http.HandlerFunc(a.handle2FAEnable)))
-	r.Method(http.MethodPost, "/account/2fa/disable", accountMW(http.HandlerFunc(a.handle2FADisable)))
 	
 	r.Get("/pgp", a.handlePGPToolPage)
 	a.registerVendorRoutes(r)
@@ -754,6 +747,7 @@ func (a *App) handleAccount(w http.ResponseWriter, r *http.Request) {
 	if uid := currentUserUUID(r.Context(), a.sm); uid != nil {
 		if u, uerr := a.auth.AuthUserByID(r.Context(), *uid); uerr == nil && u != nil {
 			data.TOTPEnabled = u.TOTPEnabled
+			data.PGP2FAEnabled = u.PGP2FAEnabled
 			if u.BackupCodes != "" {
 				data.BackupCodes = strings.Split(u.BackupCodes, ",")
 			}
@@ -902,223 +896,9 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
-func (a *App) handle2FASetup(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	data := a.baseData(r)
-	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil { writeGenericError(w); return }
 
-	user, err := a.auth.AuthUserByID(ctx, *uid)
-	if err != nil { writeGenericError(w); return }
 
-	data.TOTPEnabled = user.TOTPEnabled
-	if user.TOTPEnabled {
-		data.BackupCodes = strings.Split(user.BackupCodes, ",")
-		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-		a.render(w, "account", http.StatusOK, data)
-		return
-	}
 
-	// reuse the in-flight secret: a reload or a "restart setup" click must NOT
-	// silently swap the secret while the user's authenticator still holds the
-	// old one — that produced an unrecoverable "invalid authentication code".
-	if pending := a.sm.GetString(ctx, "pending_totp_secret"); pending != "" {
-		if raw, derr := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(pending)); derr == nil {
-			if k, gerr := totp.Generate(totp.GenerateOpts{
-				Issuer: "OnionShop", AccountName: user.Username,
-				Algorithm: otp.AlgorithmSHA1, Digits: otp.DigitsSix, Period: 30,
-				Secret: raw,
-			}); gerr == nil {
-				if img, ierr := k.Image(200, 200); ierr == nil {
-					var b bytes.Buffer
-					if png.Encode(&b, img) == nil {
-						data.TOTPQRCode = qrDataURL(b.Bytes())
-					}
-				}
-				data.TOTPSecret = k.Secret()
-				if existing := a.sm.GetString(ctx, "pending_totp_backup"); existing != "" {
-					data.BackupCodes = nil
-				}
-				if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
-					return
-				}
-				a.render(w, "2fa_setup", http.StatusOK, data)
-				return
-			}
-		}
-	}
-	key, err := totp.Generate(totp.GenerateOpts{
-		Issuer:      "OnionShop",
-		AccountName: user.Username,
-		// Explicit, not inherited: the setup page states these to users who
-		// type the secret instead of scanning, so a library default change
-		// must not silently invalidate what we told them.
-		Algorithm:   otp.AlgorithmSHA1,
-		Digits:      otp.DigitsSix,
-		Period:      30,
-	})
-	if err != nil { writeGenericError(w); return }
-
-	img, err := key.Image(200, 200)
-	if err != nil { writeGenericError(w); return }
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil { writeGenericError(w); return }
-	data.TOTPQRCode = qrDataURL(buf.Bytes())
-	
-	a.sm.Put(ctx, "pending_totp_secret", key.Secret())
-
-	var codes []string
-	for i := 0; i < 8; i++ {
-		b := make([]byte, 10) // 80 bits of entropy per code
-		if _, err := rand.Read(b); err != nil { writeGenericError(w); return }
-		codes = append(codes, strings.ToUpper(hex.EncodeToString(b)))
-	}
-	data.BackupCodes = codes
-	data.TOTPSecret = key.Secret()
-	// Only SHA-256 hashes ever reach the database; plaintext lives solely in
-	// this short-lived setup session so it can be shown once to the user.
-	a.sm.Put(ctx, "pending_totp_backup", strings.Join(hashBackupCodes(codes), ","))
-
-	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-	a.render(w, "2fa_setup", http.StatusOK, data)
-}
-
-func (a *App) handle2FAEnable(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	_ = r.ParseForm()
-	data := a.baseData(r)
-	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil { writeGenericError(w); return }
-
-	fail := func(msg string) {
-		data.Error = msg
-		data.TOTPSecret = a.sm.GetString(ctx, "pending_totp_secret")
-		// restore the QR from the pending secret: without it the template showed
-		// "QR could not be generated, restart setup", and restarting minted a NEW
-		// secret while the authenticator kept the old one — an endless failure.
-		if data.TOTPSecret != "" {
-			if raw, derr := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(data.TOTPSecret)); derr == nil {
-				if u, uerr := a.auth.AuthUserByID(ctx, *uid); uerr == nil {
-					if k, gerr := totp.Generate(totp.GenerateOpts{
-						Issuer: "OnionShop", AccountName: u.Username,
-						Algorithm: otp.AlgorithmSHA1, Digits: otp.DigitsSix, Period: 30,
-						Secret: raw,
-					}); gerr == nil {
-						if img, ierr := k.Image(200, 200); ierr == nil {
-							var b bytes.Buffer
-							if png.Encode(&b, img) == nil {
-								data.TOTPQRCode = qrDataURL(b.Bytes())
-							}
-						}
-					}
-				}
-			}
-		}
-		// NOTE: pending_totp_backup now holds SHA-256 hashes; never render it.
-		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-		a.render(w, "2fa_setup", http.StatusUnprocessableEntity, data)
-	}
-
-	if honeypotTriggered(r) || !a.requireFriction(w, r, "account") {
-		fail("challenge failed, please try again")
-		return
-	}
-
-	totpCode := strings.TrimSpace(r.FormValue("totp_code"))
-	password := r.FormValue("password")
-	user, err := a.auth.AuthUserByID(ctx, *uid)
-	if err != nil { fail("account error"); return }
-
-	ok, err := VerifyPassword(password, user.PasswordHash)
-	if err != nil || !ok { fail("invalid current password"); return }
-
-	pendingSecret := a.sm.GetString(ctx, "pending_totp_secret")
-	if pendingSecret == "" { fail("setup session expired, please restart"); return }
-
-	if !totp.Validate(totpCode, pendingSecret) {
-		fail("invalid authentication code")
-		return
-	}
-
-	backupCodesStr := a.sm.GetString(ctx, "pending_totp_backup")
-	if backupCodesStr == "" { fail("setup session expired, please restart"); return }
-	if pgStore, ok := a.auth.(*PGAuthStore); ok {
-		// backupCodesStr already contains SHA-256 hashes (see handle2FASetup).
-		if _, err := pgStore.pool.Exec(ctx, `UPDATE public.users SET totp_secret = $2, totp_enabled = $3, backup_codes = $4, updated_at = now() WHERE id = $1`, *uid, pendingSecret, true, backupCodesStr); err != nil {
-			fail("could not enable 2FA")
-			return
-		}
-	} else {
-		fail("store error")
-		return
-	}
-
-	a.sm.Remove(ctx, "pending_totp_secret")
-	a.sm.Remove(ctx, "pending_totp_backup")
-	data.Flash = "Two-Factor Authentication enabled. These are your only backup codes — save them now; they cannot be shown again."
-	data.TOTPEnabled = true
-	// Recover plaintext once for display by re-reading what we just generated:
-	// the session no longer holds it, so instead we rendered codes in setup and
-	// stash nothing further. Plaintext is intentionally NOT re-derived here.
-	data.BackupCodes = nil
-	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-	a.render(w, "account", http.StatusOK, data)
-}
-
-func (a *App) handle2FADisable(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	_ = r.ParseForm()
-	data := a.baseData(r)
-	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil { writeGenericError(w); return }
-
-	// Mandatory for privileged roles: self-service disable would make the
-	// requirement trivially defeatable.
-	if pgp2faRequiredRoles[CurrentRole(ctx, a.sm)] {
-		data.Error = "the second factor is mandatory for staff and vendor accounts"
-		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-		a.render(w, "account", http.StatusForbidden, data)
-		return
-	}
-
-	fail := func(msg string) {
-		data.Error = msg
-		user, _ := a.auth.AuthUserByID(ctx, *uid)
-		data.TOTPEnabled = user.TOTPEnabled
-		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-		a.render(w, "account", http.StatusUnprocessableEntity, data)
-	}
-
-	if honeypotTriggered(r) || !a.requireFriction(w, r, "account") {
-		fail("challenge failed, please try again")
-		return
-	}
-
-	password := r.FormValue("password")
-	user, err := a.auth.AuthUserByID(ctx, *uid)
-	if err != nil { fail("account error"); return }
-
-	ok, err := VerifyPassword(password, user.PasswordHash)
-	if err != nil || !ok { fail("invalid current password"); return }
-
-	if pgStore, ok := a.auth.(*PGAuthStore); ok {
-		if _, err := pgStore.pool.Exec(ctx, `UPDATE public.users SET totp_secret = '', totp_enabled = false, backup_codes = '', updated_at = now() WHERE id = $1`, *uid); err != nil {
-			fail("could not disable 2FA")
-			return
-		}
-	} else {
-		fail("store error")
-		return
-	}
-
-	data.Flash = "Two-Factor Authentication disabled."
-	data.TOTPEnabled = false
-	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-	a.render(w, "account", http.StatusOK, data)
-}
-
-// hashBackupCodes returns the lowercase hex SHA-256 of each code. Backup codes
-// are low-entropy-ish secrets, so only hashes are ever persisted at rest.
 func hashBackupCodes(codes []string) []string {
 	out := make([]string, 0, len(codes))
 	for _, c := range codes {

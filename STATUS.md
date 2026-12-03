@@ -452,3 +452,16 @@ unverified sessions factor-satisfied and defeated the gate.
 RequirePGP2FA mounted after onionGate; exact-path exemptions plus /static/ prefix.
 Disable refused for admin/mod/vendor, inserted after the handler's ctx/data/uid
 declarations.
+
+
+## TOTP removed from code and UI
+
+handle2FASetup/Enable/Disable, every route referencing them, page_2fa_setup.html
+and totp_params_test.go are gone. The account page's TOTP card is replaced by a
+PGP-factor card. Unused imports (base32, crypto/rand, image/png, otp, otp/totp)
+were resolved from compiler feedback.
+
+totp_secret / totp_enabled / backup_codes columns and UserRecord fields are
+retained deliberately: unused fields are legal Go, removing them requires lockstep
+positional SELECT/Scan edits, and dropping columns is destructive. They are inert;
+a dedicated migration can drop them later.

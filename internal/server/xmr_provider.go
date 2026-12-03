@@ -180,15 +180,51 @@ func (p *RPCProvider) inTransfersParams(ctx context.Context, address string) map
 	return params
 }
 
-func (p *RPCProvider) ObservedAmount(ctx context.Context, orderID pgtype.UUID, address string) (int64, string, int, bool, error) {
+// incomingTransfer is one incoming wallet entry. The RPC's address field is not
+// dependable for subaddress payments — it can report the account's primary
+// address — so subaddr_index is authoritative. Matching on the address string
+// alone silently missed every subaddress payment.
+type incomingTransfer struct {
+	TxID          string `json:"txid"`
+	Amount        int64  `json:"amount"`
+	Confirmations int    `json:"confirmations"`
+	Address       string `json:"address"`
+	SubaddrIndex  struct {
+		Major int `json:"major"`
+		Minor int `json:"minor"`
+	} `json:"subaddr_index"`
+}
+
+// incomingFor returns entries belonging to this order's subaddress, matched by
+// index when known and by address as a fallback.
+func (p *RPCProvider) incomingFor(ctx context.Context, address string) ([]incomingTransfer, error) {
 	result, err := p.callRPC(ctx, "get_transfers", p.inTransfersParams(ctx, address))
-	if err != nil { return 0, "", 0, false, err }
-	var resp struct { In []struct {
-		TxID string `json:"txid"`; Amount int64 `json:"amount"`; Confirmations int `json:"confirmations"`; Address string `json:"address"`
-	} `json:"in"` }
-	if err := json.Unmarshal(result, &resp); err != nil { return 0, "", 0, false, err }
+	if err != nil {
+		return nil, err
+	}
+	var resp struct {
+		In []incomingTransfer `json:"in"`
+	}
+	if err := json.Unmarshal(result, &resp); err != nil {
+		return nil, err
+	}
+	idx, known := p.subaddrIndex(ctx, address)
+	out := make([]incomingTransfer, 0, len(resp.In))
 	for _, t := range resp.In {
-		if t.Address == address { return t.Amount, t.TxID, t.Confirmations, true, nil }
+		if t.Address == address || (known && t.SubaddrIndex.Major == 0 && t.SubaddrIndex.Minor == idx) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+func (p *RPCProvider) ObservedAmount(ctx context.Context, orderID pgtype.UUID, address string) (int64, string, int, bool, error) {
+	ts, err := p.incomingFor(ctx, address)
+	if err != nil {
+		return 0, "", 0, false, err
+	}
+	for _, t := range ts {
+		return t.Amount, t.TxID, t.Confirmations, true, nil
 	}
 	return 0, "", 0, false, nil
 }
@@ -212,23 +248,12 @@ func (p *RPCProvider) CreatePaymentAddress(ctx context.Context, orderID pgtype.U
 }
 
 func (p *RPCProvider) CheckPayment(ctx context.Context, orderID pgtype.UUID, address string, expectedPiconero int64) (bool, string, error) {
-	result, err := p.callRPC(ctx, "get_transfers", p.inTransfersParams(ctx, address))
+	ts, err := p.incomingFor(ctx, address)
 	if err != nil {
 		return false, "", fmt.Errorf("get_transfers: %w", err)
 	}
-	var resp struct {
-		In []struct {
-			TxID          string `json:"txid"`
-			Amount        int64  `json:"amount"`
-			Confirmations int    `json:"confirmations"`
-			Address       string `json:"address"`
-		} `json:"in"`
-	}
-	if err := json.Unmarshal(result, &resp); err != nil {
-		return false, "", fmt.Errorf("unmarshal transfers: %w", err)
-	}
-	for _, t := range resp.In {
-		if t.Address == address && t.Amount >= expectedPiconero && t.Confirmations >= p.confirmations {
+	for _, t := range ts {
+		if t.Amount >= expectedPiconero && t.Confirmations >= p.confirmations {
 			return true, t.TxID, nil
 		}
 	}
