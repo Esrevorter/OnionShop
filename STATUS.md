@@ -321,3 +321,11 @@ false positive from a query against a non-existent column, and "the crypto is
 proven" was overstated while the only evidence was a same-library round-trip.
 Interoperability is now pinned by TestEncryptToKeyEmitsGnuPGCompatiblePackets,
 which asserts PKESK + SEIP v1 and the encryption-subkey recipient on the wire.
+
+
+## Rehearsal 2839c85b paid, escrowed, ciphertext exported
+
+Paid exactly from the DB amount; confirmations mined to the unwatched buyer
+address; poller moved it to in_escrow. Delivery ciphertext recipient compared
+against the vendor's current stored key and exported to ~ for local GnuPG
+decryption.
