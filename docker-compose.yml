@@ -82,8 +82,9 @@ services:
       - XMR_USD_RATE=${XMR_USD_RATE:-}
       - RETENTION_DAYS=${RETENTION_DAYS:-180}
       # Dev/preview only: exposes CAPTCHA answers for the rehearsal spider.
-      # Production MUST set CAPTCHA_TEXT_ALT=0 (code default is now off).
-      - CAPTCHA_TEXT_ALT=${CAPTCHA_TEXT_ALT:-1}
+      # OFF by default. A rehearsal stack must set CAPTCHA_TEXT_ALT=1 explicitly;
+      # the app refuses to start if it is on against a MAINNET daemon.
+      - CAPTCHA_TEXT_ALT=${CAPTCHA_TEXT_ALT:-0}
       # Front-door interstitial: UX + naive-script friction, NOT DDoS defense.
       - ONION_GATE=${ONION_GATE:-0}
     depends_on:

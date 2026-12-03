@@ -711,3 +711,22 @@ state write idempotent.
 
 Rule: any effect that must happen BECAUSE money moved is never bound to the caller's
 context, and the detached deadline is scoped to a single money operation.
+
+
+## CAPTCHA text alternative: safe default and a mainnet startup refusal
+
+docker-compose.yml set APP_ENV=production while defaulting CAPTCHA_TEXT_ALT to 1,
+so a mainnet deployment from this file would have shipped machine-readable CAPTCHA
+answers — defeating human verification on login, withdrawal and checkout. The only
+guard was a warning log.
+
+The default is now 0; a rehearsal stack must opt in explicitly (.env sets it for this
+testnet dev box). AssertCaptchaSafeForNetwork runs at startup before the pollers and
+calls log.Fatalf if the text alternative is enabled against a MAINNET daemon, retries
+briefly while the daemon starts, and warns loudly if nettype cannot be verified.
+Nettype is used rather than APP_ENV because it is the ground truth for real money and
+does not break a testnet rehearsal.
+
+Cleanup: the disposable money_test clone is dropped. The OLD onionshop wallet is
+deliberately RETAINED — it funds the ledger obligations behind the reported solvency
+shortfall, and deleting it would make that divergence unreconcilable.
