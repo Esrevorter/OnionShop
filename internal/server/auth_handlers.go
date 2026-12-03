@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 )
 
@@ -879,7 +880,16 @@ func (a *App) handle2FASetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	key, err := totp.Generate(totp.GenerateOpts{Issuer: "OnionShop", AccountName: user.Username})
+	key, err := totp.Generate(totp.GenerateOpts{
+		Issuer:      "OnionShop",
+		AccountName: user.Username,
+		// Explicit, not inherited: the setup page states these to users who
+		// type the secret instead of scanning, so a library default change
+		// must not silently invalidate what we told them.
+		Algorithm:   otp.AlgorithmSHA1,
+		Digits:      otp.DigitsSix,
+		Period:      30,
+	})
 	if err != nil { writeGenericError(w); return }
 
 	img, err := key.Image(200, 200)

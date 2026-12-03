@@ -361,3 +361,14 @@ The card is now a single form: fingerprint prominent, stored key behind a
 disclosure, an empty paste field, and Save/Replace plus Remove as a second submit
 button using formaction. One verification covers both actions. Pinned by
 TestPGPCardIsSingleFormSingleChallenge.
+
+
+## TOTP parameters: SHA1, 6 digits, 30s — pinned and stated
+
+Implementation is github.com/pquerna/otp v1.5.0. Generate was called with only
+Issuer and AccountName, inheriting library defaults (SHA1/6/30). Those are now
+explicit in GenerateOpts, and the setup page states them for users who type the
+secret instead of scanning the QR, including the +/-1 step skew tolerance.
+TestTOTPParametersMatchWhatThePageStates asserts the otpauth URL carries
+algorithm=SHA1, digits=6, period=30 and that a fresh code validates, so the page's
+promise cannot drift from the code.
