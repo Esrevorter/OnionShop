@@ -26,25 +26,65 @@ func ensureVendorAccount(ctx context.Context, pool *pgxpool.Pool, vendorID pgtyp
 	return id, nil
 }
 
+// platformFee computes the commission in piconero, flooring. Split the division
+// so piconero*bps cannot overflow int64 on large amounts.
+func platformFee(piconero, bps int64) int64 {
+	if piconero <= 0 || bps <= 0 {
+		return 0
+	}
+	if bps > 10000 {
+		bps = 10000
+	}
+	q, r := piconero/10000, piconero%10000
+	return q*bps + (r*bps)/10000
+}
+
+// PostEscrowRelease moves escrow to the vendor, taking the commission that was
+// LOCKED on the order at checkout. Three balanced legs when a fee applies:
+// escrow debit total, vendor credit net, platform_fee credit fee. Never applied
+// to refunds. Per-leg idempotency keys make a repeated release a no-op.
 func PostEscrowRelease(ctx context.Context, pool *pgxpool.Pool, vendorID, orderID pgtype.UUID, piconero int64) error {
-	if piconero <= 0 { return nil }
+	if piconero <= 0 {
+		return nil
+	}
 	accID, err := ensureVendorAccount(ctx, pool, vendorID)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	var escrowID int
 	if err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE name='escrow'`).Scan(&escrowID); err != nil {
 		return err
 	}
+	var bps int64
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(platform_fee_bps,0) FROM orders WHERE id=$1`, orderID).Scan(&bps)
+	fee := platformFee(piconero, bps)
+	net := piconero - fee
 	var txref pgtype.UUID
 	if err := pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref); err != nil {
 		return err
 	}
-	_, err = pool.Exec(ctx, `
+	if fee > 0 {
+		var feeID int
+		if err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE name='platform_fee'`).Scan(&feeID); err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO ledger_entries (tx_ref, idempotency_key, account_id, amount_piconero, direction, order_id, memo)
+			VALUES ($1,'release:'||cast($2 as text), $3, $4, 'debit', cast($2 as uuid), 'escrow released'),
+			       ($1,'vendor-credit:'||cast($2 as text), $5, $6, 'credit', cast($2 as uuid), 'vendor balance credited (net of platform fee)'),
+			       ($1,'platform-fee:'||cast($2 as text), $7, $8, 'credit', cast($2 as uuid), 'platform commission')
+			ON CONFLICT (idempotency_key) DO NOTHING`,
+			txref, orderID, escrowID, piconero, accID, net, feeID, fee); err != nil {
+			return fmt.Errorf("server: post release with fee: %w", err)
+		}
+		return nil
+	}
+	if _, err := pool.Exec(ctx, `
 		INSERT INTO ledger_entries (tx_ref, idempotency_key, account_id, amount_piconero, direction, order_id, memo)
 		VALUES ($1,'release:'||cast($2 as text), $3, $4, 'debit', cast($2 as uuid), 'escrow released to vendor'),
 		       ($1,'vendor-credit:'||cast($2 as text), $5, $4, 'credit', cast($2 as uuid), 'vendor balance credited')
 		ON CONFLICT (idempotency_key) DO NOTHING`,
-		txref, orderID, escrowID, piconero, accID)
-	if err != nil {
+		txref, orderID, escrowID, piconero, accID); err != nil {
 		return fmt.Errorf("server: post release: %w", err)
 	}
 	return nil

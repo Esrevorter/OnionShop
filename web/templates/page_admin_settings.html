@@ -13,6 +13,9 @@
     <form method="post" action="/admin/settings" autocomplete="off">
       <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
       <label for="fee_usd">Fee (USD, 0 = disabled)</label>
+      <label>Platform commission (%)</label>
+      <input type="text" name="fee_percent" value="{{.FeePercent}}" inputmode="decimal">
+      <p class="form-help">Taken from the vendor side at escrow release. 0 disables it. The rate is locked per order at checkout, so changes never affect orders already placed.</p>
       <input id="fee_usd" type="number" step="0.01" min="0" name="fee_usd" value="{{.FeeUSD}}" required>
       <div class="form-actions"><button type="submit">Save</button></div>
     </form>

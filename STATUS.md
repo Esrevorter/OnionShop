@@ -329,3 +329,22 @@ Paid exactly from the DB amount; confirmations mined to the unwatched buyer
 address; poller moved it to in_escrow. Delivery ciphertext recipient compared
 against the vendor's current stored key and exported to ~ for local GnuPG
 decryption.
+
+
+## Platform commission (1%) and vendor fee (600 USD), both admin-configurable
+
+Migration 0030 adds orders.platform_fee_bps (default 0, so existing orders are
+grandfathered), a platform_fee account, and sets platform_fee_bps=100 and
+vendor_fee_usd_cents=60000. The rate is LOCKED on each order at checkout, so an
+admin change never alters in-flight terms. PostEscrowRelease now posts three
+balanced legs when a fee applies (escrow debit total, vendor credit net,
+platform_fee credit fee) with per-leg idempotency keys; refunds are untouched.
+platformFee floors and splits the division to avoid int64 overflow, pinned by
+TestPlatformFeeArithmetic including the net+fee==total identity.
+
+/admin/settings exposes both values; the commission field is in hundredths of a
+percent (basis points), capped at 20%.
+
+pollVendorFees had the SAME NULL-scan abort that stalled order payments: it now
+scans nullably, filters unpayable rows in SQL, checks rows.Err() and logs each
+cycle.

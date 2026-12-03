@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strings"
 	"context"
 	"fmt"
 	"log"
@@ -14,6 +15,20 @@ import (
 )
 
 // ---- store ----
+
+// platformFeeBPS reads the per-sale commission in basis points (100 = 1%).
+func platformFeeBPS(ctx context.Context, pool *pgxpool.Pool) int64 {
+	var v string
+	_ = pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='platform_fee_bps'`).Scan(&v)
+	n, _ := strconv.ParseInt(v, 10, 64)
+	if n < 0 {
+		return 0
+	}
+	if n > 2000 {
+		return 2000
+	}
+	return n
+}
 
 func vendorFeeCents(ctx context.Context, pool *pgxpool.Pool) int64 {
 	var v string
@@ -191,6 +206,7 @@ type ApplicantView struct {
 type AdminSettingsData struct {
 	AuthData
 	FeeUSD     string
+	FeePercent string
 	Applicants []ApplicantView
 	Flash      string
 }
@@ -206,6 +222,7 @@ func (a *App) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 	data := AdminSettingsData{
 		AuthData: a.baseData(r),
 		FeeUSD:   fmt.Sprintf("%d.%02d", cents/100, cents%100),
+		FeePercent: fmt.Sprintf("%d.%02d", platformFeeBPS(ctx,pool)/100, platformFeeBPS(ctx,pool)%100),
 	}
 	if r.URL.Query().Get("saved") == "1" {
 		data.Flash = "Vendor fee updated."
@@ -251,6 +268,21 @@ func (a *App) handleAdminSettingsPost(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
+	// Commission: hundredths of a percent ARE basis points (1.00% -> 100).
+	if raw := strings.TrimSpace(r.FormValue("fee_percent")); raw != "" {
+		bps, perr := parseDecimalUnitsAllowZero(raw, 2)
+		if perr != nil || bps > 2000 {
+			http.Redirect(w, r, "/admin/settings", http.StatusSeeOther)
+			return
+		}
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO site_settings(key, value, updated_at) VALUES ('platform_fee_bps',$1,now())
+			ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+			strconv.FormatInt(bps, 10)); err != nil {
+			writeGenericError(w)
+			return
+		}
+	}
 	http.Redirect(w, r, "/admin/settings?saved=1", http.StatusSeeOther)
 }
 
@@ -273,7 +305,8 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 	_, _ = pool.Exec(ctx, `UPDATE vendor_fee_payments SET status='expired'
 	                       WHERE status='awaiting_payment' AND created_at < now() - interval '12 hours'`)
 	rows, err := pool.Query(ctx, `SELECT id, amount_piconero, xmr_address FROM vendor_fee_payments
-	                              WHERE status='awaiting_payment' AND created_at > now() - interval '12 hours'`)
+	                              WHERE status='awaiting_payment' AND created_at > now() - interval '12 hours'
+	                              AND xmr_address IS NOT NULL AND amount_piconero > 0`)
 	if err != nil {
 		log.Printf("server: vendor fee query failed: %v", sanitizedErr(err))
 		return
@@ -290,10 +323,21 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 			pico int64
 			addr string
 		}
-		if err := rows.Scan(&p.id, &p.pico, &p.addr); err == nil {
-			pending = append(pending, p)
+		var addr pgtype.Text
+		if err := rows.Scan(&p.id, &p.pico, &addr); err != nil {
+			log.Printf("xmr: fee row scan failed: %v", sanitizedErr(err))
+			continue
 		}
+		if !addr.Valid || addr.String == "" || p.pico <= 0 {
+			continue
+		}
+		p.addr = addr.String
+		pending = append(pending, p)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("xmr: fee rows iteration error: %v", sanitizedErr(err))
+	}
+	log.Printf("xmr: checking %d vendor fee payments", len(pending))
 	for _, p := range pending {
 		paid, tx, err := provider.CheckPayment(ctx, p.id, p.addr, p.pico)
 		if err != nil || !paid {
