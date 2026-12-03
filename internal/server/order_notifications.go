@@ -1,6 +1,7 @@
 package server
 
 import (
+	"time"
 	"log"
 	"context"
 	"fmt"
@@ -78,6 +79,13 @@ func notifyOrder(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UUID, k
 // refundOrder returns value to the buyer on-chain (refund address) and posts the
 // escrow refund ledger legs, then notifies. Idempotent via ledger keys.
 func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider, orderID pgtype.UUID) error {
+	// Money effects must survive caller cancellation. A cron shutdown or a
+	// disconnected client must not abort the ledger post after a refund was
+	// broadcast. Scoped to this single order, so the deadline cannot expire
+	// part-way through a batch of refunds.
+	moneyCtx, moneyCancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer moneyCancel()
+
 	var pico int64
 	var addr string
 	if err := pool.QueryRow(ctx, `SELECT xmr_amount_piconero, COALESCE(refund_address,'') FROM orders WHERE id=$1`, orderID).Scan(&pico, &addr); err != nil {
@@ -87,26 +95,26 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	var prior string
 	_ = pool.QueryRow(ctx, `SELECT COALESCE(refund_tx,'') FROM orders WHERE id=$1`, orderID).Scan(&prior)
 	if prior != "" {
-		if err := PostEscrowRefund(ctx, pool, orderID, pico); err != nil {
+		if err := PostEscrowRefund(moneyCtx, pool, orderID, pico); err != nil {
 			return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
 		}
-		return notifyOrderEvent(ctx, pool, orderID, "refunded", "")
+		return notifyOrderEvent(moneyCtx, pool, orderID, "refunded", "")
 	}
 	if addr == "" {
 		return fmt.Errorf("order %s has no refund address", uuidString(orderID))
 	}
 	// Money integrity: a failed broadcast must NOT ledger a refund or tell the
 	// buyer their funds were returned.
-	tx, err := provider.SendTransaction(ctx, addr, pico)
+	tx, err := provider.SendTransaction(moneyCtx, addr, pico)
 	if err != nil {
 		return fmt.Errorf("refund broadcast failed for order %s: %w", uuidString(orderID), err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE orders SET refund_tx=$1 WHERE id=$2`, tx, orderID); err != nil {
+	if _, err := pool.Exec(moneyCtx, `UPDATE orders SET refund_tx=$1 WHERE id=$2`, tx, orderID); err != nil {
 		log.Printf("server: refund tx record failed for order %s: %v", uuidString(orderID), err)
 	}
-	if err := PostEscrowRefund(ctx, pool, orderID, pico); err != nil {
+	if err := PostEscrowRefund(moneyCtx, pool, orderID, pico); err != nil {
 		return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
 	}
-	restoreOrderStock(ctx, pool, orderID)
-	return notifyOrderEvent(ctx, pool, orderID, "refunded", "")
+	restoreOrderStock(moneyCtx, pool, orderID)
+	return notifyOrderEvent(moneyCtx, pool, orderID, "refunded", "")
 }

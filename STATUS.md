@@ -696,3 +696,18 @@ TestReleaseMoneyEffectsUseDetachedContext.
 
 Refund and vendor-fee paths are printed by the same pass for the next audit; they
 share the hazard and should be converted with the same rule.
+
+
+## Refund money effects detached; batch loops deliberately excluded
+
+refundOrder runs its broadcast, refund_tx record, PostEscrowRefund, stock restore and
+notification on a detached 90s context scoped to ONE order. A cron shutdown or a
+disconnected client can no longer abort the ledger post after funds were returned.
+
+RunOrderCron is deliberately NOT given a function-level detached context: a single
+deadline at the top of a loop over many orders would expire mid-run and break later
+refunds. refundOrder detaches internally, and its refund_tx guard makes a retried
+state write idempotent.
+
+Rule: any effect that must happen BECAUSE money moved is never bound to the caller's
+context, and the detached deadline is scoped to a single money operation.
