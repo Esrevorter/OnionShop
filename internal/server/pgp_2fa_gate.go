@@ -27,7 +27,10 @@ var pgp2faGateExemptExact = map[string]bool{
 
 // Prefix exemptions are narrow: "/account" as a PREFIX would also exempt
 // /account/2fa/disable, letting a privileged user drop the requirement.
-var pgp2faGateExemptPrefix = []string{"/static/"}
+// /captcha/ MUST be exempt: the enrolment page itself renders a challenge image.
+// Gating it returned HTML in place of a PNG, so a privileged unenrolled account
+// could never solve the challenge required to enrol — a deadlock.
+var pgp2faGateExemptPrefix = []string{"/static/", "/captcha/"}
 
 func pgp2faPathExempt(p string) bool {
 	if pgp2faGateExemptExact[p] {

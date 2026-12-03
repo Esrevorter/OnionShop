@@ -465,3 +465,15 @@ totp_secret / totp_enabled / backup_codes columns and UserRecord fields are
 retained deliberately: unused fields are legal Go, removing them requires lockstep
 positional SELECT/Scan edits, and dropping columns is destructive. They are inert;
 a dedicated migration can drop them later.
+
+
+## Gate deadlock fixed: /captcha/ was redirected to enrolment
+
+RequirePGP2FA did not exempt /captcha/{id}, so for a privileged UNENROLLED account
+the challenge image request was redirected to the enrolment page and the browser
+received HTML instead of a PNG. The enrolment page itself needs that image, so the
+account could never solve the challenge required to enrol — a deadlock. Opening the
+image URL directly showed the PGP setup page, which identified it immediately.
+
+/captcha/ is now a prefix exemption, pinned by TestPGP2FAGateExemptions and verified
+live with a privileged unenrolled vendor: the challenge URL returns image/png.
