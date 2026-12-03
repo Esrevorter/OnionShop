@@ -1,24 +1,30 @@
 {{template "layout" .}}
-
-{{define "title"}}Two-Factor Authentication · OnionShop{{end}}
-
+{{define "title"}}Verify · OnionShop{{end}}
 {{define "body"}}
 <section class="auth-layout">
   <div class="auth-intro">
-    <p class="eyebrow">Security Check</p>
-    <h1>Enter Authentication Code</h1>
-    <p class="lede">Please enter the 6-digit code from your authenticator app to complete your login.</p>
+    <h1>Decrypt to continue</h1>
+    <p class="lede">This block was encrypted to the public key on your account. Only your private key can open it.</p>
   </div>
-
-  <form method="post" action="/login/2fa" autocomplete="off" class="auth-card">
-    {{template "friction" .}}
-    
-    <label for="totp_code">Authentication Code</label>
-    <input id="totp_code" type="text" name="totp_code" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autofocus>
-    
-    <div class="form-actions">
-      <button type="submit">Verify & Log In</button>
-    </div>
-  </form>
+  <div class="auth-card">
+    {{if .Error}}<p class="notice error">{{.Error}}</p>{{end}}
+    {{if .PGPChallenge}}
+      <pre class="crypto-frame"><code class="crypto">{{.PGPChallenge}}</code></pre>
+      <p class="form-help">Decrypt it (<code>gpg --decrypt</code>) and paste the whole resulting line. It begins <code>ONIONSHOP-2FA:</code>.</p>
+      <form method="post" action="/login/2fa" autocomplete="off">
+        {{template "friction" .}}
+        <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+        <label for="pgp_response">Decrypted challenge</label>
+        <input id="pgp_response" type="text" name="pgp_response" spellcheck="false" autocomplete="off" placeholder="ONIONSHOP-2FA:…">
+        <div class="form-actions">
+          <button type="submit">Continue</button>
+          <a class="btn-secondary" href="/login">Start over</a>
+        </div>
+      </form>
+    {{else}}
+      <p class="notice error">No challenge could be prepared for this account. Contact the operator.</p>
+      <div class="form-actions"><a class="btn-secondary" href="/login">Back to sign in</a></div>
+    {{end}}
+  </div>
 </section>
 {{end}}

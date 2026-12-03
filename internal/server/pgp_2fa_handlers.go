@@ -23,6 +23,9 @@ const pgp2faEnrolTTL = 10 * time.Minute
 const (
 	pgp2faEnrolChallengeKey = "pgp2fa_enrol_challenge"
 	pgp2faEnrolIssuedKey    = "pgp2fa_enrol_issued"
+
+	pgp2faLoginChallengeKey = "pgp2fa_login_challenge"
+	pgp2faLoginIssuedKey    = "pgp2fa_login_issued"
 )
 
 // pgp2faChallengeFresh reports whether an issued-at unix second is within the

@@ -163,6 +163,7 @@ func newApp(cfg Config, deps Deps, sessionStore scs.Store, withRateLimit bool) (
 	r.Use(middleware.StripSlashes)
 	r.Use(a.maintenanceGate)
 	r.Use(a.onionGate)
+	r.Use(a.RequirePGP2FA)
 
 	r.Get("/healthz", a.handleHealth)
 	r.Post("/currency/set", http.HandlerFunc(a.handleSetCurrency))

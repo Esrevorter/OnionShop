@@ -439,3 +439,16 @@ cannot strand a privileged account. Pinned by TestPGP2FAGateExemptions.
 
 Still to land: login flip to the sealed challenge, mounting the gate, refusing
 disable for privileged roles, and TOTP removal.
+
+
+## 2FA pass 2b: login flipped to PGP, role gate mounted
+
+Login branches on pgp_2fa_enabled; /login/2fa seals a challenge and submit verifies
+the decrypted plaintext before establishing the session, reusing pending_2fa_uid
+and RotateOnAuth unchanged. Failure re-seals. pgp_2fa_ok is set ONLY in
+handle2FALoginSubmit — setting it in the plain login handler would have marked
+unverified sessions factor-satisfied and defeated the gate.
+
+RequirePGP2FA mounted after onionGate; exact-path exemptions plus /static/ prefix.
+Disable refused for admin/mod/vendor, inserted after the handler's ctx/data/uid
+declarations.

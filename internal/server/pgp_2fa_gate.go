@@ -15,18 +15,26 @@ var pgp2faRequiredRoles = map[string]bool{"admin": true, "mod": true, "vendor": 
 
 // pgp2faGateExempt lists paths a privileged user must still reach while not
 // enrolled — otherwise the gate would block the very page that resolves it.
-var pgp2faGateExempt = []string{
-	"/account/2fa/pgp",
-	"/account/pgp",
-	"/logout",
-	"/static/",
-	"/help",
-	"/pgp",
+var pgp2faGateExemptExact = map[string]bool{
+	"/account":         true,
+	"/account/2fa/pgp": true,
+	"/account/pgp":     true,
+	"/logout":          true,
+	"/help":            true,
+	"/pgp":             true,
+	"/currency/set":    true,
 }
 
+// Prefix exemptions are narrow: "/account" as a PREFIX would also exempt
+// /account/2fa/disable, letting a privileged user drop the requirement.
+var pgp2faGateExemptPrefix = []string{"/static/"}
+
 func pgp2faPathExempt(p string) bool {
-	for _, e := range pgp2faGateExempt {
-		if p == e || strings.HasPrefix(p, e) {
+	if pgp2faGateExemptExact[p] {
+		return true
+	}
+	for _, e := range pgp2faGateExemptPrefix {
+		if strings.HasPrefix(p, e) {
 			return true
 		}
 	}

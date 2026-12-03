@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strconv"
 	"encoding/base32"
 	"bytes"
 	"context"
@@ -89,6 +90,7 @@ type AuthData struct {
 	MyTier TierInfo
 	FxNote string
 	MaintenanceOn bool
+	PGPChallenge string
 }
 
 type UserRecord struct {
@@ -695,7 +697,7 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !statusOK { fail(badCreds); return }
 
 	// 2FA Check
-	if user.TOTPEnabled {
+	if user.PGP2FAEnabled {
 		if err := RotateOnAuth(ctx, a.sm); err != nil { writeGenericError(w); return }
 		a.sm.Put(ctx, "pending_2fa_uid", uuidString(user.ID))
 		http.Redirect(w, r, "/login/2fa", http.StatusSeeOther)
@@ -804,6 +806,24 @@ func (a *App) handle2FALoginForm(w http.ResponseWriter, r *http.Request) {
 	data := a.baseData(r)
 	data.Requires2FA = true
 	data.Pending2FAUID = pendingUID
+	// Seal a fresh challenge to the account's stored PUBLIC key. No codes, no
+	// client clock: the user decrypts locally and returns the plaintext.
+	if u, uerr := a.auth.AuthUserByID(ctx, parseUUIDText(pendingUID)); uerr == nil && u != nil {
+		if pg, ok := a.auth.(*PGAuthStore); ok {
+			key := a.pgp2faUserKey(ctx, pg.pool, u.ID)
+			if key == "" {
+				data.Error = "no PGP key on this account; contact the operator"
+			} else if ch, cerr := newPGPChallenge(); cerr == nil {
+				if sealed, serr := sealPGPChallenge(key, ch); serr == nil {
+					a.sm.Put(ctx, pgp2faLoginChallengeKey, ch)
+					a.sm.Put(ctx, pgp2faLoginIssuedKey, strconv.FormatInt(time.Now().Unix(), 10))
+					data.PGPChallenge = sealed
+				} else {
+					data.Error = "your stored key cannot be encrypted to; contact the operator"
+				}
+			}
+		}
+	}
 	if data.Captcha = a.newChallenge(w, r, "login2fa"); data.Captcha == nil { return }
 	a.render(w, "login_2fa", http.StatusOK, data)
 }
@@ -818,6 +838,16 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 		data.Error = msg
 		data.Requires2FA = true
 		data.Pending2FAUID = pendingUIDStr
+		if u, uerr := a.auth.AuthUserByID(ctx, parseUUIDText(pendingUIDStr)); uerr == nil && u != nil {
+			if pg, ok := a.auth.(*PGAuthStore); ok {
+				key := a.pgp2faUserKey(ctx, pg.pool, u.ID)
+				if c := a.sm.GetString(ctx, pgp2faLoginChallengeKey); c != "" && key != "" {
+					if sealed, e := sealPGPChallenge(key, c); e == nil {
+						data.PGPChallenge = sealed
+					}
+				}
+			}
+		}
 		if data.Captcha = a.newChallenge(w, r, "login2fa"); data.Captcha == nil { return }
 		a.render(w, "login_2fa", http.StatusUnauthorized, data)
 	}
@@ -843,14 +873,18 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	totpCode := strings.TrimSpace(r.FormValue("totp_code"))
-	if !totp.Validate(totpCode, user.TOTPSecret) {
-		// Fall back to single-use backup codes (SHA-256 hashed at rest).
-		if !consumeBackupCode(ctx, a.auth, user, totpCode) {
-			fail("invalid authentication code")
-			return
-		}
+	ch := a.sm.GetString(ctx, pgp2faLoginChallengeKey)
+	issued, _ := strconv.ParseInt(a.sm.GetString(ctx, pgp2faLoginIssuedKey), 10, 64)
+	if ch == "" || !pgp2faChallengeFresh(issued, time.Now().Unix()) {
+		fail("this challenge expired; load the page again for a fresh one")
+		return
 	}
+	if !verifyPGPResponse(ch, r.FormValue("pgp_response")) {
+		fail("that is not the decrypted challenge; decrypt the block with your private key and paste the whole line")
+		return
+	}
+	a.sm.Remove(ctx, pgp2faLoginChallengeKey)
+	a.sm.Remove(ctx, pgp2faLoginIssuedKey)
 
 	a.sm.Remove(ctx, "pending_2fa_uid")
 	if err := RotateOnAuth(ctx, a.sm); err != nil { writeGenericError(w); return }
@@ -859,6 +893,7 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 	a.sm.Put(ctx, usernameKey, user.Username)
 	a.sm.Put(ctx, roleKey, user.Role)
 	a.sm.Put(ctx, createdKey, time.Now().UTC().Unix())
+	a.sm.Put(ctx, "pgp_2fa_ok", true)
 	
 	if err := a.auth.AuthRecordLogin(ctx, user.ID, time.Now().UTC(), r.Host); err != nil {
 		log.Printf("auth: login history write failed (non-fatal): %v", sanitizedErr(err))
@@ -1036,6 +1071,15 @@ func (a *App) handle2FADisable(w http.ResponseWriter, r *http.Request) {
 	data := a.baseData(r)
 	uid := currentUserUUID(ctx, a.sm)
 	if uid == nil { writeGenericError(w); return }
+
+	// Mandatory for privileged roles: self-service disable would make the
+	// requirement trivially defeatable.
+	if pgp2faRequiredRoles[CurrentRole(ctx, a.sm)] {
+		data.Error = "the second factor is mandatory for staff and vendor accounts"
+		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
+		a.render(w, "account", http.StatusForbidden, data)
+		return
+	}
 
 	fail := func(msg string) {
 		data.Error = msg
