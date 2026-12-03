@@ -74,7 +74,9 @@ services:
       - HONEYPOT_FIELD=${HONEYPOT_FIELD:-}
       - ONIONSHOP_SECURE_COOKIES=true
       - APP_ENV=production
-      - XMR_MODE=${XMR_MODE:-mock}
+      #Real settlement by default. MockProvider fakes payout success, so a
+      # rehearsal stack must opt into XMR_MODE=mock explicitly.
+      - XMR_MODE=${XMR_MODE:-rpc}
       - XMR_WALLET_RPC_URL=${XMR_WALLET_RPC_URL:-http://monero-wallet-rpc:18083/json_rpc}
       - XMR_WALLET_RPC_USER=${XMR_WALLET_RPC_USER:-}
       - XMR_WALLET_RPC_PASSWORD=${XMR_WALLET_RPC_PASSWORD:-}

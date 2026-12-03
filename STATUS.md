@@ -730,3 +730,15 @@ does not break a testnet rehearsal.
 Cleanup: the disposable money_test clone is dropped. The OLD onionshop wallet is
 deliberately RETAINED — it funds the ledger obligations behind the reported solvency
 shortfall, and deleting it would make that divergence unreconcilable.
+
+
+## Repaired the compose edit; real settlement default verified
+
+The previous pass replaced only the value text of the XMR_MODE entry, leaving the
+"- " prefix in front of a comment and producing a null sequence entry (invalid
+compose). It also exited without reverting. The line is now a single clean
+`- XMR_MODE=${XMR_MODE:-rpc}` with comments above it, compose validates, and the
+container resolves XMR_MODE=rpc.
+
+Lesson recorded: anchor edits on the WHOLE line, and revert on every failure path
+including validation failures — not just build/test failures.
