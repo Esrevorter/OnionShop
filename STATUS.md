@@ -491,3 +491,13 @@ proxy_intercept_errors stays OFF so the app's own styled error responses pass
 through unchanged; server_tokens is off; the page carries a no-store header and a
 restrictive CSP that permits only its own inline styles. Verified by stopping the
 app and fetching through nginx, then restarting it.
+
+
+## Commission release path proven against the database
+
+The 1% branch had never run: TestMoneyReleaseIsIdempotent uses an order with
+bps=0, so the three-leg path was unexercised. TestMoneyReleaseWithCommission now
+locks bps=100 on a cloned order, releases twice, and asserts vendor delta == net,
+platform_fee delta == fee, escrow delta == -total, exactly one of each idempotency
+leg, and a per-order signed ledger sum of zero. TestMoneyReleaseWithoutCommission
+asserts bps=0 keeps the two-leg shape with no phantom fee leg.
