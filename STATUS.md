@@ -651,3 +651,16 @@ Withdrawal addresses are now validated by the DAEMON (validate_address) at reque
 time and refused if their network differs from the running nettype, so a mainnet
 address on a testnet stack is an actionable vendor error instead of an opaque 502 at
 payout. The daemon is authoritative; no local base58 reimplementation.
+
+
+## Integrity monitor mounted and observed reporting
+
+StartIntegrityMonitor is launched beside `go StartPaymentPoller` in auth_handlers.go.
+The earlier attempt missed the anchor because the call site is prefixed with `go `,
+and the address-validation insert silently skipped — both now report loudly on an
+anchor miss instead of implying success.
+
+Confirmed live: the monitor logs the known solvency shortfall (vendor obligations
+exceed the hot wallet's unlocked balance, a consequence of the pre-swap wallet
+history). Withdrawal addresses are validated by the daemon at request time and a
+foreign-network address is refused with an actionable message.

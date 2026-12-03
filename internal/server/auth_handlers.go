@@ -411,6 +411,7 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		go StartOrderCron(context.Background(), pool)
 		go StartPaymentPoller(context.Background(), pool, NewMoneroProvider())
+		go StartIntegrityMonitor(context.Background(), pool)
 		go StartVendorFeePoller(context.Background(), pool, NewMoneroProvider())
 	}
 	go StartLiveRates(context.Background())
