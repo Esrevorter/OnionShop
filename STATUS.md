@@ -685,3 +685,14 @@ addresses up front.
 
 Remaining audit: releases, refunds and fee postings share this hazard — any effect
 that must happen because money moved cannot be bound to the caller's context.
+
+
+## Release money effects detached from the request context
+
+handleOrderRelease now runs PostEscrowRelease, the released-state flip and the order
+notification on a detached 60s context, so a buyer closing the tab mid-release cannot
+cancel the ledger post after escrow was credited. Pinned by
+TestReleaseMoneyEffectsUseDetachedContext.
+
+Refund and vendor-fee paths are printed by the same pass for the next audit; they
+share the hazard and should be converted with the same rule.

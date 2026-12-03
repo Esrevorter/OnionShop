@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -115,19 +116,23 @@ func (a *App) handleOrderRelease(w http.ResponseWriter, r *http.Request) {
 	var disputeCount int
 	_ = pool.QueryRow(r.Context(), `SELECT COUNT(*) FROM disputes WHERE order_id=$1 AND resolution IS NULL`, id).Scan(&disputeCount)
 	if disputeCount > 0 { http.Error(w, "cannot release (open dispute)", http.StatusBadRequest); return }
+	// Money effects must survive client disconnect: a buyer closing the tab must
+	// not cancel the ledger post or the state flip after escrow was credited.
+	moneyCtx, moneyCancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer moneyCancel()
 
 	// Money integrity: credit the vendor BEFORE flipping state. PostEscrowRelease
 	// is idempotent (release:/vendor-credit: keys), so a later failure is safely
 	// retryable; discarding its error left released orders with uncredited vendors.
-	if err := PostEscrowRelease(r.Context(), pool, vid, id, pico); err != nil {
+	if err := PostEscrowRelease(moneyCtx, pool, vid, id, pico); err != nil {
 		log.Printf("server: escrow release ledger post failed for order %s: %v", uuidString(id), err)
 		writeGenericError(w); return
 	}
-	if _, err := pool.Exec(r.Context(), `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1 AND status='shipped'`, id); err != nil {
+	if _, err := pool.Exec(moneyCtx, `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1 AND status='shipped'`, id); err != nil {
 		writeGenericError(w); return
 	}
 	msg := "Buyer confirmed receipt."
-	_ = notifyOrderEvent(r.Context(), pool, id, "released", msg)
+	_ = notifyOrderEvent(moneyCtx, pool, id, "released", msg)
 	http.Redirect(w, r, "/orders/"+uuidString(id), http.StatusSeeOther)
 }
 
