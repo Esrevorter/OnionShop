@@ -501,3 +501,25 @@ locks bps=100 on a cloned order, releases twice, and asserts vendor delta == net
 platform_fee delta == fee, escrow delta == -total, exactly one of each idempotency
 leg, and a per-order signed ledger sum of zero. TestMoneyReleaseWithoutCommission
 asserts bps=0 keeps the two-leg shape with no phantom fee leg.
+
+
+## Money suite: was silently skipping; now runs against a disposable clone
+
+moneyPool skips unless DATABASE_URL is set AND contains "money_test" — a deliberate
+guard against mutating the real database. No such clone existed, so EVERY money
+test (release/refund idempotency, withdrawal legs, append-only, stock restore) had
+been skipping in all prior runs. Green gates were not validating money paths.
+
+Procedure to run them for real (host can reach the Postgres container IP directly):
+
+    docker compose exec -T postgres psql -U onionshop -d onionshop -c "DROP DATABASE IF EXISTS money_test"
+    docker compose exec -T postgres psql -U onionshop -d onionshop -c "CREATE DATABASE money_test"
+    docker compose exec -T postgres pg_dump -U onionshop --no-owner --no-privileges onionshop \
+      | docker compose exec -T postgres psql -U onionshop -d money_test -q
+    IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $(docker compose ps -q postgres))
+    DATABASE_URL="postgres://USER:PASS@$IP:5432/money_test?sslmode=disable" \
+      GOTMPDIR=~/.gotmp go test ./internal/server/ -run Money -count=1 -v
+
+A run that reports SKIP for money tests must be treated as NOT proven. The commission
+release test asserts vendor net, platform fee, escrow debit, one leg each after two
+releases, and a zero signed per-order sum.
