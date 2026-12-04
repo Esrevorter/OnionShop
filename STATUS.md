@@ -1015,3 +1015,11 @@ NULL) and keep their sender. Live previews asserted per party.
 .u-prose{white-space:pre-line} on prose leaf elements; served CSS and thread page asserted via
 the harness base (nginx binds the Whonix interface IP, loopback curls return 000). User
 Enter/CR now renders as line breaks in messages, listings, disputes, reviews, instructions.
+
+
+## Newline fix repaired (group-index corruption)
+
+First tagging pass used a capturing LEAF alternation, shifting regex groups and emitting
+malformed tags (stray class="..."> rendered as text). Restored pre-newline templates and
+re-tagged with non-capturing LEAF and correct indices; .u-prose pre-line preserved. Served CSS
+and thread page asserted clean (no stray attribute text) via harness base.

@@ -29,7 +29,7 @@
     {{range .ShopReviews}}
     <div class="review-item">
       <div class="review-meta"><span class="star-row">{{.Stars}}</span> <span class="muted">{{.Date}}</span>{{if .ProductTitle}} <span class="muted">· {{.ProductTitle}}</span>{{end}} <span class="badge badge-success">Verified purchase</span></div>
-      <pp class="u-prose">>{{.Body}}
+      <p class="u-prose">{{.Body}}</p>
     </div>
     {{end}}
     {{else}}<p class="muted">No written reviews yet.</p>{{end}}

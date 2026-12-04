@@ -33,7 +33,7 @@
     <tr>
       <td>{{.Kind}}</td><td>{{.Address}}</td>
       <td>{{fmtXMR .Gross}}</td><td>{{fmtXMR .Net}}</td>
-      <td>{{.Status}}</td><tdtd class="u-prose">>{{.Reason}}<td>{{.TxHash}}</td>
+      <td>{{.Status}}</td><td class="u-prose">{{.Reason}}</td><td>{{.TxHash}}</td>
       <td>
         {{if or (eq .Status "proposed") (eq .Status "exception") (eq .Status "failed")}}
         <form method="post" action="/admin/overpay/{{.IDStr}}/approve">
