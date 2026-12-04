@@ -66,7 +66,7 @@ func RunRetention(ctx context.Context, pool *pgxpool.Pool, days int) (RetentionR
 	var exists bool
 	_ = pool.QueryRow(ctx, `SELECT to_regclass('public.login_history') IS NOT NULL`).Scan(&exists)
 	if exists {
-		tag, err := pool.Exec(ctx, `DELETE FROM login_history WHERE created_at < $1`, cutoff)
+		tag, err := pool.Exec(ctx, `DELETE FROM login_history WHERE occurred_at < $1`, cutoff)
 		if err != nil { log.Printf("server: retention login_history failed: %v", err) } else { rep.Logins = tag.RowsAffected() }
 	}
 	return rep, nil

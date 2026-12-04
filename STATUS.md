@@ -768,3 +768,17 @@ a JSON-RPC method. The endpoint was determined empirically before implementing.
 Now the handler calls it, verified by READING THE FUNCTION BODY BACK after the edit,
 and proven live by the ABSENCE of a requested row for a mainnet address — not merely
 by an error message. The slipped-through request was rejected.
+
+
+## Test isolation fixed; retention login_history purge repaired
+
+TestMoneyWithdrawalOverdrawOrdering passed in isolation and failed in the full suite
+because it left a 'requested' reservation in the disposable clone: the next run saw
+that reservation and refused the FIRST request. A test that only passes once proves
+nothing. It now clears its own marker rows, registers a Cleanup, computes available as
+balance minus reservations, and the suite is run TWICE against the same clone so
+repeatability is itself asserted.
+
+Real bug found in the suite log: the retention job's login_history purge referenced a
+non-existent created_at column (SQLSTATE 42703), so it failed on every run and login
+history was never purged. It now uses the table's actual time column.
