@@ -800,3 +800,11 @@ earlier attempt inserted before it and would have been overwritten), and no divf
 template helper is used because none is registered.
 
 Remaining: vendor stats still shows Gross Sales with no commission/net line.
+
+
+## PGP second factor asserted, not assumed
+
+vetlib.login now records pgp_2fa_used, and login_password_only posts credentials
+without solving the challenge. TestPGPSecondFactorEnforced asserts both directions:
+a full login must report solving a PGP challenge, and a password-only attempt must not
+authenticate. Previously every harness login passed even if 2FA were bypassed.

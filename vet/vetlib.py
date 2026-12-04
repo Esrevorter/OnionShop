@@ -169,6 +169,7 @@ class Client:
         return r, note
     def login(s, user, pw, secret=None):
         s.user=user
+        s.pgp_2fa_used=False
         p=s.get("/login")
         if p.status!=200:
             detail = (" "+p.body[:200]) if p.status==0 else ""
@@ -184,6 +185,7 @@ class Client:
                 if not plain.startswith("ONIONSHOP-2FA:"):
                     return False, "decrypted value lacks the domain prefix"
                 r2,n2=s.submit(r,"/login/2fa",{"pgp_response":plain})
+                s.pgp_2fa_used=True
             else:
                 if not secret: return False, "TOTP 2FA required but no secret supplied"
                 r2,n2=s.submit(r,"/login/2fa",{"totp_code":totp(secret)})
@@ -299,3 +301,13 @@ def preflight(base):
     if r.status >= 500:
         return False, base+" returned "+str(r.status)+" on /login"
     return True, base+" /login -> "+str(r.status)
+
+
+def login_password_only(base, user, pw):
+    """Post credentials but do NOT solve the second factor.
+    Returns (client, response). The caller asserts the client is NOT authenticated,
+    which is what proves 2FA enforcement rather than assuming it."""
+    c = Client(base)
+    p = c.get("/login")
+    r, note = c.submit(p, "/login", {"username": user, "password": pw})
+    return c, r
