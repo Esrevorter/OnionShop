@@ -864,3 +864,12 @@ now runs before gates so unused/missing imports cannot recur.
 
 Wiring into pollPayments and the admin exception queue, vendor-fee overpay, payout-address
 commitment UI and admin config UI are the next step (bodies printed below).
+
+
+## Overpay Option C — Pass 3a (real detection + conf gate + completion, un-skipped tests)
+
+Ground truth showed overpaid orders stay awaiting_payment with payment_flag='over', so
+the store now acts on that flag, gates on value-scaled confirmations, and completes the
+order to escrow for the EXPECTED amount after the excess is refunded. pollPayments'
+over-branch calls EvaluateOrderOverpay. DB tests run against a fresh money_test clone
+and any SKIP fails the pass (previous green was vacuous). New test pins conf-gating.

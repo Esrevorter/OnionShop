@@ -118,6 +118,9 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 				log.Printf("server: order state write failed: %v", err)
 			}
 			_ = notifyOrderEvent(ctx, pool, order.id, "overpaid", "")
+			if err := EvaluateOrderOverpay(ctx, pool, provider, order.id, conf); err != nil {
+				log.Printf("xmr: overpay evaluation failed for order %s: %v", uuidString(order.id), err)
+			}
 			continue
 		}
 		if amt < order.pico {

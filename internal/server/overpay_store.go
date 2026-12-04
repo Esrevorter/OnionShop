@@ -154,16 +154,18 @@ func overpayOrderRefKind(ctx context.Context, pool *pgxpool.Pool, obID pgtype.UU
 
 // EvaluateOrderOverpay is the Option C entry point for a paid order. Idempotent:
 // one obligation per order; re-evaluation never double-reserves or double-pays.
-func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider, orderID pgtype.UUID) error {
+func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider, orderID pgtype.UUID, conf int) error {
 	var address string
 	var expected, observed int64
 	var customer pgtype.UUID
-	var status string
-	if err := pool.QueryRow(ctx, `SELECT COALESCE(refund_address,''), COALESCE(xmr_amount_piconero,0), COALESCE(observed_piconero,0), customer_id, status FROM orders WHERE id=$1`, orderID).
-		Scan(&address, &expected, &observed, &customer, &status); err != nil {
+	var status, flag string
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(refund_address,''), COALESCE(xmr_amount_piconero,0), COALESCE(observed_piconero,0), customer_id, status, COALESCE(payment_flag,'') FROM orders WHERE id=$1`, orderID).
+		Scan(&address, &expected, &observed, &customer, &status, &flag); err != nil {
 		return err
 	}
-	if status != "in_escrow" && status != "shipped" && status != "released" {
+	// Overpaid orders stay awaiting_payment with payment_flag='over'; the poller
+	// never moves them to escrow. Act on that flag as well as settled statuses.
+	if flag != "over" && status != "in_escrow" && status != "shipped" && status != "released" {
 		return nil
 	}
 	excess := observed - expected
@@ -184,6 +186,10 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 	dust := overpayDustBalance(ctx, pool, "buyer", customer, address)
 	daily := overpayDailySpent(ctx, pool)
 	d := DecideOverpayRefund(excess, feeEst, dust, daily, cfg)
+	// Value-scaled confirmations: wait until the incoming excess is confirmed enough.
+	if conf < cfg.ConfirmationsFor(d.SendPiconero) {
+		return nil
+	}
 	switch d.Action {
 	case "hold":
 		return nil
@@ -204,7 +210,16 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 			return err
 		}
 		if d.Action == "auto" {
-			return broadcastOverpay(ctx, pool, provider, ob)
+			if err := broadcastOverpay(ctx, pool, provider, ob); err != nil {
+				return err
+			}
+			// Excess refunded: complete the order for the EXPECTED amount only.
+			if status == "awaiting_payment" && flag == "over" {
+				if next, err := Apply(StateAwaitingPayment, EventPaymentConfirmed); err == nil {
+					_, _ = pool.Exec(ctx, `UPDATE orders SET status=$1, observed_piconero=$2, payment_flag=NULL, updated_at=now()
+						WHERE id=$3 AND status='awaiting_payment' AND payment_flag='over'`, string(next), expected, orderID)
+				}
+			}
 		}
 		return nil
 	}
