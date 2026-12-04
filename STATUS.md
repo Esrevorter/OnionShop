@@ -1082,3 +1082,12 @@ POST /withdraw was a friction-only placeholder. The real withdrawal UI is the wa
 POSTing /wallet/withdraw. GET /withdraw now redirects to /wallet; placeholder POST removed;
 the form wrongly inserted into the admin review page removed. Live: /withdraw lands on the
 wallet withdrawal form; admin review page carries no stray /withdraw form.
+
+
+## Sitemap removed; REAL menus audited against routes
+
+The footer sitemap was the wrong artifact (duplicated menus, bad layout) — removed with its CSS.
+Audited the existing Account/Admin dropdowns and page-level links against the corrected route
+set; unreachable coded options were added INTO the existing menus (admin/account) or the vendor
+hub, with human labels; ugly labels (Pgp/2fa/New) humanised. Live: no sitemap, admin menu covers
+previously-orphan admin pages, /account renders its own content.
