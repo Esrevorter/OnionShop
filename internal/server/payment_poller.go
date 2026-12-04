@@ -54,6 +54,9 @@ func payable(addr pgtype.Text, pico int64) bool {
 
 func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) error {
 	log.Printf("xmr: poll tick")
+	if err := SweepOverpayDust(ctx, pool, provider); err != nil {
+		log.Printf("xmr: dust sweep failed: %v", err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now()
 		WHERE status='awaiting_payment' AND (xmr_address IS NULL OR xmr_amount_piconero <= 0)
 		AND created_at < now() - interval '5 minutes'`); err != nil {

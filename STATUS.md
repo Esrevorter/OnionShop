@@ -873,3 +873,12 @@ the store now acts on that flag, gates on value-scaled confirmations, and comple
 order to escrow for the EXPECTED amount after the excess is refunded. pollPayments'
 over-branch calls EvaluateOrderOverpay. DB tests run against a fresh money_test clone
 and any SKIP fails the pass (previous green was vacuous). New test pins conf-gating.
+
+
+## Overpay Option C — Pass 3f (dust ownership: sweep is sole consumer)
+
+The per-order decision previously added accumulated dust into its total, so a second
+overpay could auto-settle using dust while leaving the dust row and prior accumulated
+obligations untouched (double-count). Dust is now owned solely by SweepOverpayDust,
+which runs each poller tick; the per-order decision passes dust=0. The sweep test asserts
+no auto-settle before the sweep, then sweep settles both members and zeroes dust.

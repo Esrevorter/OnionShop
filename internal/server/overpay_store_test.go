@@ -1,6 +1,10 @@
 package server
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
 
 func TestOverpayOrderAutoSettles(t *testing.T) {
 	pool, ctx := moneyPool(t)
@@ -91,5 +95,68 @@ func TestOverpayWaitsForConfirmations(t *testing.T) {
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM overpay_refunds WHERE kind='order' AND ref_id=$1`, oid).Scan(&n)
 	if n != 0 {
 		t.Fatalf("obligation created at conf=1; must wait for value-scaled confirmations")
+	}
+}
+
+func TestOverpayDustSweepSettlesAll(t *testing.T) {
+	pool, ctx := moneyPool(t)
+	oid1, _, pico1 := cloneOrder(t, ctx, pool, "shipped")
+	oid2, _, pico2 := cloneOrder(t, ctx, pool, "shipped")
+	if _, err := pool.Exec(ctx, `UPDATE orders SET customer_id=(SELECT customer_id FROM orders WHERE id=$1) WHERE id=$2`, oid1, oid2); err != nil {
+		t.Fatalf("unify buyer: %v", err)
+	}
+	for _, pr := range []struct {
+		oid  pgtype.UUID
+		pico int64
+	}{{oid1, pico1}, {oid2, pico2}} {
+		if _, err := pool.Exec(ctx, `UPDATE orders SET observed_piconero=$2, refund_address=$3, status='awaiting_payment', payment_flag='over' WHERE id=$1`,
+			pr.oid, pr.pico+3000000000, "4TESTOVERPAYSWEEP"); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		if err := EvaluateOrderOverpay(ctx, pool, &MockProvider{}, pr.oid, 20); err != nil {
+			t.Fatalf("evaluate: %v", err)
+		}
+	}
+	var bal int64
+	_ = pool.QueryRow(ctx, `SELECT balance_piconero FROM overpay_dust WHERE address='4TESTOVERPAYSWEEP'`).Scan(&bal)
+	if bal != 6000000000 {
+		t.Fatalf("dust=%d want 6000000000", bal)
+	}
+	var settledBefore int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM overpay_refunds WHERE address='4TESTOVERPAYSWEEP' AND status='settled'`).Scan(&settledBefore)
+	if settledBefore != 0 {
+		t.Fatalf("per-order decision must not auto-settle using dust; settled=%d", settledBefore)
+	}
+	if err := SweepOverpayDust(ctx, pool, &MockProvider{}); err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	var settled int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM overpay_refunds WHERE address='4TESTOVERPAYSWEEP' AND status='settled'`).Scan(&settled)
+	if settled != 2 {
+		t.Fatalf("settled=%d want 2", settled)
+	}
+	_ = pool.QueryRow(ctx, `SELECT balance_piconero FROM overpay_dust WHERE address='4TESTOVERPAYSWEEP'`).Scan(&bal)
+	if bal != 0 {
+		t.Fatalf("dust after sweep=%d want 0", bal)
+	}
+}
+
+func TestOverpayDustSweepSkipsUneconomic(t *testing.T) {
+	pool, ctx := moneyPool(t)
+	oid, _, pico := cloneOrder(t, ctx, pool, "shipped")
+	if _, err := pool.Exec(ctx, `UPDATE orders SET observed_piconero=$2, refund_address=$3, status='awaiting_payment', payment_flag='over' WHERE id=$1`,
+		oid, pico+1000000000, "4TESTOVERPAYSKIP"); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := EvaluateOrderOverpay(ctx, pool, &MockProvider{}, oid, 20); err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	if err := SweepOverpayDust(ctx, pool, &MockProvider{}); err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	var st string
+	_ = pool.QueryRow(ctx, `SELECT status FROM overpay_refunds WHERE kind='order' AND ref_id=$1`, oid).Scan(&st)
+	if st != "accumulated" {
+		t.Fatalf("uneconomic dust must stay accumulated, got %s", st)
 	}
 }
