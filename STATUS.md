@@ -1038,3 +1038,10 @@ asserted feed-driven (not the pinned 350) when the feed is up.
 handleClearInbox queried non-existent message_threads(buyer_id,vendor_id); rewritten to the
 real threads(participant_a,participant_b). thread_hidden ensured (0038). Other stale
 message_threads references replaced. Live: authenticated clear returns <500 and inbox reloads.
+
+
+## Page-head alignment crisp
+
+.page-heading/.section-heading switched align-items:end -> start and lede margin zeroed, so
+the title and description share one top line instead of the 1-line h1 bottom-aligning against
+a 2-line lede. Served CSS asserted.

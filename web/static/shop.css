@@ -258,9 +258,9 @@ a.currency-btn.messages-link.unread,a.currency-btn.messages-link.unread:hover{
 main.page-shell{width:min(1160px,100% - 32px);margin-inline:auto;padding-block:var(--s5) var(--s7)}
 .auth-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(1.5rem,4vw,3rem);align-items:start}
 .auth-intro h2:first-child,.auth-intro .lede{margin-top:0}
-.page-heading{display:flex;align-items:end;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;margin-bottom:var(--s5)}
+.page-heading{display:flex;align-items:start;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;margin-bottom:var(--s5)}
 .page-heading h1{margin:0}
-.section-heading{display:flex;align-items:end;justify-content:space-between;gap:var(--s4);margin-block:var(--s6) var(--s4)}
+.section-heading{display:flex;align-items:start;justify-content:space-between;gap:var(--s4);margin-block:var(--s6) var(--s4)}
 .section-heading h2{margin:0}
 .results-summary{color:var(--text-dim);font-size:.9rem;margin:0 0 var(--s3)}
 .search-row{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:end}
@@ -573,3 +573,5 @@ footer a{color:var(--text-dim)}
 }
 /* User prose: honour Enter/CR from textareas without breaking source indent. */
 .u-prose{white-space:pre-line;overflow-wrap:anywhere}
+/* Crisp page heads: top-align title and lede; lede carries no stray margin. */
+.page-heading .lede,.section-heading .lede{margin:0;max-width:56ch}
