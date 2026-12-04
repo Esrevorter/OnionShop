@@ -914,3 +914,12 @@ wallet opened by discovered filename/password; authenticated get_balance ok; app
 Gate 3: precise form/button targeting for ship/release/withdraw/review; full chain released
 + withdrawal paid; overpay auto + semi-auto settled; zero unbalanced legs.
 Gate 4: preflight + runbook (MANUAL ceremonies).
+
+
+## CAPTCHA size regression: forced aspect-ratio removed
+
+A later commit added aspect-ratio:5/3 to .captcha-img, forcing 90px height on a wide/short
+challenge PNG (original: width:150px;height:auto). Removed the forced ratio so the image
+renders at its natural proportion; width stays 150px. Verified via the harness base (nginx
+binds the Whonix interface IP, so loopback curls return 000): served shop.css now equals the
+repo byte-for-byte and /login carries the widget. Served==repo is asserted, not assumed.

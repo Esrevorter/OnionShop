@@ -316,7 +316,7 @@ input[type="checkbox"],input[type="radio"]{width:auto;max-width:none;accent-colo
 .captcha-block>p{flex-basis:100%;margin:0}
 .captcha-block label{margin:0}
 .captcha-block input[type="text"]{width:96px;max-width:96px}
-.captcha-img{display:block;width:150px;height:auto;aspect-ratio:5/3;image-rendering:pixelated;border-radius:var(--r-s);
+.captcha-img{display:block;width:150px;height:auto;image-rendering:pixelated;border-radius:var(--r-s);
   border:1px solid var(--line);background:#fff;margin:0;order:-1}
 
 /* ---------- Storefront ---------- */
