@@ -1,13 +1,14 @@
 package server
 
-// Machine-readable CAPTCHA answers remove the human-proof step from every form,
-// including login and withdrawal. The compose default once enabled them while
-// APP_ENV=production, so a warning log was the only thing standing between a
-// rehearsal convenience and a mainnet deployment with no human verification.
+// Rehearsal conveniences (mock Monero provider, machine-readable CAPTCHA answers)
+// are catastrophic on mainnet: the mock fakes payout success, and the text
+// alternative removes human verification from login, withdrawal and checkout.
 //
-// Nettype is the ground truth for "real money": refuse to start if the text
-// alternative is enabled against a mainnet daemon. A testnet rehearsal stack is
-// unaffected.
+// The gate is deliberately asymmetric. A production-shaped configuration
+// (XMR_MODE=rpc, CAPTCHA_TEXT_ALT off) starts immediately and is never blocked by a
+// slow daemon. If ANY rehearsal feature is enabled, a NON-mainnet daemon must be
+// positively verified — an unverified nettype fails CLOSED, because "could not
+// check" must never be treated as "safe".
 
 import (
 	"context"
@@ -17,34 +18,63 @@ import (
 	"time"
 )
 
-// AssertCaptchaSafeForNetwork must be called during startup.
-func AssertCaptchaSafeForNetwork() {
+func rehearsalFeaturesActive() (mock bool, textAlt bool) {
+	mock = strings.ToLower(strings.TrimSpace(os.Getenv("XMR_MODE"))) != "rpc"
 	alt := strings.TrimSpace(os.Getenv("CAPTCHA_TEXT_ALT"))
-	on := alt == "1" || strings.EqualFold(alt, "true") || strings.EqualFold(alt, "yes")
-	if !on {
+	textAlt = alt == "1" || strings.EqualFold(alt, "true") || strings.EqualFold(alt, "yes")
+	return
+}
+
+// gateDecision is the pure decision table, unit-tested independently of env/daemon.
+// verified=false means the daemon never answered.
+func gateDecision(mock, textAlt bool, nettype string, verified bool) (fatal bool, reason string) {
+	if !mock && !textAlt {
+		return false, ""
+	}
+	features := []string{}
+	if mock {
+		features = append(features, "XMR_MODE is not rpc (MOCK provider fakes payouts)")
+	}
+	if textAlt {
+		features = append(features, "CAPTCHA_TEXT_ALT is enabled (machine-readable answers)")
+	}
+	joined := strings.Join(features, "; ")
+	if !verified {
+		return true, "rehearsal features enabled (" + joined + ") and the daemon nettype could NOT be verified; refusing to start"
+	}
+	if nettype == "mainnet" {
+		return true, "rehearsal features enabled against a MAINNET daemon (" + joined + ")"
+	}
+	return false, "rehearsal features enabled on " + nettype
+}
+
+// AssertStartupSafety must be called during startup, before serving or polling.
+func AssertStartupSafety() {
+	mock, textAlt := rehearsalFeaturesActive()
+	if !mock && !textAlt {
 		return
 	}
-	// The daemon may still be coming up; retry briefly before deciding.
+	// monerod has a long start_period and the app does not depend_on it, so give a
+	// genuinely slow daemon time to answer before failing closed.
 	var net string
-	for i := 0; i < 10; i++ {
+	var verified bool
+	deadline := time.Now().Add(5 * time.Minute)
+	for {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		n, err := DaemonNettype(ctx)
 		cancel()
 		if err == nil && n != "" {
-			net = n
+			net, verified = n, true
 			break
 		}
-		time.Sleep(3 * time.Second)
+		if time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Second)
 	}
-	switch net {
-	case "mainnet":
-		log.Fatalf("REFUSING TO START: CAPTCHA_TEXT_ALT is enabled against a MAINNET daemon. " +
-			"Machine-readable CAPTCHA answers defeat human verification on login, withdrawal and checkout. " +
-			"Set CAPTCHA_TEXT_ALT=0.")
-	case "":
-		log.Printf("WARNING: CAPTCHA_TEXT_ALT is enabled and the daemon nettype could not be verified. " +
-			"If this is mainnet, shut down and set CAPTCHA_TEXT_ALT=0.")
-	default:
-		log.Printf("captcha: text alternative enabled on %s (rehearsal only)", net)
+	fatal, reason := gateDecision(mock, textAlt, net, verified)
+	if fatal {
+		log.Fatalf("REFUSING TO START: %s. Set XMR_MODE=rpc and CAPTCHA_TEXT_ALT=0 for real settlement.", reason)
 	}
+	log.Printf("startup gate: %s (rehearsal only)", reason)
 }

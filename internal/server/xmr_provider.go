@@ -312,8 +312,20 @@ func (m *MockProvider) SendTransaction(ctx context.Context, destAddr string, pic
 
 // NewMoneroProvider factory: returns RPC or Mock based on XMR_MODE env var.
 func NewMoneroProvider() MoneroProvider {
-	if os.Getenv("XMR_MODE") == "rpc" {
+	// Only an RPC provider touches real money. MockProvider.SendTransaction returns
+	// "mock_tx_hash" with no error, so a silent fallback would mark payouts paid,
+	// debit the vendor ledger and never move a coin. Accept the mode tolerantly but
+	// make the fallback impossible to miss.
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("XMR_MODE"))) {
+	case "rpc":
 		return NewRPCProvider()
+	default:
+		mockWarn.Do(func() {
+			log.Printf("XMR: MOCK PROVIDER ACTIVE — no real payments, escrow or payouts. " +
+				"Set XMR_MODE=rpc for real settlement. Startup refuses this against a mainnet daemon.")
+		})
+		return &MockProvider{}
 	}
-	return &MockProvider{}
 }
+
+var mockWarn sync.Once
