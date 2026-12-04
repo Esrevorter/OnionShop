@@ -29,6 +29,17 @@
 
     {{if eq .Order.Status "awaiting_payment"}}
       <details class="notice u-mt-1">
+{{if gt .Order.PlatformFeeBps 0}}
+<details class="u-mt-1">
+  <summary class="button summary-button">Commission breakdown</summary>
+  <table class="data-table">
+    <tr><td>Order total</td><td>{{fmtXMR .Order.XmrPiconero}} XMR</td></tr>
+    <tr><td>Platform commission ({{.Order.PlatformFeeBps}} bps, locked at checkout)</td><td>-{{fmtXMR .Order.FeePiconero}} XMR</td></tr>
+    <tr><td><strong>Net to vendor on release</strong></td><td><strong>{{fmtXMR .Order.NetPiconero}} XMR</strong></td></tr>
+  </table>
+  <p class="form-help">This rate was fixed when the order was placed; later changes do not affect it. Refunds are never charged commission.</p>
+</details>
+{{end}}
         <summary class="button summary-button">Pay {{fmtXMR .Order.XmrPiconero}} XMR</summary>
         <div class="u-mt-1">
           Send exactly <strong>{{fmtXMR .Order.XmrPiconero}} XMR</strong> <span class="muted">(≈ {{fmtFiat .Order.TotalUSDCents $.PreferredCurrency}})</span> to:<br>

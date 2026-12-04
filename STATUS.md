@@ -782,3 +782,21 @@ repeatability is itself asserted.
 Real bug found in the suite log: the retention job's login_history purge referenced a
 non-existent created_at column (SQLSTATE 42703), so it failed on every run and login
 history was never purged. It now uses the table's actual time column.
+
+
+## Commission disclosed to vendors on all three surfaces
+
+Previously the fee appeared only in the admin settings template; the wallet showed a
+net balance with no rate or total, and vendor stats showed "Gross Sales" implying the
+vendor earned the gross. The ledger memo "net of platform fee" was the sole disclosure.
+
+Now the wallet shows the rate in basis points and a running Commission Paid total;
+each order page (vendor view) shows gross, commission and net with the locked rate;
+/help/vendors documents that the rate is locked at checkout, deducted on release, and
+never charged on refunds. Verified on the RENDERED pages.
+
+Two implementation notes: the breakdown is populated AFTER data.Order is assigned (an
+earlier attempt inserted before it and would have been overwritten), and no divf
+template helper is used because none is registered.
+
+Remaining: vendor stats still shows Gross Sales with no commission/net line.

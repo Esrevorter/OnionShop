@@ -14,6 +14,11 @@
       <div class="stat-value">{{fmtXMR .BalancePiconero}} XMR</div>
     </div>
     <div class="stat-card">
+      <div class="stat-label">Commission Paid</div>
+      <div class="stat-value">{{fmtXMR .CommissionPaidPiconero}} XMR</div>
+      <p class="form-help">Platform commission is {{.PlatformFeeBps}} basis points (100 bps = 1%). The rate is locked on each order at checkout and deducted when that order releases. Refunds are never charged.</p>
+    </div>
+    <div class="stat-card">
       <div class="stat-label">Pending in Escrow</div>
       <div class="stat-value">{{fmtXMR .PendingPiconero}} XMR</div>
     </div>

@@ -19,6 +19,9 @@ type OrderItemView struct {
 }
 
 type OrderView struct {
+	PlatformFeeBps int64
+	FeePiconero    int64
+	NetPiconero    int64
 	IDStr            string
 	Status           string
 	CustomerName     string // Populated for vendor view
@@ -211,6 +214,18 @@ func (a *App) handleOrderDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil { a.renderErrorPage(w, r, http.StatusNotFound, "That order link does not look right."); return }
 	data.Order = *order
+	// Vendor fee disclosure: the rate LOCKED on this order, the commission taken and
+	// the net credited, so gross sales and wallet balance reconcile. Set AFTER
+	// data.Order is assigned, or the assignment would overwrite these.
+	if isVendor {
+		var feeBps, feePico int64
+		if err := pool.QueryRow(ctx, `SELECT COALESCE(platform_fee_bps,0), COALESCE(xmr_amount_piconero,0) FROM orders WHERE id=$1`, oid).Scan(&feeBps, &feePico); err == nil {
+			data.Order.PlatformFeeBps = feeBps
+			data.Order.FeePiconero = platformFee(feePico, feeBps)
+			data.Order.NetPiconero = feePico - data.Order.FeePiconero
+		}
+	}
+
 	
 	if isVendor && order.Status == "in_escrow" { data.CanShip = true }
 	if !isVendor && order.Status == "shipped" {

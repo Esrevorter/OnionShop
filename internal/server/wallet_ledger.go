@@ -164,6 +164,8 @@ func VendorLedgerHistory(ctx context.Context, pool *pgxpool.Pool, vendorID pgtyp
 }
 
 type WalletData struct {
+	PlatformFeeBps         int64
+	CommissionPaidPiconero int64
 	AuthData
 	IsVendor        bool
 	BalancePiconero int64
@@ -192,6 +194,15 @@ func (a *App) renderWalletPage(w http.ResponseWriter, r *http.Request, code int,
 				if err := pool.QueryRow(r.Context(), `SELECT id FROM vendors WHERE user_id=$1 AND approved`, u).Scan(&vid); err == nil {
 					data.IsVendor = true
 					data.BalancePiconero = VendorBalancePiconero(r.Context(), pool, vid)
+				// Fee disclosure: show the current rate and the commission actually taken,
+				// so the net wallet balance reconciles against gross sales.
+				_ = pool.QueryRow(r.Context(), `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&data.PlatformFeeBps)
+				_ = pool.QueryRow(r.Context(), `
+					SELECT COALESCE(SUM(l.amount_piconero),0)
+					FROM ledger_entries l
+					JOIN accounts a ON a.id=l.account_id
+					JOIN orders o ON o.id=l.order_id
+					WHERE a.name='platform_fee' AND o.vendor_id=$1`, vid).Scan(&data.CommissionPaidPiconero)
 					data.PendingPiconero = VendorPendingPiconero(r.Context(), pool, vid)
 					data.History = VendorLedgerHistory(r.Context(), pool, vid, 20)
 				}
