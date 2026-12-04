@@ -1000,3 +1000,11 @@ thread / unread queries do not filter messages.audience, so vendor-only messages
 the buyer (and count as unread). Buyer-sees-vendor-copy=True. Fix next: visibility predicate
 (viewer = sender OR viewer = audience OR audience IS NULL) in inbox preview, thread list and
 unread count, plus a regression test.
+
+
+## Message visibility: historical backfill
+
+Old system notifications carried sender=party, so the corrected visibility rule still showed
+vendor copy to buyers for pre-fix rows. 0037 now backfills sender_id=NULL for all
+audience-NOT-NULL messages (system notifications); human replies are thread-wide (audience
+NULL) and keep their sender. Live previews asserted per party.

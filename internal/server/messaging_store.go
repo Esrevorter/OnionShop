@@ -75,7 +75,7 @@ func ListThreadsForUser(ctx context.Context, pool *pgxpool.Pool, uid pgtype.UUID
 		SELECT t.id, o.id, o.username, t.order_ref IS NOT NULL,
 		       COALESCE((SELECT m.body FROM messages m WHERE m.thread_id=t.id AND (m.audience IS NULL OR m.audience=$1 OR m.sender_id=$1) ORDER BY m.created_at DESC LIMIT 1),''),
 		       COALESCE((SELECT m.created_at FROM messages m WHERE m.thread_id=t.id AND (m.audience IS NULL OR m.audience=$1 OR m.sender_id=$1) ORDER BY m.created_at DESC LIMIT 1), t.created_at),
-		       (SELECT COUNT(*) FROM messages m WHERE m.thread_id=t.id AND m.sender_id <> $1 AND m.read_at IS NULL AND (m.audience IS NULL OR m.audience=$1))
+		       (SELECT COUNT(*) FROM messages m WHERE m.thread_id=t.id AND m.sender_id IS DISTINCT FROM $1 AND m.read_at IS NULL AND (m.audience IS NULL OR m.audience=$1))
 		FROM threads t
 		JOIN users o ON o.id = (CASE WHEN t.participant_a = $1 THEN t.participant_b ELSE t.participant_a END)
 		WHERE (t.participant_a = $1 OR t.participant_b = $1)
@@ -108,8 +108,8 @@ func ThreadParticipant(ctx context.Context, pool *pgxpool.Pool, threadID, uid pg
 
 func ListThreadMessages(ctx context.Context, pool *pgxpool.Pool, threadID, viewer pgtype.UUID) ([]MessageRow, error) {
 	rows, err := pool.Query(ctx, `
-		SELECT m.id, m.sender_id, u.username, m.body, m.created_at
-		FROM messages m JOIN users u ON u.id = m.sender_id
+		SELECT m.id, m.sender_id, COALESCE(u.username,'OnionShop'), m.body, m.created_at
+		FROM messages m LEFT JOIN users u ON u.id = m.sender_id
 		WHERE m.thread_id=$1 AND (m.audience IS NULL OR m.audience=$2 OR m.sender_id=$2)
 		ORDER BY m.created_at`, threadID, viewer)
 	if err != nil {
@@ -139,7 +139,7 @@ func CountUnreadForUser(ctx context.Context, pool *pgxpool.Pool, uid pgtype.UUID
 	var n int64
 	_ = pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM messages m JOIN threads t ON t.id = m.thread_id
-		WHERE (t.participant_a=$1 OR t.participant_b=$1) AND m.sender_id <> $1 AND m.read_at IS NULL
+		WHERE (t.participant_a=$1 OR t.participant_b=$1) AND m.sender_id IS DISTINCT FROM $1 AND m.read_at IS NULL
 		  AND (m.audience IS NULL OR m.audience=$1)
 		  AND NOT EXISTS (SELECT 1 FROM thread_hidden h WHERE h.thread_id=t.id AND h.user_id=$1)`, uid).Scan(&n)
 	return n

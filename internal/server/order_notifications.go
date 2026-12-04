@@ -38,11 +38,12 @@ func notifyOrderEvent(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UU
 	short := uuidString(orderID)
 	if len(short) > 8 { short = short[:8] }
 	ins := func(sender pgtype.UUID, body string, aud pgtype.UUID) error {
+		_ = sender // system notifications are from the platform, not a party
 		var n int
 		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM messages WHERE thread_id=$1 AND body LIKE $2`, threadID, body[:40]+"%").Scan(&n)
 		if n > 0 { return nil }
-		_, err := pool.Exec(ctx, `INSERT INTO messages (thread_id,sender_id,body,audience) VALUES ($1,$2,$3,$4)`,
-			threadID, sender, body, aud)
+		_, err := pool.Exec(ctx, `INSERT INTO messages (thread_id,sender_id,body,audience) VALUES ($1,NULL,$2,$3)`,
+			threadID, body, aud)
 		return err
 	}
 	switch event {
