@@ -15,7 +15,7 @@
           <strong>{{.OtherName}}</strong>
           <span class="muted">{{.LastAt.Format "2006-01-02 15:04"}}</span>
         </div>
-        <p class="muted">{{.LastBody}}</p>
+        <pp class="u-prose"> class="muted">{{.LastBody}}
         {{if .Unread}}<span class="badge badge-danger">{{.Unread}} unread</span>{{end}}
         {{if .HasOrder}}<span class="badge badge-muted">order</span>{{end}}
       </a>

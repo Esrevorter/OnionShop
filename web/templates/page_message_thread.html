@@ -11,7 +11,7 @@
     {{range .Messages}}
     <div class="msg-bubble {{if .Mine}}msg-mine{{end}}">
       <p class="eyebrow">{{.Sender}} · {{.CreatedAt.Format "2006-01-02 15:04"}}</p>
-      <p class="u-pre">{{.Body}}</p>
+      <pp class="u-prose"> class="u-pre">{{.Body}}
       {{if .Mine}}
       <form method="post" action="/messages/msg/{{.IDStr}}/delete" class="u-mt-half">
         <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">

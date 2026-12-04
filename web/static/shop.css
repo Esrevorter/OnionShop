@@ -571,3 +571,5 @@ footer a{color:var(--text-dim)}
 @media (max-width:640px){
   .form-actions .button,.form-actions .btn-secondary{width:100%}
 }
+/* User prose: honour Enter/CR from textareas without breaking source indent. */
+.u-prose{white-space:pre-line;overflow-wrap:anywhere}

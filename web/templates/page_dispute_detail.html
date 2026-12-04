@@ -10,10 +10,10 @@
   <div class="auth-card">
     {{if .D.Resolved}}<p><span class="badge badge-success">Resolved: {{.D.Resolution}}</span></p>{{else}}<p><span class="badge badge-warning">Awaiting moderation</span></p>{{end}}
     <h2>Reason given</h2>
-    <p>{{.D.Reason}}</p>
+    <pp class="u-prose">>{{.D.Reason}}
     <div class="divider"></div>
     <h2>Evidence and messages</h2>
-    {{if .Ms}}{{range .Ms}}<div class="divider"><p class="muted">{{.CreatedAt}}</p><p>{{.Body}}</p></div>{{end}}{{else}}<p class="muted">No messages yet.</p>{{end}}
+    {{if .Ms}}{{range .Ms}}<div class="divider"><p class="muted">{{.CreatedAt}}</p><pp class="u-prose">>{{.Body}}</div>{{end}}{{else}}<p class="muted">No messages yet.</p>{{end}}
     {{if not .D.Resolved}}
     <form method="post" action="/disputes/{{.D.IDStr}}/messages" class="u-mt-2">
       <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">

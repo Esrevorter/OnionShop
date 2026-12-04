@@ -1008,3 +1008,10 @@ Old system notifications carried sender=party, so the corrected visibility rule 
 vendor copy to buyers for pre-fix rows. 0037 now backfills sender_id=NULL for all
 audience-NOT-NULL messages (system notifications); human replies are thread-wide (audience
 NULL) and keep their sender. Live previews asserted per party.
+
+
+## Newlines honoured (served assert corrected to harness base)
+
+.u-prose{white-space:pre-line} on prose leaf elements; served CSS and thread page asserted via
+the harness base (nginx binds the Whonix interface IP, loopback curls return 000). User
+Enter/CR now renders as line breaks in messages, listings, disputes, reviews, instructions.
