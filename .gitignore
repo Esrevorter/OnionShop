@@ -6,3 +6,8 @@ vet/roles.json
 *_REPORT.txt
 who.py
 .env
+
+# live TLS material and host secrets
+nginx/ssl/
+*.crt
+*.key
