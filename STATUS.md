@@ -1053,3 +1053,10 @@ Removed the flex spacer that opened a gap between Search and Cart; tightened nav
 unified nav link padding/type. Session bar controls (currency pills, Messages, Log out) now
 share one 2rem pill height and .8rem type; fx-note aligned on the same centre line. Served CSS
 asserted.
+
+
+## Live FX left of session controls + bold (combined-class anchor)
+
+fx-note relocated to first child of the header-inner session-bar-inner wrapper; flex order 0;
+font-weight:800, full-contrast, .8rem. Live assert: fx precedes currency controls; served CSS
+carries bold rule.

@@ -232,7 +232,7 @@ svg.brand-onion{flex:none;width:2.4rem;height:2.4rem}
 /* The fx note lives in the header's flex row. Without an explicit order it
    wrapped onto its own line and made the sticky header jump taller while
    scrolling — pin it last and keep it on one line. */
-.session-bar-inner .fx-note{order:9;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.session-bar-inner .fx-note{order:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .currency-btn{min-height:0;height:1.6rem;padding:0 .6rem;font-size:.72rem;font-weight:700;line-height:1;
   border-radius:var(--r-pill);background:transparent;color:var(--text-dim);border:1px solid var(--line);cursor:pointer;
   display:inline-flex;align-items:center;text-decoration:none}
@@ -588,3 +588,5 @@ footer a{color:var(--text-dim)}
   border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:.35rem}
 .session-bar-inner .fx-note{font-size:.72rem;margin:0;align-self:center}
 .session-bar-inner .currency-label{align-self:center}
+/* Live FX: left of controls, bold + full-contrast for clarity. */
+.session-bar-inner .fx-note{font-weight:800;color:var(--text);font-size:.8rem;letter-spacing:.01em}

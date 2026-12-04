@@ -97,6 +97,7 @@
 
       <div class="session-bar">
       <div class="header-inner session-bar-inner">
+      <p class="u-prose fx-note">{{.FxNote}}</p>
         
         <form method="post" action="/currency/set" class="currency-set-form">
         <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
@@ -105,7 +106,7 @@
         <button type="submit" name="currency" value="EUR" class="currency-btn {{if eq .PreferredCurrency "EUR"}}currency-active{{end}}">EUR</button>
         <button type="submit" name="currency" value="AUD" class="currency-btn {{if eq .PreferredCurrency "AUD"}}currency-active{{end}}">AUD</button>
       </form>
-<p class="u-prose fx-note">{{.FxNote}}</p>
+
         {{if .IsSignedIn}}
         <a href="/messages" class="currency-btn messages-link{{if .MessagesUnread}} unread{{end}}" aria-label="Messages{{if .MessagesUnread}}, {{.MessagesUnread}} unread{{end}}">Messages{{if .MessagesUnread}} <span class="badge badge-count">{{.MessagesUnread}} new</span>{{end}}</a>
       
