@@ -742,3 +742,17 @@ container resolves XMR_MODE=rpc.
 
 Lesson recorded: anchor edits on the WHOLE line, and revert on every failure path
 including validation failures — not just build/test failures.
+
+
+## PGP-capable harness login (vendor and admin)
+
+vetlib now solves the PGP second factor by shelling out to the host gpg keyring:
+pgp_challenge_from extracts the armored block from /login/2fa, pgp_decrypt runs
+`gpg --batch --decrypt`, and login posts the plaintext as pgp_response through
+submit() so CSRF and the friction challenge are handled as usual. The private key
+never leaves ~/.gnupg and nothing secret is written to the repo.
+
+Proven by a gpg encrypt/decrypt round-trip for the enrolled fingerprint BEFORE wiring
+it in, then live: devendortest logs in and renders /wallet; denicoman logs in and
+renders /admin/withdrawals. Vendor and admin paths can now have automated regression
+coverage instead of requiring a human in the browser.
