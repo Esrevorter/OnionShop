@@ -989,3 +989,14 @@ pay (/orders/id/pay); shipped -> Review and release; disputed -> View dispute; a
 statuses -> View order. Badge text humanised (Awaiting payment, In escrow, Shipped, Released,
 Cancelled, Refunded, Disputed, Underpaid, Overpaid) while statusBadge keeps the raw enum for
 colour. Live per-row assert: no pay affordance on settled rows, pay present on awaiting rows.
+
+
+## Message visibility verification (precision)
+
+Buyer inbox preview showed vendor-audience copy ("...is yours after fees... ready to
+withdraw") after the buyer released payment. Dumped every messages query, the thread rows
+with sender/audience/read_at, and both parties' live previews. Diagnosis: inbox preview /
+thread / unread queries do not filter messages.audience, so vendor-only messages surface to
+the buyer (and count as unread). Buyer-sees-vendor-copy=True. Fix next: visibility predicate
+(viewer = sender OR viewer = audience OR audience IS NULL) in inbox preview, thread list and
+unread count, plus a regression test.
