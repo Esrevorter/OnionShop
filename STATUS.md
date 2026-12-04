@@ -756,3 +756,15 @@ Proven by a gpg encrypt/decrypt round-trip for the enrolled fingerprint BEFORE w
 it in, then live: devendortest logs in and renders /wallet; denicoman logs in and
 renders /admin/withdrawals. Vendor and admin paths can now have automated regression
 coverage instead of requiring a human in the browser.
+
+
+## Address validation actually wired; validate_address endpoint corrected
+
+Two defects: CheckXMRAddress was never called from handleWithdrawSubmit (a file-wide
+string check had reported "already present"), so a mainnet-address withdrawal was
+created; and /validate_address is not a monerod HTTP route (404) — validate_address is
+a JSON-RPC method. The endpoint was determined empirically before implementing.
+
+Now the handler calls it, verified by READING THE FUNCTION BODY BACK after the edit,
+and proven live by the ABSENCE of a requested row for a mainnet address — not merely
+by an error message. The slipped-through request was rejected.

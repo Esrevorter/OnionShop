@@ -94,6 +94,19 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	xmrAddress := strings.TrimSpace(r.FormValue("xmr_address"))
 	if xmrAddress == "" { fail("monero address is required"); return }
+	// Validate against the RPC that must actually send, and refuse a foreign-network
+	// address here rather than at payout. A mainnet address on a testnet stack
+	// previously reached the admin as an opaque 502.
+	if ok, net, verr := CheckXMRAddress(ctx, xmrAddress); verr != nil {
+		fail("could not verify that address right now; please try again")
+		return
+	} else if !ok {
+		fail("that does not look like a valid Monero address")
+		return
+	} else if want, nerr := DaemonNettype(ctx); nerr == nil && want != "" && net != "" && net != want {
+		fail("that address is on " + net + "; this market runs on " + want)
+		return
+	}
 	ws, ok := a.vendor.(WithdrawalStore)
 	if !ok { fail("withdrawal service unavailable"); return }
 	if err := ws.CreateWithdrawalRequest(ctx, v.ID, amountPiconero, xmrAddress); err != nil {

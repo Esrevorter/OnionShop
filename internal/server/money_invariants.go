@@ -60,19 +60,29 @@ func daemonPost(ctx context.Context, path string, payload any, out any) error {
 // Reimplementing base58/checksum locally would risk accepting a bad address; the
 // daemon is authoritative and already knows the running nettype.
 func CheckXMRAddress(ctx context.Context, addr string) (bool, string, error) {
+	// validate_address is a JSON-RPC METHOD, not a monerod HTTP route: POSTing to
+	// /validate_address returns 404. The wallet RPC exposes it and knows its own
+	// network, which is the network that must actually send.
 	var r struct {
-		Valid   bool   `json:"valid"`
-		Nettype string `json:"nettype"`
+		Result struct {
+			Valid   bool   `json:"valid"`
+			Nettype string `json:"nettype"`
+		} `json:"result"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
 	}
-	if err := daemonPost(ctx, "/validate_address", map[string]any{
-		"address": addr, "any_net_type": true, "allow_openalias": false,
+	if err := walletPost(ctx, "validate_address", map[string]any{
+		"address": addr, "any_net_type": true,
 	}, &r); err != nil {
 		return false, "", err
 	}
-	return r.Valid, r.Nettype, nil
+	if r.Error != nil {
+		return false, "", fmt.Errorf("validate_address: %s", r.Error.Message)
+	}
+	return r.Result.Valid, r.Result.Nettype, nil
 }
 
-// DaemonNettype returns the running network ("mainnet"/"testnet"/"stagenet").
 func DaemonNettype(ctx context.Context) (string, error) {
 	var r struct {
 		Nettype string `json:"nettype"`
