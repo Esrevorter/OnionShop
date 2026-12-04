@@ -907,3 +907,10 @@ PGP-verified payout destinations (address-bound decrypt challenge), all test-pin
 
 Digest RoundTripper wired into provider + monitor; --rpc-login on escrow + payer; unauth 401;
 wallet opened by discovered filename/password; authenticated get_balance ok; app healthy.
+
+
+## Pre-mainnet gates 3-4
+
+Gate 3: precise form/button targeting for ship/release/withdraw/review; full chain released
++ withdrawal paid; overpay auto + semi-auto settled; zero unbalanced legs.
+Gate 4: preflight + runbook (MANUAL ceremonies).
