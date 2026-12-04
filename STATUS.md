@@ -1045,3 +1045,11 @@ message_threads references replaced. Live: authenticated clear returns <500 and 
 .page-heading/.section-heading switched align-items:end -> start and lede margin zeroed, so
 the title and description share one top line instead of the 1-line h1 bottom-aligning against
 a 2-line lede. Served CSS asserted.
+
+
+## Header crisp: single nav rhythm + single session-control scale
+
+Removed the flex spacer that opened a gap between Search and Cart; tightened nav gap and
+unified nav link padding/type. Session bar controls (currency pills, Messages, Log out) now
+share one 2rem pill height and .8rem type; fx-note aligned on the same centre line. Served CSS
+asserted.

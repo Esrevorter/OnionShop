@@ -203,7 +203,7 @@ button[type="submit"]:hover,input[type="submit"]:hover,.btn-primary:hover{
 /* SVG defaults to width/height:auto in some engines, which lets the logo
    stretch with the flex line and re-measure the header row — pin its box. */
 svg.brand-onion{flex:none;width:2.4rem;height:2.4rem}
-.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.45rem}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.15rem}
 /* Auth controls live in a fixed-width slot so signing in/out cannot re-wrap
    the nav row and shove the page content around (see layout.html). */
 .nav-auth-slot{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.45rem;min-width:17rem}
@@ -575,3 +575,16 @@ footer a{color:var(--text-dim)}
 .u-prose{white-space:pre-line;overflow-wrap:anywhere}
 /* Crisp page heads: top-align title and lede; lede carries no stray margin. */
 .page-heading .lede,.section-heading .lede{margin:0;max-width:56ch}
+
+/* Crisp header: one nav rhythm (no stray spacer), one session-control scale. */
+.site-nav .u-flex1,.site-nav .nav-spacer,.site-nav [class*="spacer"]{display:none}
+.site-nav a{padding:.45rem .6rem;font-size:.95rem;font-weight:600}
+.session-bar-inner{gap:.5rem}
+.session-bar-inner .currency-btn,
+.session-bar-inner .messages-link,
+.session-bar-inner .button,
+.session-bar-inner .btn-secondary{
+  min-height:2rem;height:2rem;padding:0 .85rem;font-size:.8rem;font-weight:700;line-height:1;
+  border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:.35rem}
+.session-bar-inner .fx-note{font-size:.72rem;margin:0;align-self:center}
+.session-bar-inner .currency-label{align-self:center}
