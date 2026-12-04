@@ -296,3 +296,26 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 		return nil
 	}
 }
+
+// BroadcastApprovedOverpays settles obligations an admin approved (semi-auto path).
+// Called from the poller, which holds the provider; admin handlers never spend.
+func BroadcastApprovedOverpays(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) error {
+	rows, err := pool.Query(ctx, `SELECT id FROM overpay_refunds WHERE status='approved' ORDER BY created_at`)
+	if err != nil {
+		return err
+	}
+	var ids []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	for _, id := range ids {
+		if err := broadcastOverpay(ctx, pool, provider, id); err != nil {
+			continue
+		}
+	}
+	return nil
+}

@@ -160,3 +160,30 @@ func TestOverpayDustSweepSkipsUneconomic(t *testing.T) {
 		t.Fatalf("uneconomic dust must stay accumulated, got %s", st)
 	}
 }
+
+func TestOverpayApprovedBroadcasts(t *testing.T) {
+	pool, ctx := moneyPool(t)
+	oid, _, pico := cloneOrder(t, ctx, pool, "shipped")
+	if _, err := pool.Exec(ctx, `UPDATE orders SET observed_piconero=$2, refund_address=$3, status='awaiting_payment', payment_flag='over' WHERE id=$1`,
+		oid, pico+2000000000000, "4TESTOVERPAYAPPROVE"); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := EvaluateOrderOverpay(ctx, pool, &MockProvider{}, oid, 20); err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	var st, id string
+	_ = pool.QueryRow(ctx, `SELECT status, id::text FROM overpay_refunds WHERE kind='order' AND ref_id=$1`, oid).Scan(&st, &id)
+	if st != "proposed" {
+		t.Fatalf("status=%s want proposed", st)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE overpay_refunds SET status='approved' WHERE id=$1::uuid`, id); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if err := BroadcastApprovedOverpays(ctx, pool, &MockProvider{}); err != nil {
+		t.Fatalf("broadcast approved: %v", err)
+	}
+	_ = pool.QueryRow(ctx, `SELECT status FROM overpay_refunds WHERE id=$1::uuid`, id).Scan(&st)
+	if st != "settled" {
+		t.Fatalf("approved obligation not settled: %s", st)
+	}
+}

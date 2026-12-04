@@ -311,6 +311,7 @@ func (a *App) handleAdminResetPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) registerAdminRoutes(r chi.Router) {
+	a.registerOverpayRoutes(r)
 	admin := a.RequireRole("admin")
 	r.With(admin).Get("/admin", a.handleAdminDashboard)
 	r.With(admin).Get("/admin/users", a.handleAdminUsers)

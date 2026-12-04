@@ -170,3 +170,8 @@ func DecideOverpayRefund(gross, feeEstimate, dustBalance, dailySpent int64, cfg 
 	}
 	return OverpayDecision{"auto", net, "ok"}
 }
+
+// jsonUnmarshalTiers validates an operator-supplied confirmation-tier JSON array.
+func jsonUnmarshalTiers(s string, out *[]OverpayConfTier) bool {
+	return json.Unmarshal([]byte(s), out) == nil && len(*out) > 0
+}

@@ -1,0 +1,51 @@
+{{template "layout" .}}
+
+{{define "title"}}Overpayment refunds · OnionShop{{end}}
+
+{{define "body"}}
+<section class="admin-layout">
+  <div class="admin-header">
+    <h1>Overpayment refunds</h1>
+    <a href="/admin" class="btn-secondary">← Back to admin</a>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Policy</div>
+    <p class="form-help">Auto-refund pre-committed addresses below the per-refund cap; above-cap and
+    exceptions wait for approval here. Dust accumulates per beneficiary+address and is swept
+    automatically. The daily cap is a circuit breaker.</p>
+    <form method="post" action="/admin/overpay/config">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      <label>Kill switch (1=on, 0=off)<input type="text" name="enabled" value="{{.Cfg.Enabled}}"></label>
+      <label>Auto cap (XMR)<input type="text" name="auto_cap_xmr" value="{{fmtXMR .Cfg.AutoCap}}"></label>
+      <label>Dust minimum (XMR)<input type="text" name="dust_min_xmr" value="{{fmtXMR .Cfg.DustMin}}"></label>
+      <label>Daily cap (XMR)<input type="text" name="daily_cap_xmr" value="{{fmtXMR .Cfg.DailyCap}}"></label>
+      <label>Fee estimate (XMR)<input type="text" name="fee_estimate_xmr" value="{{fmtXMR .Cfg.FeeEstimate}}"></label>
+      <label>Fee margin (x)<input type="text" name="fee_margin" value="1.2"></label>
+      <label>Confirmation tiers (JSON)<textarea name="conf_tiers" rows="3">{{.Cfg.ConfTiers}}</textarea></label>
+      <button type="submit" class="button">Save policy</button>
+    </form>
+  </div>
+
+  <table class="data-table">
+    <tr><th>Kind</th><th>Address</th><th>Gross</th><th>Net</th><th>Status</th><th>Reason</th><th>Tx</th><th></th></tr>
+    {{range .Rows}}
+    <tr>
+      <td>{{.Kind}}</td><td>{{.Address}}</td>
+      <td>{{fmtXMR .Gross}}</td><td>{{fmtXMR .Net}}</td>
+      <td>{{.Status}}</td><td>{{.Reason}}</td><td>{{.TxHash}}</td>
+      <td>
+        {{if or (eq .Status "proposed") (eq .Status "exception") (eq .Status "failed")}}
+        <form method="post" action="/admin/overpay/{{.IDStr}}/approve">
+          <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+          <button type="submit" class="button">Approve</button>
+        </form>
+        {{end}}
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="8">No overpayment obligations.</td></tr>
+    {{end}}
+  </table>
+</section>
+{{end}}

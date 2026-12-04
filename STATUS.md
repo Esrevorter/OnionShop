@@ -882,3 +882,13 @@ overpay could auto-settle using dust while leaving the dust row and prior accumu
 obligations untouched (double-count). Dust is now owned solely by SweepOverpayDust,
 which runs each poller tick; the per-order decision passes dust=0. The sweep test asserts
 no auto-settle before the sweep, then sweep settles both members and zeroes dust.
+
+
+## Overpay Option C — Pass 4 (admin queue + config panel, poller-side spend)
+
+/admin/overpay lists proposed/exception/failed/approved/accumulated obligations and a
+policy form (kill switch, caps, dust min, fee estimate/margin, confirmation tiers).
+Approve marks 'approved'; the poller's BroadcastApprovedOverpays settles it, so admin
+handlers never hold the wallet provider. Config saves to site_settings (env still wins).
+Test pins approve->broadcast->settled. Live assert: admin queue renders and config saves.
+Import guard now strips /vN module suffixes (chi/v5 -> chi) to avoid false positives.

@@ -57,6 +57,9 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 	if err := SweepOverpayDust(ctx, pool, provider); err != nil {
 		log.Printf("xmr: dust sweep failed: %v", err)
 	}
+	if err := BroadcastApprovedOverpays(ctx, pool, provider); err != nil {
+		log.Printf("xmr: approved overpay broadcast failed: %v", err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now()
 		WHERE status='awaiting_payment' AND (xmr_address IS NULL OR xmr_amount_piconero <= 0)
 		AND created_at < now() - interval '5 minutes'`); err != nil {
