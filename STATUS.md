@@ -1023,3 +1023,11 @@ First tagging pass used a capturing LEAF alternation, shifting regex groups and 
 malformed tags (stray class="..."> rendered as text). Restored pre-newline templates and
 re-tagged with non-capturing LEAF and correct indices; .u-prose pre-line preserved. Served CSS
 and thread page asserted clean (no stray attribute text) via harness base.
+
+
+## FX "stuck at 350": rehearsal operator override unpinned
+
+XMR_USD_RATE=350 was written by gates_3d as a rehearsal convenience; the operator-set rate
+outranks the live feed, so it never moved and the badge mis-credited coingecko. Unpinned when
+the feed is healthy; fx-note label is now source-aware (operator-set vs feed). Served rate
+asserted feed-driven (not the pinned 350) when the feed is up.
