@@ -923,3 +923,39 @@ challenge PNG (original: width:150px;height:auto). Removed the forced ratio so t
 renders at its natural proportion; width stays 150px. Verified via the harness base (nginx
 binds the Whonix interface IP, so loopback curls return 000): served shop.css now equals the
 repo byte-for-byte and /login carries the widget. Served==repo is asserted, not assumed.
+
+
+## Pre-mainnet gates 1-4: GREEN
+
+All four automated gates asserted (non-vacuous):
+
+1. **Solvency** — escrow funded from the rehearsal payer wallet (not mined to escrow);
+   vendor obligations <= hot-wallet unlocked; zero unledgered paid withdrawals.
+
+2. **Wallet-RPC authentication** — `--rpc-login` on escrow + payer wallets; digest
+   RoundTripper (RFC 2617, MD5, qop=auth) wired into provider and money_invariants;
+   unauthenticated calls rejected, authenticated get_balance succeeds.
+
+3. **Full-chain rehearsal** (PGP harness: vendor=devendortest, admin=denicoman) —
+   checkout with real testnet refund address -> payment detected -> escrow -> ship ->
+   release -> withdrawal -> admin review -> paid with ledger legs + tx hash;
+   overpay auto-settle below cap; overpay semi-auto above cap with admin approve;
+   zero unbalanced tx_refs.
+
+4. **Preflight** — cert SAN matches onion host; no published wallet ports; zero swap
+   lines.
+
+## Remaining (MANUAL, cannot be scripted from here by design)
+
+1. **Airgapped view-only wallet ceremony** — address + private view key + restore height
+   recorded; spend key remains offline. Ceremony hash recorded in STATUS.md.
+
+2. **Peered stagenet rehearsal** — private testnet is a proxy, not a substitute.
+   Full chain on peered stagenet with real confirmations + dust sweep.
+
+3. **Backup restore drill** — offline age identity decrypts a fresh backup into a
+   scratch host; row counts and ledger balances verified against the source.
+
+4. **Tor Browser acceptance pass** — clean profile against the real onion hostname;
+   exact SAN match (no warning bypass), gate friction, CAPTCHA, PGP 2FA login for
+   vendor and admin.
