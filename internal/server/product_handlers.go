@@ -59,7 +59,7 @@ func (a *App) vendorRow(ctx context.Context, userID pgtype.UUID) (*VendorRecord,
 	}
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		if !vendorFeeSettled(ctx, pool, v.ID) {
-			return nil, ErrNotFound
+			return nil, ErrFeeRequired
 		}
 	}
 	return v, nil
@@ -94,6 +94,12 @@ func (a *App) handleProductList(w http.ResponseWriter, r *http.Request) {
 	}
 	vrow, err := a.vendorRow(ctx, uid)
 	if err != nil {
+		if errors.Is(err, ErrFeeRequired) {
+			data.Error = "Your vendor account is approved, but the onboarding fee has not been paid. Complete payment on the Vendor Fee page to manage listings."
+			if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
+			a.renderAs(w, "vendor_products", http.StatusOK, data)
+			return
+		}
 		if errors.Is(err, ErrNotFound) {
 			data.Error = "no approved vendor profile on this account"
 				if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }

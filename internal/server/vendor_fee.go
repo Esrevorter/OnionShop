@@ -79,7 +79,22 @@ func vendorFeeSettled(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.U
 		return true
 	}
 	paid, _ := vendorFeePaidInfo(ctx, pool, vendorID)
-	return paid
+	if paid {
+		return true
+	}
+	// Grandfathering: a profile that predates the fee requirement was never issued an
+	// invoice (the CHECK constraint forbids zero-value rows, so none can exist).
+	// Requiring payment retroactively would lock approved vendors out whenever the
+	// operator introduces or changes the fee. Vendors created after the fee was set
+	// must still pay.
+	var feeSetAt, vendorAt time.Time
+	if err := pool.QueryRow(ctx, `SELECT updated_at FROM site_settings WHERE key='vendor_fee_usd_cents'`).Scan(&feeSetAt); err != nil {
+		return false
+	}
+	if err := pool.QueryRow(ctx, `SELECT created_at FROM vendors WHERE id=$1`, vendorID).Scan(&vendorAt); err != nil {
+		return false
+	}
+	return vendorAt.Before(feeSetAt)
 }
 
 // ---- routes ----

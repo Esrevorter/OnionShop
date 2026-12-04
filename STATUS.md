@@ -822,3 +822,16 @@ Gross Sales and Released Earnings so vendors can fully reconcile their payouts.
 
 Regression test `TestPlatformFeeAccountKind` permanently asserts the `platform_fee`
 account remains classified as `'revenue'`.
+
+
+## Fee grandfathering as code policy (no fabricated rows)
+
+The vendor_fee_payments CHECK constraint forbids amount_piconero=0, proving the table
+only records real invoices; a zero-value settlement row is impossible by design.
+Grandfathering is therefore policy in vendorFeeSettled: a profile whose created_at
+predates site_settings['vendor_fee_usd_cents'].updated_at was never issued an invoice
+and is settled; vendors created after a fee change must still pay. Operator fee
+changes can no longer lock out existing approved vendors.
+
+ErrFeeRequired handling (sentinel, vendorRow branch, stats redirect, products message)
+is committed this time; TestVendorFeeGrandfathering pins the policy both directions.

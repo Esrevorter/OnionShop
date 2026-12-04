@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -29,6 +30,10 @@ func (a *App) handleVendorStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vrow, err := a.vendorRow(r.Context(), uid)
+	if errors.Is(err, ErrFeeRequired) {
+		http.Redirect(w, r, "/vendor/fee", http.StatusSeeOther)
+		return
+	}
 	if err != nil {
 		writeGenericError(w)
 		return

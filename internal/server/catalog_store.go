@@ -12,6 +12,7 @@ import (
 )
 
 var ErrNotFound = errors.New("store: not found")
+var ErrFeeRequired = errors.New("vendor fee not settled")
 
 const DefaultLeaderboardSize = 10
 
