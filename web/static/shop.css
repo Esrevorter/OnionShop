@@ -46,7 +46,13 @@
   --shadow-2:0 1px 0 rgba(255,255,255,.05) inset,0 16px 48px rgba(0,0,0,.5);
   --shadow:var(--shadow-2);
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-  --header-h:72px;
+  /* Sticky-header reserve. The header is a single 4.5rem row plus a slim
+     session bar (~2.3rem) and a 1px border — ~95px, not the 72px previously
+     declared. Anchored scroll targets (.price-panel sticky top, html
+     scroll-padding) used to sit *under* the header, so landing on an anchor
+     showed content hidden behind chrome until the first scroll nudged it into
+     place — one of the visible "bounces". */
+  --header-h:96px;
   font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   background:var(--ink-0);
   color:var(--text);
@@ -54,9 +60,9 @@
 
 /* ---------- Base ---------- */
 *{box-sizing:border-box}
-html{min-width:20rem;scroll-behavior:smooth;scroll-padding-top:calc(var(--header-h) + 16px)}
+html{min-width:20rem;scroll-behavior:smooth;scroll-padding-top:calc(var(--header-h) + 16px);overflow-wrap:break-word}
 body{
-  margin:0;min-height:100vh;color:var(--text);line-height:1.6;letter-spacing:.005em;
+  margin:0;min-height:100vh;min-height:100dvh;color:var(--text);line-height:1.6;letter-spacing:.005em;
   background:
     radial-gradient(1100px 500px at 12% -8%, rgba(122,79,208,.16), transparent 60%),
     radial-gradient(900px 460px at 88% -12%, rgba(255,122,26,.10), transparent 62%),
@@ -74,11 +80,11 @@ a{color:var(--onion);text-decoration-thickness:.08em;text-underline-offset:.2em}
 a:hover{color:var(--onion-bright)}
 :focus-visible{outline:2px solid var(--onion);outline-offset:2px}
 button,input,textarea,select{font:inherit}
-h1,h2,h3,h4{line-height:1.18;letter-spacing:-.02em;font-weight:750;color:var(--text)}
+h1,h2,h3,h4{text-wrap:balance;line-height:1.18;letter-spacing:-.02em;font-weight:750;color:var(--text)}
 h1{margin:0 0 var(--s3);font-size:clamp(1.55rem,1.15rem + 1.7vw,2.25rem)}
 h2{margin:var(--s5) 0 var(--s2);font-size:clamp(1.15rem,1rem + .7vw,1.4rem)}
 h3{font-size:1.06rem;margin:var(--s5) 0 var(--s2)}
-p{max-width:72ch;margin:0 0 var(--s2)}
+p{max-width:72ch;margin:0 0 var(--s2);text-wrap:pretty}
 hr{border:0;height:1px;margin:var(--s6) 0;
   background:linear-gradient(90deg,transparent,var(--line-strong),var(--onion-deep),var(--line-strong),transparent)}
 .lede{max-width:58ch;color:var(--text-dim);font-size:clamp(1.02rem,2vw,1.15rem)}
@@ -121,6 +127,11 @@ hr{border:0;height:1px;margin:var(--s6) 0;
 .split-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2)}
 .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:var(--s4)}
 .grid-2-wide{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--s5)}
+/* Grid/flex children default to min-width:auto — a long unbreakable string
+   (onion URLs, hashes) then blows the track past its share and the whole row
+   re-wraps once the item renders. Zeroing the automatic minimum keeps tracks
+   honest so widths never "bounce" between snapshots. */
+.grid-2>*,.grid-2-wide>*,.admin-grid>*,.help-grid>*,.pay-grid>*{min-width:0}
 .kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:var(--s2);
   padding:var(--s4);margin-top:var(--s2);background:var(--ink-3);border-radius:var(--r-m);font-family:var(--mono)}
 .kv-grid > strong{display:block;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)}
@@ -179,12 +190,23 @@ button[type="submit"]:hover,input[type="submit"]:hover,.btn-primary:hover{
 
 /* ---------- Header / navigation ---------- */
 .site-header{position:sticky;top:0;z-index:60;border-bottom:1px solid var(--line);
-  background:rgba(7,13,10,.86);backdrop-filter:blur(10px) saturate(1.25);-webkit-backdrop-filter:blur(10px) saturate(1.25)}
+  /* Solid base + translucent tint layered over it. A purely alpha background
+     let page content show through while scrolling under the header, which
+     looked like cards shifting behind the chrome; the opaque layer below
+     kills that see-through bounce. */
+  background:linear-gradient(rgba(7,13,10,.86),rgba(7,13,10,.86)),var(--ink-0);
+  backdrop-filter:blur(10px) saturate(1.25);-webkit-backdrop-filter:blur(10px) saturate(1.25)}
 .header-inner,.page-shell,.footer-inner{width:min(72rem,calc(100% - 2rem));margin-inline:auto}
 .header-inner{min-height:4.5rem;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap}
 .brand{display:inline-flex;align-items:center;gap:.55rem;color:var(--text);font-size:1.25rem;font-weight:800;letter-spacing:-.03em;text-decoration:none}
 .brand-onion{filter:drop-shadow(0 .12rem .35rem rgb(138 95 196 / 35%))}
+/* SVG defaults to width/height:auto in some engines, which lets the logo
+   stretch with the flex line and re-measure the header row — pin its box. */
+svg.brand-onion{flex:none;width:2.4rem;height:2.4rem}
 .site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.45rem}
+/* Auth controls live in a fixed-width slot so signing in/out cannot re-wrap
+   the nav row and shove the page content around (see layout.html). */
+.nav-auth-slot{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.45rem;min-width:17rem}
 .site-nav a{padding:.45rem .7rem;border-radius:var(--r-m);text-decoration:none;color:var(--text-dim);font-weight:600}
 .site-nav a:hover{background:var(--ink-3);color:var(--text)}
 .site-nav a[aria-current="page"]{color:var(--onion);box-shadow:inset 0 -2px 0 var(--onion)}
@@ -207,6 +229,10 @@ button[type="submit"]:hover,input[type="submit"]:hover,.btn-primary:hover{
 .session-bar-inner{display:flex;justify-content:flex-end;align-items:center;gap:.9rem}
 .currency-set-form,.nav-form{margin:0;display:inline-flex;align-items:center;gap:.3rem}
 .currency-label{font-size:.68rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em}
+/* The fx note lives in the header's flex row. Without an explicit order it
+   wrapped onto its own line and made the sticky header jump taller while
+   scrolling — pin it last and keep it on one line. */
+.session-bar-inner .fx-note{order:9;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .currency-btn{min-height:0;height:1.6rem;padding:0 .6rem;font-size:.72rem;font-weight:700;line-height:1;
   border-radius:var(--r-pill);background:transparent;color:var(--text-dim);border:1px solid var(--line);cursor:pointer;
   display:inline-flex;align-items:center;text-decoration:none}
@@ -251,7 +277,12 @@ main.page-shell{width:min(1160px,100% - 32px);margin-inline:auto;padding-block:v
 .panel,.search-panel,.empty-state{padding:clamp(1rem,3vw,1.5rem)}
 .auth-card,.card,.product{padding:var(--s4);margin-block:var(--s4)}
 .auth-card > :first-child,.card > :first-child{margin-top:0}
-.product:hover,.card:hover{border-color:var(--line-strong);box-shadow:var(--shadow-2)}
+/* Hover feedback must not change the layout box. The old .card/.product rule
+   swapped shadow-1 for the much larger shadow-2, which on some engines nudges
+   compositing and reads as a flicker/bounce; now only the border brightens.
+   (.product-card keeps its own small translateY hover — it is transform-only,
+   which never reflows.) */
+.product:hover,.card:hover{border-color:var(--line-strong)}
 .notice,.error,.flash{margin:var(--s4) auto;padding:.85rem var(--s4);border-radius:var(--r-m);border:1px solid var(--line)}
 .notice{color:var(--text-dim)}
 .flash{border-left:4px solid var(--success);background:rgba(117,201,154,.08);color:var(--success-bright)}
@@ -285,7 +316,7 @@ input[type="checkbox"],input[type="radio"]{width:auto;max-width:none;accent-colo
 .captcha-block>p{flex-basis:100%;margin:0}
 .captcha-block label{margin:0}
 .captcha-block input[type="text"]{width:96px;max-width:96px}
-.captcha-img{display:block;width:150px;height:auto;image-rendering:pixelated;border-radius:var(--r-s);
+.captcha-img{display:block;width:150px;height:auto;aspect-ratio:5/3;image-rendering:pixelated;border-radius:var(--r-s);
   border:1px solid var(--line);background:#fff;margin:0;order:-1}
 
 /* ---------- Storefront ---------- */
@@ -300,16 +331,25 @@ input[type="checkbox"],input[type="radio"]{width:auto;max-width:none;accent-colo
 .product-card:hover{transform:translateY(-2px);border-color:var(--onion-deep);box-shadow:var(--shadow-2)}
 .product-card-link{display:flex;flex-direction:column;flex:1;color:inherit;text-decoration:none}
 .product-media{display:grid;place-items:center;aspect-ratio:4/3;overflow:hidden;background:var(--ink-3)}
-.product-media img{display:block;width:100%;height:100%;object-fit:cover}
+/* Fixed intrinsic ratio (matches the width/height attrs in the templates) so
+   lazy-loaded thumbs reserve their exact box before decoding — cards never
+   jump when images pop in. */
+.product-media img{display:block;width:100%;height:100%;object-fit:cover;aspect-ratio:4/3;background:var(--ink-3)}
 .product-placeholder{color:var(--text-faint);font-size:2rem}
 .product-info{padding:var(--s4);color:var(--text);flex:1}
-.product-info h3{margin:0 0 .45rem}
+/* Titles clamp to two lines and reserve the full two-line block, so the
+   price/vendor rows line up across cards of different title lengths instead
+   of jittering vertically within the grid. */
+.product-info h3{margin:0 0 .45rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(2lh - .45rem)}
 .product-price{color:var(--success-bright);font-size:1.08rem;font-weight:800;font-variant-numeric:tabular-nums}
 .product-meta{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;margin-top:.8rem;color:var(--text-dim);font-size:.85rem}
 .pagination{display:flex;justify-content:space-between;gap:var(--s4);margin-top:var(--s5)}
 .product-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(17rem,.8fr);gap:clamp(1.25rem,4vw,3rem)}
-.product-detail-media{overflow:hidden;align-self:start;border:1px solid var(--line);border-radius:var(--r-l);background:var(--ink-2)}
-.product-detail-media img{display:block;width:auto;max-width:100%;height:auto;max-height:62vh;object-fit:contain;margin-inline:auto}
+.product-detail-media{overflow:hidden;align-self:start;border:1px solid var(--line);border-radius:var(--r-l);background:var(--ink-2);
+  /* Reserve the image box (4:3, matching the width/height attrs) before the
+     photo decodes, so switching listings never reflows the page. */
+  min-height:10rem;display:grid;place-items:center}
+.product-detail-media img{display:block;width:auto;max-width:100%;height:auto;max-height:62vh;object-fit:contain;margin-inline:auto;aspect-ratio:4/3}
 .product-detail .product-copy h1{font-size:clamp(1.6rem,3vw,2.2rem)}
 .price-panel{position:sticky;top:calc(var(--header-h) + 1rem);padding:var(--s5);border:1px solid var(--line);
   border-radius:var(--r-l);background:linear-gradient(180deg,var(--ink-2),var(--ink-1));box-shadow:var(--shadow-1)}
@@ -435,6 +475,12 @@ footer a{color:var(--text-dim)}
   .product-grid,.grid,.products,.product-list{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
   .form-actions{flex-direction:column;align-items:stretch}
   .form-actions button,.form-actions input[type="submit"]{width:100%}
+  /* The narrow breakpoint stacks the header into a column, so the sticky
+     reserve must shrink with it — otherwise anchors stop far too low. */
+  :root{--header-h:132px}
+  /* Mobile browser UI (address bar) shows/hides while scrolling; dvh keeps
+     the page height from bouncing with it. */
+  body{min-height:100svh}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
