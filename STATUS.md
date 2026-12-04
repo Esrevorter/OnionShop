@@ -1031,3 +1031,10 @@ XMR_USD_RATE=350 was written by gates_3d as a rehearsal convenience; the operato
 outranks the live feed, so it never moved and the badge mis-credited coingecko. Unpinned when
 the feed is healthy; fx-note label is now source-aware (operator-set vs feed). Served rate
 asserted feed-driven (not the pinned 350) when the feed is up.
+
+
+## /messages/clear 500: stale schema reference fixed
+
+handleClearInbox queried non-existent message_threads(buyer_id,vendor_id); rewritten to the
+real threads(participant_a,participant_b). thread_hidden ensured (0038). Other stale
+message_threads references replaced. Live: authenticated clear returns <500 and inbox reloads.

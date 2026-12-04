@@ -207,7 +207,7 @@ func (a *App) handleClearInbox(w http.ResponseWriter, r *http.Request) {
 	if !ok { writeGenericError(w); return }
 	pool, okp := a.deps.Pool.(*pgxpool.Pool)
 	if !okp { writeGenericError(w); return }
-	rows, err := pool.Query(ctx, `SELECT id FROM message_threads WHERE buyer_id=$1 OR vendor_id IN (SELECT id FROM vendors WHERE user_id=$1)`, uid)
+	rows, err := pool.Query(ctx, `SELECT id FROM threads WHERE participant_a=$1 OR participant_b=$1`, uid)
 	if err != nil { writeGenericError(w); return }
 	var ids []pgtype.UUID
 	for rows.Next() { var id pgtype.UUID; if rows.Scan(&id)==nil { ids=append(ids,id) } }
