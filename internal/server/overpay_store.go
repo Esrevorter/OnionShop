@@ -1,0 +1,211 @@
+package server
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// overpayFeeEstimate is the conservative per-refund network-fee estimate used to
+// deduct the fee from the excess. Operator-configurable via site_settings.
+func overpayFeeEstimate(ctx context.Context, pool *pgxpool.Pool) int64 {
+	if v, ok := overpaySetting(ctx, pool, "overpay_refund_fee_estimate_piconero"); ok {
+		var n int64
+		if _, err := fmt.Sscan(v, &n); err == nil && n >= 0 {
+			return n
+		}
+	}
+	return 100000000 // 0.0001 XMR
+}
+
+func overpayDailySpent(ctx context.Context, pool *pgxpool.Pool) int64 {
+	var n int64
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(net_piconero+fee_piconero),0)
+		FROM overpay_refunds WHERE status='settled' AND settled_at >= date_trunc('day', now())`).Scan(&n)
+	return n
+}
+
+func overpayDustBalance(ctx context.Context, pool *pgxpool.Pool, kind string, beneficiary pgtype.UUID, address string) int64 {
+	var n int64
+	_ = pool.QueryRow(ctx, `SELECT balance_piconero FROM overpay_dust
+		WHERE beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, kind, beneficiary, address).Scan(&n)
+	return n
+}
+
+func overpayAccountID(ctx context.Context, pool *pgxpool.Pool, name string) (int, error) {
+	var id int
+	err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE name=$1`, name).Scan(&id)
+	return id, err
+}
+
+// reserveOverpay creates the obligation (idempotent per kind+ref) and posts reserve
+// legs mirroring PostEscrowRefund: source debit, refund liability credit.
+func reserveOverpay(ctx context.Context, pool *pgxpool.Pool, kind string, refID, vendorID pgtype.UUID, address, sourceAccount string, gross, net, fee int64, status, reason string) (pgtype.UUID, error) {
+	var id pgtype.UUID
+	key := "overpay:" + kind + ":" + uuidString(refID)
+	err := pool.QueryRow(ctx, `
+		INSERT INTO overpay_refunds (kind, ref_id, vendor_id, address, gross_piconero, fee_piconero, net_piconero, status, reason, idempotency_key)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		ON CONFLICT (idempotency_key) DO NOTHING
+		RETURNING id`, kind, refID, vendorID, address, gross, fee, net, status, reason, key).Scan(&id)
+	if err != nil {
+		if e := pool.QueryRow(ctx, `SELECT id FROM overpay_refunds WHERE idempotency_key=$1`, key).Scan(&id); e != nil {
+			return pgtype.UUID{}, fmt.Errorf("server: reserve overpay: %w", err)
+		}
+		return id, nil
+	}
+	srcID, err := overpayAccountID(ctx, pool, sourceAccount)
+	if err != nil {
+		return id, err
+	}
+	refundID, err := overpayAccountID(ctx, pool, "refund")
+	if err != nil {
+		return id, err
+	}
+	var txref pgtype.UUID
+	if err := pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref); err != nil {
+		return id, err
+	}
+	_, err = pool.Exec(ctx, `
+		INSERT INTO ledger_entries (tx_ref, idempotency_key, account_id, amount_piconero, direction, order_id, memo)
+		VALUES ($1,'overpay-reserve:'||cast($2 as text), $3, $4, 'debit', $5, 'overpay reserved'),
+		       ($1,'overpay-reserve-pool:'||cast($2 as text), $6, $4, 'credit', $5, 'overpay refund payable')
+		ON CONFLICT (idempotency_key) DO NOTHING`,
+		txref, id, srcID, gross, overpayOrderRef(kind, refID), refundID)
+	if err != nil {
+		return id, fmt.Errorf("server: overpay reserve legs: %w", err)
+	}
+	return id, nil
+}
+
+// overpayOrderRef attaches order_id only for order overpays; fee overpays carry NULL.
+func overpayOrderRef(kind string, refID pgtype.UUID) interface{} {
+	if kind == "order" {
+		return refID
+	}
+	return nil
+}
+
+func accumulateOverpayDust(ctx context.Context, pool *pgxpool.Pool, kind string, beneficiary pgtype.UUID, address string, gross int64, obID pgtype.UUID) error {
+	_, err := pool.Exec(ctx, `
+		INSERT INTO overpay_dust (beneficiary_kind, beneficiary_id, address, balance_piconero)
+		VALUES ($1,$2,$3,$4)
+		ON CONFLICT (beneficiary_kind, beneficiary_id, address)
+		DO UPDATE SET balance_piconero = overpay_dust.balance_piconero + EXCLUDED.balance_piconero, updated_at = now()`,
+		kind, beneficiary, address, gross)
+	if err != nil {
+		return err
+	}
+	_, err = pool.Exec(ctx, `UPDATE overpay_refunds SET status='accumulated', updated_at=now() WHERE id=$1`, obID)
+	return err
+}
+
+// broadcastOverpay sends net to the pre-committed address and settles the payable.
+func broadcastOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider, obID pgtype.UUID) error {
+	var address string
+	var net, fee, gross int64
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT address, net_piconero, fee_piconero, gross_piconero, status FROM overpay_refunds WHERE id=$1`, obID).
+		Scan(&address, &net, &fee, &gross, &status); err != nil {
+		return err
+	}
+	if status == "settled" || status == "broadcast" {
+		return nil
+	}
+	txh, err := provider.SendTransaction(ctx, address, net)
+	if err != nil {
+		_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason=$2, updated_at=now() WHERE id=$1`, obID, "broadcast_error")
+		return fmt.Errorf("server: overpay broadcast: %w", err)
+	}
+	refundID, err := overpayAccountID(ctx, pool, "refund")
+	if err != nil {
+		return err
+	}
+	escrowID, err := overpayAccountID(ctx, pool, "escrow")
+	if err != nil {
+		return err
+	}
+	var txref pgtype.UUID
+	if err := pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref); err != nil {
+		return err
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO ledger_entries (tx_ref, idempotency_key, account_id, amount_piconero, direction, order_id, memo)
+		VALUES ($1,'overpay-settle:'||cast($2 as text), $3, $4, 'debit', $5, 'overpay refund paid'),
+		       ($1,'overpay-settle-wallet:'||cast($2 as text), $6, $4, 'credit', $5, 'overpay wallet outflow')
+		ON CONFLICT (idempotency_key) DO NOTHING`,
+		txref, obID, refundID, gross, overpayOrderRefKind(ctx, pool, obID), escrowID); err != nil {
+		return fmt.Errorf("server: overpay settle legs: %w", err)
+	}
+	_, err = pool.Exec(ctx, `UPDATE overpay_refunds SET status='settled', tx_hash=$2, settled_at=now(), updated_at=now() WHERE id=$1`, obID, txh)
+	return err
+}
+
+func overpayOrderRefKind(ctx context.Context, pool *pgxpool.Pool, obID pgtype.UUID) interface{} {
+	var kind string
+	var ref pgtype.UUID
+	if err := pool.QueryRow(ctx, `SELECT kind, ref_id FROM overpay_refunds WHERE id=$1`, obID).Scan(&kind, &ref); err != nil {
+		return nil
+	}
+	return overpayOrderRef(kind, ref)
+}
+
+// EvaluateOrderOverpay is the Option C entry point for a paid order. Idempotent:
+// one obligation per order; re-evaluation never double-reserves or double-pays.
+func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider, orderID pgtype.UUID) error {
+	var address string
+	var expected, observed int64
+	var customer pgtype.UUID
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(refund_address,''), COALESCE(xmr_amount_piconero,0), COALESCE(observed_piconero,0), customer_id, status FROM orders WHERE id=$1`, orderID).
+		Scan(&address, &expected, &observed, &customer, &status); err != nil {
+		return err
+	}
+	if status != "in_escrow" && status != "shipped" && status != "released" {
+		return nil
+	}
+	excess := observed - expected
+	if excess <= 0 {
+		return nil
+	}
+	var exists int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM overpay_refunds WHERE kind='order' AND ref_id=$1`, orderID).Scan(&exists)
+	if exists > 0 {
+		return nil
+	}
+	if address == "" {
+		_, err := reserveOverpay(ctx, pool, "order", orderID, pgtype.UUID{}, "", "escrow", excess, 0, 0, "exception", "address_not_precommitted")
+		return err
+	}
+	cfg := LoadOverpayConfig(ctx, pool)
+	feeEst := overpayFeeEstimate(ctx, pool)
+	dust := overpayDustBalance(ctx, pool, "buyer", customer, address)
+	daily := overpayDailySpent(ctx, pool)
+	d := DecideOverpayRefund(excess, feeEst, dust, daily, cfg)
+	switch d.Action {
+	case "hold":
+		return nil
+	case "accumulate":
+		ob, err := reserveOverpay(ctx, pool, "order", orderID, pgtype.UUID{}, address, "escrow", excess, 0, 0, "accumulated", d.Reason)
+		if err != nil {
+			return err
+		}
+		return accumulateOverpayDust(ctx, pool, "buyer", customer, address, excess, ob)
+	default:
+		fee := feeEst * cfg.FeeMarginBps / 10000
+		st := "proposed"
+		if d.Action == "auto" {
+			st = "approved"
+		}
+		ob, err := reserveOverpay(ctx, pool, "order", orderID, pgtype.UUID{}, address, "escrow", excess, d.SendPiconero, fee, st, d.Reason)
+		if err != nil {
+			return err
+		}
+		if d.Action == "auto" {
+			return broadcastOverpay(ctx, pool, provider, ob)
+		}
+		return nil
+	}
+}

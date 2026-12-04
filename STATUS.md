@@ -850,3 +850,17 @@ argv because the host /tmp is hardened (noexec); no temp files are used anywhere
 
 Nothing is wired yet: poller integration, admin panel fields and vendor payout-address
 commitment UI are Pass 2. Regression tests pin the decision table both directions.
+
+
+## Overpay Option C — Pass 2 (store + detection + broadcast + tests)
+
+overpay_store.go implements EvaluateOrderOverpay: excess = observed - expected on paid
+orders; pre-committed checkout refund_address only; reserve legs mirror PostEscrowRefund;
+dust accumulates per buyer+address; above-cap -> proposed (semi-auto); auto -> broadcast
+via provider.SendTransaction then settle legs; daily-cap circuit breaker; idempotent
+per order. Regression tests pin auto-settle, dust accumulate, above-cap proposal and
+re-evaluation idempotency against the money_test clone. A usage-derived import guard
+now runs before gates so unused/missing imports cannot recur.
+
+Wiring into pollPayments and the admin exception queue, vendor-fee overpay, payout-address
+commitment UI and admin config UI are the next step (bodies printed below).
