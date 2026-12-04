@@ -270,7 +270,11 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 		if err != nil {
 			return err
 		}
-		return accumulateOverpayDust(ctx, pool, "buyer", customer, address, excess, ob)
+		if err := accumulateOverpayDust(ctx, pool, "buyer", customer, address, excess, ob); err != nil {
+			return err
+		}
+		_ = notifyOrderEvent(ctx, pool, orderID, "overpay_accumulated", "")
+		return nil
 	default:
 		fee := feeEst * cfg.FeeMarginBps / 10000
 		st := "proposed"
@@ -285,6 +289,7 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 			if err := broadcastOverpay(ctx, pool, provider, ob); err != nil {
 				return err
 			}
+			_ = notifyOrderEvent(ctx, pool, orderID, "overpay_refunded", "")
 			// Excess refunded: complete the order for the EXPECTED amount only.
 			if status == "awaiting_payment" && flag == "over" {
 				if next, err := Apply(StateAwaitingPayment, EventPaymentConfirmed); err == nil {
@@ -315,6 +320,11 @@ func BroadcastApprovedOverpays(ctx context.Context, pool *pgxpool.Pool, provider
 	for _, id := range ids {
 		if err := broadcastOverpay(ctx, pool, provider, id); err != nil {
 			continue
+		}
+		var kind string
+		var ref pgtype.UUID
+		if pool.QueryRow(ctx, `SELECT kind, ref_id FROM overpay_refunds WHERE id=$1`, id).Scan(&kind, &ref) == nil && kind == "order" {
+			_ = notifyOrderEvent(ctx, pool, ref, "overpay_refunded", "")
 		}
 	}
 	return nil

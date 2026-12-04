@@ -24,12 +24,15 @@ func notifyOrderEvent(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UU
 	}
 	var threadID pgtype.UUID
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO threads (participant_a,participant_b,order_ref)
-		VALUES (LEAST($1::uuid,$2::uuid), GREATEST($1::uuid,$2::uuid), $3)
-		ON CONFLICT (participant_a,participant_b)
-		DO UPDATE SET order_ref=COALESCE(threads.order_ref, EXCLUDED.order_ref)
-		RETURNING id`, customer, vendor, orderID).Scan(&threadID); err != nil {
-		return err
+		SELECT id FROM threads
+		WHERE participant_a=LEAST($1::uuid,$2::uuid) AND participant_b=GREATEST($1::uuid,$2::uuid)
+		  AND order_ref IS NOT DISTINCT FROM $3`, customer, vendor, orderID).Scan(&threadID); err != nil {
+		if err := pool.QueryRow(ctx, `
+			INSERT INTO threads (participant_a,participant_b,order_ref)
+			VALUES (LEAST($1::uuid,$2::uuid), GREATEST($1::uuid,$2::uuid), $3)
+			RETURNING id`, customer, vendor, orderID).Scan(&threadID); err != nil {
+			return err
+		}
 	}
 	xmr := formatPiconero(pico)
 	short := uuidString(orderID)
@@ -44,29 +47,42 @@ func notifyOrderEvent(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UU
 	}
 	switch event {
 	case "created":
-		return ins(vendor, fmt.Sprintf("Order #%s received. Awaiting payment of %s XMR. Open the order and use Pay. Unpaid orders expire after 12 hours.", short, xmr), customer)
+		return ins(vendor, fmt.Sprintf("Thanks — order #%s is reserved for you. Send %s XMR to the address on the order page within 12 hours; we hold it in escrow until you are happy.", short, xmr), customer)
 	case "paid":
-		if err := ins(vendor, fmt.Sprintf("Payment for order #%s confirmed (%s XMR). Funds are in escrow.", short, xmr), customer); err != nil { return err }
-		return ins(customer, fmt.Sprintf("Payment for order #%s confirmed. Funds in escrow - please prepare and mark shipped.", short), vendor)
+		if err := ins(vendor, fmt.Sprintf("Your %s XMR for order #%s is confirmed and sitting in escrow. The vendor is preparing it now; we will ping you when it ships.", xmr, short), customer); err != nil { return err }
+		return ins(customer, fmt.Sprintf("Order #%s is paid — %s XMR is in escrow. Please pack it and mark it shipped once it is on its way.", short, xmr), vendor)
 	case "shipped":
-		body := fmt.Sprintf("Order #%s has been SHIPPED. Confirm receipt to release funds, or open a dispute if there is a problem.", short)
-		if extra != "" { body += " Vendor note: " + extra }
+		body := fmt.Sprintf("Order #%s is on its way. When it arrives and looks right, release payment from the order page; if anything is wrong, open a dispute and we will step in.", short)
+		if extra != "" { body += " Note from the vendor: " + extra }
 		return ins(vendor, body, customer)
 	case "extended":
-		return ins(customer, fmt.Sprintf("Buyer extended escrow for order #%s by 7 days. %s", short, extra), vendor)
+		return ins(customer, fmt.Sprintf("The buyer gave order #%s seven more days in escrow. %s", short, extra), vendor)
 	case "released":
-		if err := ins(vendor, fmt.Sprintf("Order #%s finalized: funds released to vendor. Thank you.", short), customer); err != nil { return err }
-		return ins(customer, fmt.Sprintf("Order #%s finalized: funds released. %s", short, extra), vendor)
+		if err := ins(vendor, fmt.Sprintf("Order #%s is complete — payment released to the vendor. Thanks for a smooth trade; a quick review helps the next buyer.", short), customer); err != nil { return err }
+		return ins(customer, fmt.Sprintf("Order #%s is complete and %s XMR is yours after fees. It is in your wallet balance, ready to withdraw. %s", short, xmr, extra), vendor)
 	case "refunded":
-		return ins(vendor, fmt.Sprintf("Order #%s refunded. The XMR has been returned to the buyer.", short), customer)
+		return ins(vendor, fmt.Sprintf("Order #%s was refunded — %s XMR is on its way back to your refund address. Give it a few confirmations to show up.", short, xmr), customer)
 	case "disputed":
-		return ins(customer, fmt.Sprintf("A dispute was opened on order #%s. A moderator will review. %s", short, extra), pgtype.UUID{})
+		return ins(customer, fmt.Sprintf("A dispute was opened on order #%s. A moderator will read both sides; keep everything in this thread. %s", short, extra), pgtype.UUID{})
 	case "overpaid":
-		return ins(vendor, fmt.Sprintf("Order #%s OVERPAID. Held for manual review; do not ship yet.", short), pgtype.UUID{})
+		var st string
+		_ = pool.QueryRow(ctx, `SELECT status FROM overpay_refunds WHERE kind='order' AND ref_id=$1 ORDER BY created_at DESC LIMIT 1`, orderID).Scan(&st)
+		if st == "settled" {
+			if err := ins(vendor, fmt.Sprintf("We received more than order #%s needed. The extra has been returned to your refund address automatically — nothing for you to do.", short), customer); err != nil { return err }
+			return ins(customer, fmt.Sprintf("Order #%s arrived overpaid; the excess was returned to the buyer automatically. The base payment is in escrow — ship as normal.", short), vendor)
+		}
+		if err := ins(vendor, fmt.Sprintf("We received more than order #%s needed. The extra is held safely while an operator approves the return; your order continues as normal.", short), customer); err != nil { return err }
+		return ins(customer, fmt.Sprintf("Order #%s arrived overpaid. Hold shipping until the excess is resolved; the buyer has been reassured.", short), vendor)
 	case "underpaid":
-		return ins(vendor, fmt.Sprintf("Order #%s UNDERPAID. Send the remaining amount to the same address.", short), customer)
+		return ins(vendor, fmt.Sprintf("Order #%s is a little short — we received less than the total. Send the remainder to the same address and it will pick up automatically.", short), customer)
 	case "cancelled":
-		return ins(vendor, fmt.Sprintf("Order #%s was cancelled (unpaid/expired or pre-shipment).", short), customer)
+		return ins(vendor, fmt.Sprintf("Order #%s was cancelled (unpaid or expired). Nothing further is owed; anything that arrived goes back to your refund address.", short), customer)
+	case "overpay_refunded":
+		var tx string
+		_ = pool.QueryRow(ctx, `SELECT COALESCE(tx_hash,'') FROM overpay_refunds WHERE kind='order' AND ref_id=$1 ORDER BY created_at DESC LIMIT 1`, orderID).Scan(&tx)
+		return ins(vendor, fmt.Sprintf("The excess on order #%s has been returned to your refund address. Transaction: %s", short, tx), customer)
+	case "overpay_accumulated":
+		return ins(vendor, fmt.Sprintf("A small excess on order #%s was added to your refund balance. We will return it together with the next excess so fees do not eat it.", short), customer)
 	}
 	return nil
 }

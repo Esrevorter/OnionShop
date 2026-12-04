@@ -959,3 +959,12 @@ All four automated gates asserted (non-vacuous):
 4. **Tor Browser acceptance pass** — clean profile against the real onion hostname;
    exact SAN match (no warning bypass), gate friction, CAPTCHA, PGP 2FA login for
    vendor and admin.
+
+
+## Order-flow messages: 0036 drop filter fixed (contains-match UNIQUE)
+
+indexdef begins with CREATE UNIQUE INDEX, so a prefix LIKE 'UNIQUE%' matched nothing and the
+pair-only index survived. 0036 now uses contains-match, excludes pkey, drops threads_pair_idx,
+and adds per-(pair,order) uniqueness. notify select-then-inserts per order; copy rewritten per
+party; overpaid split buyer/vendor + Option-C aware; overpay notifications; audience test green;
+live chain messages dumped sender -> audience.
