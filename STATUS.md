@@ -1073,3 +1073,12 @@ detail. Served note asserted free of "via Tor" and carrying "live feed".
 `# syntax=docker/dockerfile:1` forced a Docker Hub frontend fetch whose TLS handshake times
 out over Tor. Removed the directive; the built-in BuildKit frontend builds the Dockerfile
 unchanged. Rebuilt, deployed; grounded apply + fee invoice asserted against the DB.
+
+
+## /withdraw grounded in the real flow
+
+origin/main has NO withdraw template: mountPage("/withdraw","withdraw") rendered nil (500) and
+POST /withdraw was a friction-only placeholder. The real withdrawal UI is the wallet form
+POSTing /wallet/withdraw. GET /withdraw now redirects to /wallet; placeholder POST removed;
+the form wrongly inserted into the admin review page removed. Live: /withdraw lands on the
+wallet withdrawal form; admin review page carries no stray /withdraw form.

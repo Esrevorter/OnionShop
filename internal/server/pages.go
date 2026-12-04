@@ -28,7 +28,7 @@ func (a *App) registerPageRoutes(r chi.Router) {
 	r.Get("/orders", a.renderOrdersPage)
 	mountPage("/disputes", "disputes")
 	mountPage("/tickets", "tickets")
-	mountPage("/withdraw", "withdraw")
+	r.Get("/withdraw", requireLogin(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/wallet", http.StatusSeeOther) }))
 	mountPage("/checkout", "checkout")
 	mountPage("/vendor/products", "vendor_products")
 
@@ -55,7 +55,6 @@ func (a *App) registerPageRoutes(r chi.Router) {
 	}
 
 	r.Post("/tickets", requireLogin(handleSecurePost("ticket")))
-	r.Post("/withdraw", requireLogin(handleSecurePost("withdraw")))
 	r.Post("/checkout", requireLogin(handleSecurePost("checkout")))
 	r.Post("/vendor/products", requireLogin(handleSecurePost("vendor")))
 }
