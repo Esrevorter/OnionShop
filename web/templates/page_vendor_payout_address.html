@@ -1,0 +1,35 @@
+{{template "layout" .}}
+
+{{define "title"}}Payout address · OnionShop{{end}}
+
+{{define "body"}}
+<section class="admin-layout">
+  <div class="admin-header">
+    <h1>Verified payout address</h1>
+    <a href="/wallet" class="btn-secondary">← Back to wallet</a>
+  </div>
+  {{if .Error}}<p class="form-help">{{.Error}}</p>{{end}}
+  <div class="stat-card">
+    <div class="stat-label">Commit an address</div>
+    <p class="form-help">Overpaid vendor fees refund ONLY to a PGP-verified address committed here.
+    Enter the address, then decrypt the challenge with your PGP key (same as login 2FA) and
+    paste the plaintext. The challenge binds the exact address.</p>
+    <form method="post" action="/vendor/payout-address">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      {{if .Challenge}}
+      <label>Address being committed<input type="text" name="address" value="{{.PendingAddress}}" readonly></label>
+      <label>Decrypt this challenge<textarea rows="6" readonly>{{.Challenge}}</textarea></label>
+      <label>Decrypted plaintext<input type="text" name="pgp_response" required></label>
+      <button type="submit" class="button">Verify and commit</button>
+      {{else}}
+      <label>Monero address<input type="text" name="address" required></label>
+      <button type="submit" class="button">Request challenge</button>
+      {{end}}
+    </form>
+  </div>
+  <table class="data-table">
+    <tr><th>Committed addresses</th></tr>
+    {{range .Addresses}}<tr><td>{{.}}</td></tr>{{else}}<tr><td>None yet.</td></tr>{{end}}
+  </table>
+</section>
+{{end}}

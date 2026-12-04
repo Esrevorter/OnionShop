@@ -13,6 +13,9 @@ func TestVendorFeeGrandfathering(t *testing.T) {
 		t.Fatalf("set fee: %v", err)
 	}
 	_, vid, _ := cloneOrder(t, ctx, pool, "shipped")
+	if _, err := pool.Exec(ctx, `DELETE FROM vendor_fee_payments WHERE vendor_id=$1`, vid); err != nil {
+		t.Fatalf("clear fee rows: %v", err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE vendors SET created_at = now() - interval '400 days' WHERE id=$1`, vid); err != nil {
 		t.Fatalf("backdate vendor: %v", err)
 	}

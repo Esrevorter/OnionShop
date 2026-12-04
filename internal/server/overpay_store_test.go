@@ -187,3 +187,53 @@ func TestOverpayApprovedBroadcasts(t *testing.T) {
 		t.Fatalf("approved obligation not settled: %s", st)
 	}
 }
+
+func TestVendorFeeOverpayAuto(t *testing.T) {
+	pool, ctx := moneyPool(t)
+	_, vid, _ := cloneOrder(t, ctx, pool, "shipped")
+	if _, err := pool.Exec(ctx, `DELETE FROM vendor_fee_payments WHERE vendor_id=$1`, vid); err != nil {
+		t.Fatalf("clear fee rows: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO vendor_payout_addresses (vendor_id, address, pgp_signature, verified)
+		VALUES ($1,'4TESTVENDORPAYOUT','sig',true) ON CONFLICT (vendor_id, address) DO NOTHING`, vid); err != nil {
+		t.Fatalf("seed payout: %v", err)
+	}
+	var feeID pgtype.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO vendor_fee_payments (vendor_id, amount_piconero, xmr_address, status)
+		VALUES ($1,100000000000,'4TESTFEEADDR','paid') RETURNING id`, vid).Scan(&feeID); err != nil {
+		t.Fatalf("seed fee: %v", err)
+	}
+	if err := EvaluateVendorFeeOverpay(ctx, pool, &MockProvider{}, feeID, 20, 200000000000); err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	var st string
+	var net int64
+	_ = pool.QueryRow(ctx, `SELECT status, net_piconero FROM overpay_refunds WHERE kind='vendor_fee' AND ref_id=$1`, feeID).Scan(&st, &net)
+	if st != "settled" || net != 100000000000-120000000 {
+		t.Fatalf("fee overpay not auto-settled correctly: %s net=%d", st, net)
+	}
+}
+
+func TestVendorFeeOverpayNoAddressException(t *testing.T) {
+	pool, ctx := moneyPool(t)
+	_, vid, _ := cloneOrder(t, ctx, pool, "shipped")
+	if _, err := pool.Exec(ctx, `DELETE FROM vendor_fee_payments WHERE vendor_id=$1`, vid); err != nil {
+		t.Fatalf("clear fee rows: %v", err)
+	}
+		if _, err := pool.Exec(ctx, `DELETE FROM vendor_payout_addresses WHERE vendor_id=$1`, vid); err != nil {
+		t.Fatalf("clear payout addresses: %v", err)
+	}
+	var feeID pgtype.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO vendor_fee_payments (vendor_id, amount_piconero, xmr_address, status)
+		VALUES ($1,100000000000,'4TESTFEEADDR2','paid') RETURNING id`, vid).Scan(&feeID); err != nil {
+		t.Fatalf("seed fee: %v", err)
+	}
+	if err := EvaluateVendorFeeOverpay(ctx, pool, &MockProvider{}, feeID, 20, 200000000000); err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	var st, reason string
+	_ = pool.QueryRow(ctx, `SELECT status, reason FROM overpay_refunds WHERE kind='vendor_fee' AND ref_id=$1`, feeID).Scan(&st, &reason)
+	if st != "exception" || reason != "address_not_precommitted" {
+		t.Fatalf("unverified destination must be exception, got %s/%s", st, reason)
+	}
+}

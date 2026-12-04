@@ -892,3 +892,12 @@ Approve marks 'approved'; the poller's BroadcastApprovedOverpays settles it, so 
 handlers never hold the wallet provider. Config saves to site_settings (env still wins).
 Test pins approve->broadcast->settled. Live assert: admin queue renders and config saves.
 Import guard now strips /vN module suffixes (chi/v5 -> chi) to avoid false positives.
+
+
+## Overpay Option C — complete (fee-test isolation finished)
+
+The exception test now clears verified payout addresses left by the auto test on the
+shared clone vendor, so "no pre-committed address" is actually true. Twelve tests, zero
+skips. Option C is complete end-to-end: order + vendor-fee overpay refunds, dust sweep,
+semi-auto admin queue, operator config panel, per-refund cap + daily circuit breaker,
+PGP-verified payout destinations (address-bound decrypt challenge), all test-pinned.

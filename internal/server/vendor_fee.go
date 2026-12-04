@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"os"
 )
 
 // ---- store ----
@@ -104,6 +105,7 @@ func (a *App) registerVendorFeeRoutes(r chi.Router) {
 	adminOnly := a.RequireRole("admin")
 	r.Method(http.MethodGet, "/vendor/fee", vendorOrAdmin(http.HandlerFunc(a.handleVendorFeeGet)))
 	r.Method(http.MethodPost, "/vendor/fee", vendorOrAdmin(http.HandlerFunc(a.handleVendorFeePost)))
+	a.registerVendorPayoutRoutes(r)
 	r.Method(http.MethodGet, "/admin/settings", adminOnly(http.HandlerFunc(a.handleAdminSettings)))
 	r.Method(http.MethodPost, "/admin/settings", adminOnly(http.HandlerFunc(a.handleAdminSettingsPost)))
 }
@@ -353,9 +355,23 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 		log.Printf("xmr: fee rows iteration error: %v", sanitizedErr(err))
 	}
 	log.Printf("xmr: checking %d vendor fee payments", len(pending))
+	confReq := 3
+	if v := os.Getenv("XMR_CONFIRMATIONS_REQUIRED"); v != "" { if n, e := strconv.Atoi(v); e == nil && n > 0 { confReq = n } }
 	for _, p := range pending {
 		paid, tx, err := provider.CheckPayment(ctx, p.id, p.addr, p.pico)
 		if err != nil || !paid {
+			amt, tx2, conf, found, oerr := provider.ObservedAmount(ctx, p.id, p.addr)
+			if oerr != nil || !found || amt < p.pico || conf < confReq {
+				continue
+			}
+			tx = tx2
+			if _, err := pool.Exec(ctx, `UPDATE vendor_fee_payments SET status='paid', tx_hash=$1, paid_at=now()
+				WHERE id=$2 AND status='awaiting_payment'`, tx, p.id); err != nil {
+				continue
+			}
+			if err := EvaluateVendorFeeOverpay(ctx, pool, provider, p.id, conf, amt); err != nil {
+				log.Printf("server: vendor fee overpay eval failed: %v", sanitizedErr(err))
+			}
 			continue
 		}
 		if _, err := pool.Exec(ctx, `UPDATE vendor_fee_payments

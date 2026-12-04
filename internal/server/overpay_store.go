@@ -319,3 +319,65 @@ func BroadcastApprovedOverpays(ctx context.Context, pool *pgxpool.Pool, provider
 	}
 	return nil
 }
+
+// EvaluateVendorFeeOverpay refunds fee overpayment from platform_fee to the vendor's
+// PGP-verified payout address; without one it is an exception (semi-auto).
+func EvaluateVendorFeeOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider, feeID pgtype.UUID, conf int, observed int64) error {
+	var expected int64
+	var vendorID pgtype.UUID
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT amount_piconero, vendor_id, status FROM vendor_fee_payments WHERE id=$1`, feeID).
+		Scan(&expected, &vendorID, &status); err != nil {
+		return err
+	}
+	if status != "paid" {
+		return nil
+	}
+	excess := observed - expected
+	if excess <= 0 {
+		return nil
+	}
+	var exists int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM overpay_refunds WHERE kind='vendor_fee' AND ref_id=$1`, feeID).Scan(&exists)
+	if exists > 0 {
+		return nil
+	}
+	var address string
+	_ = pool.QueryRow(ctx, `SELECT address FROM vendor_payout_addresses
+		WHERE vendor_id=$1 AND verified AND revoked_at IS NULL ORDER BY committed_at DESC LIMIT 1`, vendorID).Scan(&address)
+	if address == "" {
+		_, err := reserveOverpay(ctx, pool, "vendor_fee", feeID, vendorID, "vendor", vendorID, "", "platform_fee", excess, 0, 0, "exception", "address_not_precommitted")
+		return err
+	}
+	cfg := LoadOverpayConfig(ctx, pool)
+	feeEst := overpayFeeEstimate(ctx, pool)
+	daily := overpayDailySpent(ctx, pool)
+	d := DecideOverpayRefund(excess, feeEst, 0, daily, cfg)
+	if conf < cfg.ConfirmationsFor(d.SendPiconero) {
+		return nil
+	}
+	switch d.Action {
+	case "hold":
+		return nil
+	case "accumulate":
+		ob, err := reserveOverpay(ctx, pool, "vendor_fee", feeID, vendorID, "vendor", vendorID, address, "platform_fee", excess, 0, 0, "accumulated", d.Reason)
+		if err != nil {
+			return err
+		}
+		return accumulateOverpayDust(ctx, pool, "vendor", vendorID, address, excess, ob)
+	default:
+		fee := feeEst * cfg.FeeMarginBps / 10000
+		st := "proposed"
+		if d.Action == "auto" {
+			st = "approved"
+		}
+		ob, err := reserveOverpay(ctx, pool, "vendor_fee", feeID, vendorID, "vendor", vendorID, address, "platform_fee", excess, d.SendPiconero, fee, st, d.Reason)
+		if err != nil {
+			return err
+		}
+		if d.Action == "auto" {
+			return broadcastOverpay(ctx, pool, provider, ob)
+		}
+		return nil
+	}
+}
