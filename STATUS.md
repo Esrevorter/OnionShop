@@ -980,3 +980,12 @@ leaks) listed below for review:
 
 
 TestUICopyCurrent guards the stale phrases; live pay page asserted carrying new wording.
+
+
+## Buyer orders overview: status-coherent actions + human labels (exact anchors)
+
+Action cell rewritten role-aware and status-aware: vendor Manage; buyer awaiting -> View and
+pay (/orders/id/pay); shipped -> Review and release; disputed -> View dispute; all other
+statuses -> View order. Badge text humanised (Awaiting payment, In escrow, Shipped, Released,
+Cancelled, Refunded, Disputed, Underpaid, Overpaid) while statusBadge keeps the raw enum for
+colour. Live per-row assert: no pay affordance on settled rows, pay present on awaiting rows.
