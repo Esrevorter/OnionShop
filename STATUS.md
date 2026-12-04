@@ -1066,3 +1066,10 @@ carries bold rule.
 
 Live FX note now reads "1 XMR = $X (live feed, N min old)" — source + age only, no transport
 detail. Served note asserted free of "via Tor" and carrying "live feed".
+
+
+## Build unblocked: syntax frontend fetch removed
+
+`# syntax=docker/dockerfile:1` forced a Docker Hub frontend fetch whose TLS handshake times
+out over Tor. Removed the directive; the built-in BuildKit frontend builds the Dockerfile
+unchanged. Rebuilt, deployed; grounded apply + fee invoice asserted against the DB.
