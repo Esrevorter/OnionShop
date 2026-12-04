@@ -1060,3 +1060,9 @@ asserted.
 fx-note relocated to first child of the header-inner session-bar-inner wrapper; flex order 0;
 font-weight:800, full-contrast, .8rem. Live assert: fx precedes currency controls; served CSS
 carries bold rule.
+
+
+## FX note text: "via Tor" removed
+
+Live FX note now reads "1 XMR = $X (live feed, N min old)" — source + age only, no transport
+detail. Served note asserted free of "via Tor" and carrying "live feed".

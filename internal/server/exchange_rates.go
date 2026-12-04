@@ -132,7 +132,7 @@ func (e *ExchangeRates) InvoiceNote() string {
 	if !e.override && !e.feedAt.IsZero() {
 		age := int(time.Since(e.feedAt).Minutes())
 		if age < 0 { age = 0 }
-		src = fmt.Sprintf("live feed via Tor, %d min old", age)
+		src = fmt.Sprintf("live feed, %d min old", age)
 	}
 	return fmt.Sprintf("1 XMR = $%.2f (%s)", e.rates["XMR_USD"], src)
 }
