@@ -39,6 +39,14 @@
       <div class="stat-value">{{fmtFiat .Stats.ReleasedUSDCents $.PreferredCurrency}}</div>
     </div>
     <div class="stat-card">
+      <div class="stat-label">Commission Paid</div>
+      <div class="stat-value">{{fmtXMR .Stats.CommissionPaidPiconero}}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Net Earnings</div>
+      <div class="stat-value">{{fmtXMR .Stats.NetEarningsPiconero}}</div>
+    </div>
+    <div class="stat-card">
       <div class="stat-label">In Escrow</div>
       <div class="stat-value">{{fmtFiat .Stats.InEscrowUSDCents $.PreferredCurrency}}</div>
     </div>

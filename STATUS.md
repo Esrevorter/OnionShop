@@ -808,3 +808,17 @@ vetlib.login now records pgp_2fa_used, and login_password_only posts credentials
 without solving the challenge. TestPGPSecondFactorEnforced asserts both directions:
 a full login must report solving a PGP challenge, and a password-only attempt must not
 authenticate. Previously every harness login passed even if 2FA were bypassed.
+
+
+## Vendor fee disclosure & account kind fix (Migration 0032)
+
+Migration 0030 incorrectly copied the `kind` from `escrow` (which is `'asset'`) for the
+`platform_fee` account instead of expressly setting it to `'revenue'`. Migration 0032
+repairs this on existing and fresh databases.
+
+`ComputeVendorStats` now calculates `CommissionPaidPiconero` and `NetEarningsPiconero`
+from the double-entry ledger, and `page_vendor_stats.html` renders them alongside
+Gross Sales and Released Earnings so vendors can fully reconcile their payouts.
+
+Regression test `TestPlatformFeeAccountKind` permanently asserts the `platform_fee`
+account remains classified as `'revenue'`.
