@@ -835,3 +835,18 @@ changes can no longer lock out existing approved vendors.
 
 ErrFeeRequired handling (sentinel, vendorRow branch, stats redirect, products message)
 is committed this time; TestVendorFeeGrandfathering pins the policy both directions.
+
+
+## Overpay refund Option C — Pass 1 (schema + policy core + tests)
+
+Migration 0033 adds overpay_refunds, overpay_dust (per-beneficiary/per-address),
+vendor_payout_addresses (PGP-signature committed), and operator-configurable policy
+defaults. overpay_policy.go implements the Option C gate: kill switch, value-scaled
+confirmations (3/5/10/20), fee deducted from excess at x1.2 margin, dust accumulation
+below 0.005 XMR, per-refund auto cap 1 XMR, global daily cap 10 XMR circuit breaker,
+above-cap -> semi-auto proposal. Config precedence: .env > site_settings > default.
+XMR env values parsed with parseDecimalUnits(v, 12). Migration applied via psql -c
+argv because the host /tmp is hardened (noexec); no temp files are used anywhere.
+
+Nothing is wired yet: poller integration, admin panel fields and vendor payout-address
+commitment UI are Pass 2. Regression tests pin the decision table both directions.
