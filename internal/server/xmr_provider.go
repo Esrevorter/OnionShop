@@ -61,7 +61,7 @@ func NewRPCProvider() *RPCProvider {
 		walletName:    get("XMR_WALLET_NAME", "onionshop"),
 		walletPass:    get("XMR_WALLET_PASSWORD", "testpass123"),
 		confirmations: confirmations,
-		client:        &http.Client{Timeout: 60 * time.Second},
+		client:        &http.Client{Timeout: 60 * time.Second, Transport: walletTransport()},
 	}
 }
 

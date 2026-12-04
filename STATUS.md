@@ -901,3 +901,9 @@ shared clone vendor, so "no pre-committed address" is actually true. Twelve test
 skips. Option C is complete end-to-end: order + vendor-fee overpay refunds, dust sweep,
 semi-auto admin queue, operator config panel, per-refund cap + daily circuit breaker,
 PGP-verified payout destinations (address-bound decrypt challenge), all test-pinned.
+
+
+## Pre-mainnet gate 2 (wallet-RPC DIGEST authentication)
+
+Digest RoundTripper wired into provider + monitor; --rpc-login on escrow + payer; unauth 401;
+wallet opened by discovered filename/password; authenticated get_balance ok; app healthy.

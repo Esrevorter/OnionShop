@@ -44,7 +44,7 @@ func daemonPost(ctx context.Context, path string, payload any, out any) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	c := &http.Client{Timeout: 20 * time.Second}
+	c := &http.Client{Timeout: 20 * time.Second, Transport: walletTransport()}
 	res, err := c.Do(req)
 	if err != nil {
 		return err
@@ -158,7 +158,7 @@ func walletPost(ctx context.Context, method string, params any, out any) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	c := &http.Client{Timeout: 30 * time.Second}
+	c := &http.Client{Timeout: 30 * time.Second, Transport: walletTransport()}
 	res, err := c.Do(req)
 	if err != nil {
 		return err
