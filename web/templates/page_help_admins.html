@@ -38,7 +38,7 @@
     <ul class="help-list">
       <li>Escrow transitions go through the pure state machine; the database CHECK enforces the same graph.</li>
       <li>Ledger entries are double-entry, append-only, and idempotent (<code>release:&lt;order&gt;</code>, <code>refund:&lt;order&gt;</code>, <code>withdraw:&lt;id&gt;</code>). Replays are no-ops.</li>
-      <li>Payments confirm on an <strong>exact amount</strong> to the order's own subaddress. Overpayment is flagged for manual review and never auto-releases; underpayment asks for the delta.</li>
+      <li>Payments confirm on an <strong>exact amount</strong> to the order's own subaddress.Overpayments below the per-refund cap are returned to the buyer automatically; larger excesses and exceptions wait in the overpay queue for operator approval, and small excesses accumulate until a sweep is economic..</li>
       <li>Refunds and payouts are broadcast on-chain and recorded with their transaction hash.</li>
     </ul>
   </div>

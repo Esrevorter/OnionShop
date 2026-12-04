@@ -968,3 +968,15 @@ pair-only index survived. 0036 now uses contains-match, excludes pkey, drops thr
 and adds per-(pair,order) uniqueness. notify select-then-inserts per order; copy rewritten per
 party; overpaid split buyer/vendor + Option-C aware; overpay notifications; audience test green;
 live chain messages dumped sender -> audience.
+
+
+## Copy audit pass 2: all stale overpay copy rewritten
+
+Rewrote every template carrying "flagged for manual review" / "do not ship yet" / shouted
+OVERPAID/UNDERPAID: buyer pages describe automatic excess return (operator only for larger
+excesses); admin help describes the queue, cap, dust sweep. Remaining audit hits (tone/dev
+leaks) listed below for review:
+
+
+
+TestUICopyCurrent guards the stale phrases; live pay page asserted carrying new wording.

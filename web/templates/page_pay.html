@@ -17,7 +17,7 @@
     <code class="crypto">{{.Order.XmrAddress}}</code>
     {{if .Order.XmrPaymentID}}<label>Payment reference</label><code class="crypto">{{.Order.XmrPaymentID}}</code>{{end}}
     <p class="form-help">{{if .LockedRate}}This invoice was locked at 1 XMR = {{.LockedRate}} when the order was created; later market moves do not change it.{{else}}Rate unavailable for this order.{{end}}</p>
-    <p class="muted">Send exactly {{fmtXMR .Order.XmrPiconero}} XMR in a single transfer. Overpayments are flagged for manual review; underpayments leave the outstanding balance shown above.</p>
+    <p class="muted">Send exactly {{fmtXMR .Order.XmrPiconero}} XMR in a single transfer. If you send more than the exact amount, the extra goes back to your refund address automatically (larger excesses wait for an operator); if you send less, the outstanding balance stays shown above.</p>
     <div class="form-actions">
       <a class="button" href="/orders/{{.Order.IDStr}}/pay">Refresh status</a>
       <a class="btn-secondary" href="/orders/{{.Order.IDStr}}">Back to order</a>
