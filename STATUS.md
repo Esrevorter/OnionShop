@@ -1163,3 +1163,10 @@ two-step login completes and single-step harness login works.
 Raw POST parses every input tag (value optional), sets username explicitly, and submits an empty
 captcha_answer followed by the filled one: server accepts (last-non-empty reader), step 1 renders
 the phrase stage. Single friction block and two-step login re-asserted.
+
+
+## Microcopy winks deployed
+
+Footer: "© 2026 OnionShop. We don’t know where you are, but we hope you’re enjoying your
+purchase." 404: "We can’t find that page. Then again, we can’t find you either, so we’re even."
+Both asserted on served pages (signed-in 404 render path).

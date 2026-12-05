@@ -395,7 +395,7 @@ func (a *App) handleNotFound(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	a.renderErrorPage(w, r, http.StatusNotFound, "The page you were looking for doesn't exist.")
+	a.renderErrorPage(w, r, http.StatusNotFound, "We can’t find that page. Then again, we can’t find you either, so we’re even.")
 }
 
 // handleMethodNotAllowed renders the uniform 405.
