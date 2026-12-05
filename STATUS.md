@@ -1178,3 +1178,11 @@ The copyright wink moved inside footer-inner (it had been appended outside the c
 page edge) and lost its own border-top (the second horizontal line). Single top rule, single
 left alignment, italic dim second line in the same typographic voice. Structural live assert:
 footer-copy inside footer-inner, exactly one occurrence, no border in its rule.
+
+
+## Footer centred: both lines, one axis
+
+footer-inner is a centred column (align-items:center + text-align:center); the link row and the
+copyright wink share one centre axis, one top rule, one typographic voice; the wink wraps at
+46rem so it reads as a deliberate second line rather than a stray block. Live-asserted on the
+served CSS and page structure.
