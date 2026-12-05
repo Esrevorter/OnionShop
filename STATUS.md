@@ -1170,3 +1170,11 @@ the phrase stage. Single friction block and two-step login re-asserted.
 Footer: "© 2026 OnionShop. We don’t know where you are, but we hope you’re enjoying your
 purchase." 404: "We can’t find that page. Then again, we can’t find you either, so we’re even."
 Both asserted on served pages (signed-in 404 render path).
+
+
+## Footer unified: one container, one rule
+
+The copyright wink moved inside footer-inner (it had been appended outside the container, at the
+page edge) and lost its own border-top (the second horizontal line). Single top rule, single
+left alignment, italic dim second line in the same typographic voice. Structural live assert:
+footer-copy inside footer-inner, exactly one occurrence, no border in its rule.

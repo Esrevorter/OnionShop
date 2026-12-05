@@ -609,4 +609,4 @@ footer a{color:var(--text-dim)}
    Explicit label so the badge is self-explanatory at a glance. */
 .header-tier{border-color:var(--onion-dim);color:var(--onion-bright);background:rgba(167,139,250,.08);animation:none}
 .header-tier-label{color:var(--text-dim);font-weight:600;text-transform:none;letter-spacing:.02em;margin-right:.15rem}
-.footer-copy{margin:var(--s3) 0 0;padding-top:var(--s3);border-top:1px solid var(--line);color:var(--text-dim);font-size:.8rem;font-style:italic}
+.footer-copy{margin:.55rem 0 0;color:var(--text-dim);font-size:.8rem;font-style:italic;letter-spacing:.01em}
