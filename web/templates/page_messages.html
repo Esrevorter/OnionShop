@@ -2,7 +2,7 @@
 {{define "title"}}Messages · OnionShop{{end}}
 {{define "body"}}
 <section class="admin-layout">
-  <div class="admin-header"><h1>Messages</h1></div>
+  <div class="admin-header"><h1>Messages</h1><a class="button" href="/messages/start">New message</a></div>
   <p class="lede warm-lede">Your conversations with vendors and our support team, all in one place.</p>
   
   {{if not .Threads}}
@@ -31,7 +31,7 @@
     <summary class="btn-secondary u-inline">Clear inbox</summary>
     <form method="post" action="/messages/clear" class="u-mt-half">
       <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
-      <input type="text" name="{{HoneypotField}}" class="sr-only" tabindex="-1" autocomplete="off">
+      {{template "honeypot" .}}
       <p class="form-help">Hides every thread from your inbox; the other party keeps their copy.</p>
       <button type="submit" class="btn-danger">Confirm</button>
     </form>

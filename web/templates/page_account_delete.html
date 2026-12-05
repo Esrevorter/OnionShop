@@ -1,0 +1,11 @@
+{{template "layout" .}}
+{{define "title"}}Close account · OnionShop{{end}}
+{{define "body"}}
+<header class="page-heading"><h1>Close account</h1><p class="lede">Closing signs out every session and anonymises your username. Order and ledger records are retained for integrity.</p></header>
+<form method="post" action="/account/delete" class="auth-card">
+  <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+  <label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required>
+  <label for="cf">Type DELETE to confirm</label><input id="cf" name="confirm" type="text" required placeholder="DELETE">
+  <div class="form-actions"><button type="submit" class="btn-danger">Close my account</button></div>
+</form>
+{{end}}

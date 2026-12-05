@@ -23,6 +23,6 @@
 {{end}}
 </ul>
 {{else}}
-<div class="empty-state"><h3>No listings found</h3><p class="muted">Try a different search or browse another category.</p><a class="button secondary" href="/">Browse marketplace</a></div>
+<div class="empty-state"><h3>No listings found</h3><p class="muted">Try a different search or browse another category.</p><a class="button secondary" href="/">Browse marketplace</a><div class="category-list u-mt-1">{{range .Categories}}<a class="chip" href="/category/{{.Slug}}">{{.Name}}</a>{{end}}</div></div>
 {{end}}
 {{end}}

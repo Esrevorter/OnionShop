@@ -1156,3 +1156,10 @@ leaving a stale pendingTokenKey (captcha bindings minted against the old token) 
 cutting hidden captcha fields. Applied the proven fix (pending rebind after rotation; friction
 partial restored if missing); rotation reverted only if reproduction still failed. Live:
 two-step login completes and single-step harness login works.
+
+
+## Browser-style duplicate-field login verified
+
+Raw POST parses every input tag (value optional), sets username explicitly, and submits an empty
+captcha_answer followed by the filled one: server accepts (last-non-empty reader), step 1 renders
+the phrase stage. Single friction block and two-step login re-asserted.

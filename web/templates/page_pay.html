@@ -5,7 +5,8 @@
   <div class="auth-intro">
     <p class="eyebrow">Escrow</p>
     <h1>Complete your payment</h1>
-    <p class="lede">Send the exact amount below to this order's private address. Payment is detected automatically after 3 confirmations.</p>
+    <p class="lede">Send the exact amount below to this order's private address. <p class="form-help">Status checks automatically; use Refresh status for an immediate check.</p>
+  <p>Payment is detected automatically after 3 confirmations.</p>
   </div>
   <div class="auth-card pay-card">
     <div class="pay-grid">
@@ -17,7 +18,8 @@
     <code class="crypto">{{.Order.XmrAddress}}</code>
     {{if .Order.XmrPaymentID}}<label>Payment reference</label><code class="crypto">{{.Order.XmrPaymentID}}</code>{{end}}
     <p class="form-help">{{if .LockedRate}}This invoice was locked at 1 XMR = {{.LockedRate}} when the order was created; later market moves do not change it.{{else}}Rate unavailable for this order.{{end}}</p>
-    <p class="muted">Send exactly {{fmtXMR .Order.XmrPiconero}} XMR in a single transfer. If you send more than the exact amount, the extra goes back to your refund address automatically (larger excesses wait for an operator); if you send less, the outstanding balance stays shown above.</p>
+    <p>Send exactly the amount shown, in a single transfer.</p>
+<ul class="help-list"><li>Sent too much? The extra is returned to your refund address automatically.</li><li>Larger excesses wait for an operator and are held safely meanwhile.</li><li>Sent too little? The outstanding balance stays shown above until topped up.</li></ul>
     <div class="form-actions">
       <a class="button" href="/orders/{{.Order.IDStr}}/pay">Refresh status</a>
       <a class="btn-secondary" href="/orders/{{.Order.IDStr}}">Back to order</a>

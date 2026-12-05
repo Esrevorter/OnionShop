@@ -5,7 +5,7 @@
   <div class="auth-intro">
     <p class="eyebrow">Vendor Application</p>
     <h1>Become a Vendor</h1>
-    <p class="lede">Submit your shop name for admin review. Approval grants you vendor privileges.</p>
+    <p class="lede">Apply with your shop name; an operator reviews it. Once approved you receive a one-time vendor fee invoice in XMR at the rate locked when it is issued — pay it from your wallet and your shop goes live after the required confirmations.</p>
   </div>
   {{if .IsVendor}}
 <div class="notice u-mb-1">You already run a shop — head to <a href="/vendor/products">My Listings</a>.</div>
@@ -21,6 +21,7 @@
     <input id="shop_name" type="text" name="shop_name" minlength="3" maxlength="60" required>
     <div class="form-actions"><button type="submit">Submit Application</button></div>
   </form>
+<div class="form-actions"><a class="btn-secondary" href="/vendor/fee">Fee invoice &amp; payment</a></div>
 {{end}}{{end}}
 </section>
 {{end}}

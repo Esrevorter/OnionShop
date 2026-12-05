@@ -1,0 +1,61 @@
+{{template "layout" .}}
+{{define "title"}}Maintenance · OnionShop{{end}}
+{{define "body"}}
+<section class="auth-layout">
+  <div class="auth-intro">
+    <p class="eyebrow">Operator console</p>
+    <h1>Maintenance mode</h1>
+    <p class="lede">Pause the marketplace for everyone except admins. Visitors get a 503 status page with the onion and hourglass; liveness, static assets and the login surface stay reachable so you can always switch it back.</p>
+    {{if .On}}<p><span class="badge badge-warning">Maintenance is ON</span></p>{{else}}<p><span class="badge badge-success">Marketplace is live</span></p>{{end}}
+    {{if .Updated}}<p class="form-help">State refreshed {{.Updated}}. The flag is stored in Postgres and cached for up to 10 seconds across the app.</p>{{end}}
+  </div>
+  <div class="auth-card">
+    <form method="post" action="/admin/maintenance" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      <input type="text" name="{{HoneypotField}}" class="sr-only" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label>Site state
+        <select name="state">
+          <option value="off"{{if not .On}} selected{{end}}>Live — normal service</option>
+          <option value="on"{{if .On}} selected{{end}}>Maintenance — visitors see the status page</option>
+        </select>
+      </label>
+      <label>Message shown to visitors (optional, max 500)
+        <textarea name="message" rows="3" maxlength="500" placeholder="We are upgrading the escrow ledger. Orders in escrow are safe and untouched.">{{.Message}}</textarea>
+      </label>
+      <label>Expected return
+        <select name="eta_minutes">
+          <option value="">No estimate</option>
+          <option value="15">About 15 minutes</option>
+          <option value="30">About 30 minutes</option>
+          <option value="60">About 1 hour</option>
+          <option value="120">About 2 hours</option>
+          <option value="240">About 4 hours</option>
+        </select>
+      </label>
+      {{if .ETA}}<p class="form-help">Currently promised: {{.ETA}}. Choosing an estimate again replaces it; choosing "No estimate" clears it.</p>{{end}}
+      <div class="form-actions">
+        <button type="submit" class="button">Apply</button>
+        <a class="btn-secondary" href="/admin/maintenance/preview">Preview status page</a>
+        <a class="btn-secondary" href="/admin">Back to dashboard</a>
+      </div>
+      <p class="form-help">Admins keep full access while maintenance is on. Everyone else receives HTTP 503 with Retry-After: 300, so well-behaved clients back off instead of hammering the socket.</p>
+    </form>
+    <div class="divider"></div>
+    <h2>Quick actions</h2>
+    <div class="form-actions">
+      <form method="post" action="/admin/maintenance">
+        <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+        <input type="hidden" name="state" value="on">
+        <input type="hidden" name="message" value="Scheduled maintenance in progress. Please check back shortly.">
+        <input type="hidden" name="eta_minutes" value="30">
+        <button type="submit" class="btn-danger">Pause for 30 minutes</button>
+      </form>
+      <form method="post" action="/admin/maintenance">
+        <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+        <input type="hidden" name="state" value="off">
+        <button type="submit" class="button">Resume service now</button>
+      </form>
+    </div>
+  </div>
+</section>
+{{end}}

@@ -477,6 +477,19 @@ func (a *App) handleCaptchaImage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(ch.Image)
 }
+
+// lastFormValue returns the last non-empty value for a key. Browsers submit every
+// duplicate field; a stray empty first copy must not defeat the filled one.
+func lastFormValue(r *http.Request, key string) string {
+	vals := r.Form[key]
+	for i := len(vals) - 1; i >= 0; i-- {
+		if strings.TrimSpace(vals[i]) != "" {
+			return vals[i]
+		}
+	}
+	return ""
+}
+
 func honeypotTriggered(r *http.Request) bool { return strings.TrimSpace(r.FormValue(honeypotField)) != "" }
 
 // frictionGrantKey records how long a successful human verification stays
@@ -512,9 +525,9 @@ func (a *App) requireFriction(w http.ResponseWriter, r *http.Request, purpose st
 		}
 	}
 	token := a.sessionTokenForRequest(r)
-	id := r.FormValue("captcha_id")
-	ans := r.FormValue("captcha_answer")
-	if err := a.captcha.Verify(ctx, r.FormValue("captcha_token"), id, ans, token, userID); err != nil {
+	id := lastFormValue(r, "captcha_id")
+	ans := lastFormValue(r, "captcha_answer")
+	if err := a.captcha.Verify(ctx, lastFormValue(r, "captcha_token"), id, ans, token, userID); err != nil {
 		return false
 	}
 	a.captcha.Burn(ctx, id)
