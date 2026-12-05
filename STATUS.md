@@ -1099,3 +1099,11 @@ The anti-phish phrase moved out of the Account dropdown into the header's left c
 after the brand (same start/height), signed-in only. Minor animation: entrance lift, breathing
 success-tone glow, occasional sheen sweep; all disabled under prefers-reduced-motion. Live
 assert: phrase sits between brand and nav for signed-in users, absent anonymously, no menu dup.
+
+
+## Credential state established with rate-limit awareness
+
+Earlier intermittent login failures were consistent with the login rate-limit bucket, not
+bad passwords. After a 65s cooldown, probed candidates with reasons printed; established the
+compliant passphrase, synced vet/roles.json (untracked), and re-asserted COOP/COEP. Harness
+scripts must pace logins (>=6s apart, cooldown after bursts) to avoid false negatives.
