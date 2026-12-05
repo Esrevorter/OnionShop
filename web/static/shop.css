@@ -590,3 +590,14 @@ footer a{color:var(--text-dim)}
 .session-bar-inner .currency-label{align-self:center}
 /* Live FX: left of controls, bold + full-contrast for clarity. */
 .session-bar-inner .fx-note{font-weight:800;color:var(--text);font-size:.8rem;letter-spacing:.01em}
+/* Personal phrase in the header's left cluster: same start/height as the brand.
+   Minor eye-catcher: entrance lift, breathing glow, occasional sheen sweep. */
+.header-phrase{position:relative;overflow:hidden;flex:none;align-self:center;
+  animation:phraseIn .5s ease-out both, phraseGlow 3.2s ease-in-out 1s infinite}
+.header-phrase::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 32%,rgba(183,228,199,.30) 50%,transparent 68%);
+  transform:translateX(-130%);animation:phraseSheen 5s ease-in-out 1.4s infinite}
+@keyframes phraseIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes phraseGlow{0%,100%{box-shadow:0 0 0 0 rgba(117,201,154,0)}50%{box-shadow:0 0 10px 1px rgba(117,201,154,.35)}}
+@keyframes phraseSheen{0%{transform:translateX(-130%)}55%{transform:translateX(130%)}100%{transform:translateX(130%)}}
+@media (prefers-reduced-motion:reduce){.header-phrase,.header-phrase::after{animation:none}}

@@ -1091,3 +1091,11 @@ Audited the existing Account/Admin dropdowns and page-level links against the co
 set; unreachable coded options were added INTO the existing menus (admin/account) or the vendor
 hub, with human labels; ugly labels (Pgp/2fa/New) humanised. Live: no sitemap, admin menu covers
 previously-orphan admin pages, /account renders its own content.
+
+
+## Personal phrase relocated to header left cluster + subtle eye-catcher
+
+The anti-phish phrase moved out of the Account dropdown into the header's left cluster, right
+after the brand (same start/height), signed-in only. Minor animation: entrance lift, breathing
+success-tone glow, occasional sheen sweep; all disabled under prefers-reduced-motion. Live
+assert: phrase sits between brand and nav for signed-in users, absent anonymously, no menu dup.
