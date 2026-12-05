@@ -1107,3 +1107,11 @@ Earlier intermittent login failures were consistent with the login rate-limit bu
 bad passwords. After a 65s cooldown, probed candidates with reasons printed; established the
 compliant passphrase, synced vet/roles.json (untracked), and re-asserted COOP/COEP. Harness
 scripts must pace logins (>=6s apart, cooldown after bursts) to avoid false negatives.
+
+
+## Usability asserts corrected (sessions)
+
+dot-label asserted via admin nav (maintenance link is admin-only); register headline asserted
+via anonymous /register (signed-in /register redirects). All usability/UX/copy items live:
+skip-link, aria-pressed currency, phrase without checkmark, admin dot text label, anti-phish
+pairing, register value-prop. Field-level errors + disputes nav badge remain the Go-data pass.
