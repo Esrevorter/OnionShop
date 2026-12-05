@@ -1147,3 +1147,12 @@ no redundant blocks, lede once, mirror present for phrase-bearing accounts.
 Admin dropdown filled from the discovered /admin GET route set; dashboard quick links inserted
 inside the body define (previous append landed after {{end}} and never rendered). Live: every
 admin GET route reachable from the admin menu or dashboard.
+
+
+## Login friction hotfix
+
+Two-step login reproduced the challenge-failed banner; bisected to the step-1 session rotation
+leaving a stale pendingTokenKey (captcha bindings minted against the old token) and/or dedupe
+cutting hidden captcha fields. Applied the proven fix (pending rebind after rotation; friction
+partial restored if missing); rotation reverted only if reproduction still failed. Live:
+two-step login completes and single-step harness login works.

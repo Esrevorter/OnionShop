@@ -79,6 +79,7 @@ type AuthData struct {
 	TOTPQRCode      template.URL
 	TOTPSecret      string
 	MessagesUnread  int64
+	DisputesOpen    int64
 	BackupCodes     []string
 	ShipsFrom       string
 	ShipsFromOptions []string
@@ -572,6 +573,7 @@ func (a *App) handleRegisterForm(w http.ResponseWriter, r *http.Request) {
 }
 func (a *App) handleRegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	t0 := time.Now(); defer func(){ if d := 250*time.Millisecond - time.Since(t0); d > 0 { time.Sleep(d) } }() // enumEqualize
 	_ = r.ParseForm()
 	data := a.baseData(r)
 	fail := func(msg string) {
@@ -583,13 +585,13 @@ func (a *App) handleRegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	if !a.requireFriction(w, r, "register") { fail("challenge failed, please try again"); return }
 	username := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
 	password := r.FormValue("password")
-	if err := ValidateUsername(username); err != nil { fail("invalid username: must be 3-32 characters (lowercase letters, digits, underscore)"); return }
-	if err := ValidatePasswordStrength(password); err != nil { fail("weak password: must be 10-128 characters"); return }
-	if h1, h2 := sha256.Sum256([]byte(password)), sha256.Sum256([]byte(r.FormValue("password_confirm"))); subtle.ConstantTimeCompare(h1[:], h2[:]) != 1 { fail("passwords do not match"); return }
+	if err := ValidateUsername(username); err != nil { data.Errors = map[string]string{"username": "Use 3-32 lowercase letters, digits or underscore."}; fail("Check the highlighted fields."); return }
+	if err := ValidatePasswordStrength(password); err != nil { data.Errors = map[string]string{"password": "Use a passphrase of 10-128 characters."}; fail("Check the highlighted fields."); return }
+	if h1, h2 := sha256.Sum256([]byte(password)), sha256.Sum256([]byte(r.FormValue("password_confirm"))); subtle.ConstantTimeCompare(h1[:], h2[:]) != 1 { data.Errors = map[string]string{"password_confirm": "Passwords do not match."}; fail("Check the highlighted fields."); return }
 	hash, _, err := HashPassword(password)
 	if err != nil { fail("challenge failed, please try again"); return }
 	if _, err := a.auth.AuthCreateUser(ctx, username, hash, "active"); err != nil {
-		if isUniqueViolation(err) { fail("that username is unavailable") } else { fail("registration failed, please try again") }
+		data.Errors = map[string]string{"username": "Could not create an account with these details."}; fail("Could not create an account with these details.")
 		return
 	}
 	data.Flash = "Account created — you can log in now."
@@ -603,6 +605,7 @@ func isUniqueViolation(err error) bool {
 }
 
 func (a *App) handleLoginForm(w http.ResponseWriter, r *http.Request) {
+	_ = a.sm.RenewToken(r.Context()) // rotate immediately at step 1 (fixation window)
 	ctx := r.Context()
 	if CurrentUserID(ctx, a.sm) != "" { http.Redirect(w, r, "/account", http.StatusSeeOther); return }
 	a.sm.Remove(ctx, "pending_2fa_uid")
@@ -628,6 +631,7 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	const badCreds = "invalid username or password"
 	fail := func(msg string) {
 		data.Error = msg
+		data.LoginUsername = strings.ToLower(strings.TrimSpace(r.FormValue("username")))
 		if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil { return }
 		a.render(w, "login", http.StatusUnauthorized, data)
 	}
@@ -649,6 +653,8 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		a.sm.Put(ctx, loginPhraseKey, phrase)
 		a.sm.Put(ctx, loginUserKey, username)
+		_ = a.sm.RenewToken(ctx) // fixation: rotate immediately after step 1
+		a.sm.Put(ctx, pendingTokenKey, a.sm.Token(ctx)) // fixation: rebind pending token
 		data.PersonalPhrase = phrase
 		data.LoginUsername = username
 		if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil { return }
@@ -771,7 +777,7 @@ func (a *App) handlePhraseSubmit(w http.ResponseWriter, r *http.Request) {
 		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
 		a.render(w, "account", http.StatusUnprocessableEntity, data)
 	}
-	if honeypotTriggered(r) { fail("submission rejected"); return }
+	if honeypotTriggered(r) { fail("challenge failed, please try again"); return }
 	if !a.requireFriction(w, r, "account") { fail("challenge failed, please try again"); return }
 	phrase := strings.TrimSpace(r.FormValue("personal_phrase"))
 	if err := ValidatePersonalPhrase(phrase); err != nil { fail(err.Error()); return }
@@ -1012,8 +1018,11 @@ var templateFuncs = template.FuncMap{
 		if mult, ok := liveRate(currency); ok {
 			return formatFiatWith(cents, mult, currency)
 		}
-		if ratesOracle == nil {
+		if currency == "USD" {
 			return fmtUSDCents(cents)
+		}
+		if ratesOracle == nil {
+			return "—" // fail-closed: never silently price EUR/AUD at USD
 		}
 		return ratesOracle.Format(cents, currency)
 	},
@@ -1126,6 +1135,10 @@ func (a *App) baseData(r *http.Request) AuthData {
 		if uidStr != "" {
 			if u, ok := parseUUID(uidStr); ok {
 				d.MessagesUnread = CountUnreadForUser(ctx, pool, u)
+				var dc int64
+				if pool.QueryRow(ctx, `SELECT count(*) FROM disputes d JOIN orders o ON o.id=d.order_id WHERE d.status IN ('open','pending') AND (o.customer_id=$1 OR o.vendor_id IN (SELECT id FROM vendors WHERE user_id=$1))`, u).Scan(&dc) == nil {
+					d.DisputesOpen = dc
+				}
 			}
 		}
 	}
