@@ -1115,3 +1115,11 @@ dot-label asserted via admin nav (maintenance link is admin-only); register head
 via anonymous /register (signed-in /register redirects). All usability/UX/copy items live:
 skip-link, aria-pressed currency, phrase without checkmark, admin dot text label, anti-phish
 pairing, register value-prop. Field-level errors + disputes nav badge remain the Go-data pass.
+
+
+## Account lifecycle surfaced; forgot-password guidance honest
+
+Change password / Close account now appear in the Account dropdown (previous insertion anchor
+missed). Login page states there is no email reset by design and points to a support ticket
+for admin-verified recovery. Live asserts: field-level register error, login username
+retention, account menu entries, disputes nav, captcha image no-store.

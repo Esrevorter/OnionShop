@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/static/shop.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="/" aria-label="OnionShop home">
@@ -37,7 +38,7 @@
       </svg>
       OnionShop
     </a>
-      {{if .IsSignedIn}}<span class="phrase-badge header-phrase" title="Your personal anti-phishing phrase — verify it on every visit">✓ {{.PersonalPhrase}}</span>{{end}}
+      {{if .IsSignedIn}}<span class="phrase-badge header-phrase" title="Your personal anti-phishing phrase — verify it on every visit">{{.PersonalPhrase}}</span>{{end}}
     <nav class="site-nav" aria-label="Main navigation">
       <a href="/">Marketplace</a>
       <a href="/search">Search</a>
@@ -69,14 +70,14 @@
           <a href="/admin/settings">Settings</a>
           <a href="/admin/vendors">Vendors</a>
           <a href="/admin/withdrawals">Withdrawals</a>
-          <a href="/admin/maintenance" title="{{if .MaintenanceOn}}Maintenance mode is ON — visitors see the status page{{else}}Site is live — pause the marketplace{{end}}">Maintenance<span class="nav-dot" data-on="{{if .MaintenanceOn}}1{{else}}0{{end}}" aria-hidden="true"></span><span class="sr-only">{{if .MaintenanceOn}}maintenance on{{else}}site live{{end}}</span></a>
+          <a href="/admin/maintenance" title="{{if .MaintenanceOn}}Maintenance mode is ON — visitors see the status page{{else}}Site is live — pause the marketplace{{end}}">Maintenance<span class="nav-dot" data-on="{{if .MaintenanceOn}}1{{else}}0{{end}}" aria-hidden="true"></span><span class="nav-dot-label">{{if .MaintenanceOn}}Paused{{else}}Live{{end}}</span><span class="sr-only">{{if .MaintenanceOn}}maintenance on{{else}}site live{{end}}</span></a>
             <a href="/help/admins">Admin Guide</a>
           </div>
         </details>
         {{end}}
         <details class="nav-group">
           <summary>Account</summary>
-          <div class="nav-menu">
+          <div class="nav-menu"><a href="/account/password">Change password</a><a href="/account/delete">Close account</a>
             {{if .PersonalPhrase}}{{end}}
             {{if .IsSignedIn}}<span class="tier-badge" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier">{{.MyTier.Name}}</span>{{end}}
     <a href="/account">Settings &amp; Security</a>
@@ -103,9 +104,9 @@
         <form method="post" action="/currency/set" class="currency-set-form">
         <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
         <span class="currency-label">Prices in</span>
-        <button type="submit" name="currency" value="USD" class="currency-btn {{if eq .PreferredCurrency "USD"}}currency-active{{end}}">USD</button>
-        <button type="submit" name="currency" value="EUR" class="currency-btn {{if eq .PreferredCurrency "EUR"}}currency-active{{end}}">EUR</button>
-        <button type="submit" name="currency" value="AUD" class="currency-btn {{if eq .PreferredCurrency "AUD"}}currency-active{{end}}">AUD</button>
+        <button type="submit" name="currency" value="USD" class="currency-btn {{if eq .PreferredCurrency "USD"}}currency-active{{end}}" aria-pressed="{{if eq .PreferredCurrency "USD"}}true{{else}}false{{end}}">USD</button>
+        <button type="submit" name="currency" value="EUR" class="currency-btn {{if eq .PreferredCurrency "EUR"}}currency-active{{end}}" aria-pressed="{{if eq .PreferredCurrency "EUR"}}true{{else}}false{{end}}">EUR</button>
+        <button type="submit" name="currency" value="AUD" class="currency-btn {{if eq .PreferredCurrency "AUD"}}currency-active{{end}}" aria-pressed="{{if eq .PreferredCurrency "AUD"}}true{{else}}false{{end}}">AUD</button>
       </form>
 
         {{if .IsSignedIn}}
@@ -119,14 +120,14 @@
       
       </div></div>
     </header>
-<main class="page-shell">
+<main class="page-shell" id="main">
   {{if .Error}}<div class="error" role="alert"><strong>We couldn't finish that step</strong><br>{{.Error}}</div>{{end}}
   {{if .Flash}}<div class="flash" role="status">{{.Flash}}</div>{{end}}
   {{block "body" .}}{{end}}
 </main>
 <footer class="site-footer">
 
-  <div class="footer-inner"><a href="/help">Help</a> · OnionShop <span aria-hidden="true">·</span> Tor Browser experience <span aria-hidden="true">·</span> Verify the onion address before signing in.</div>
+  <div class="footer-inner"><a href="/help">Help</a> · OnionShop <span aria-hidden="true">·</span> Tor Browser experience <span aria-hidden="true">·</span> Verify the onion address and your personal phrase before signing in.</div>
 </footer>
 </body>
 </html>
