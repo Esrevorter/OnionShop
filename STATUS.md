@@ -1131,3 +1131,12 @@ Tier badge now uses the same pill grammar as the personal phrase with an explici
 label on the left; onion tone distinguishes reputation from the phrase's trust tone; no animation
 on the tier (the phrase keeps the subtle eye-catcher). Live: label inside the tier pill, phrase
 intact, both in the header left cluster.
+
+
+## Login anti-phish copy de-duplicated
+
+Removed the Safety reminder card, the no-personal-phrase panel and the duplicate form-help line;
+the lede carries the single onion+phrase instruction and the functional step-2 phrase mirror is
+untouched (it is the verification mechanism, not copy). Accounts without a phrase are guided by
+the header badge + Settings & Security after sign-in, as the user noted. Two-step live asserts:
+no redundant blocks, lede once, mirror present for phrase-bearing accounts.
