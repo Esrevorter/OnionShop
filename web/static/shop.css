@@ -601,3 +601,11 @@ footer a{color:var(--text-dim)}
 @keyframes phraseGlow{0%,100%{box-shadow:0 0 0 0 rgba(117,201,154,0)}50%{box-shadow:0 0 10px 1px rgba(117,201,154,.35)}}
 @keyframes phraseSheen{0%{transform:translateX(-130%)}55%{transform:translateX(130%)}100%{transform:translateX(130%)}}
 @media (prefers-reduced-motion:reduce){.header-phrase,.header-phrase::after{animation:none}}
+.skip-link{position:absolute;left:-9999px;top:0;z-index:100;background:var(--onion);color:var(--onion-ink);padding:.5rem 1rem;border-radius:0 0 var(--r-m) 0;font-weight:700;text-decoration:none}
+.skip-link:focus{left:0}
+.nav-dot-label{font-size:.72rem;color:var(--text-dim);margin-left:.35rem}
+.header-tier{align-self:center;flex:none;margin-left:.5rem}
+/* Header tier: same pill grammar as the personal phrase, onion tone = reputation.
+   Explicit label so the badge is self-explanatory at a glance. */
+.header-tier{border-color:var(--onion-dim);color:var(--onion-bright);background:rgba(167,139,250,.08);animation:none}
+.header-tier-label{color:var(--text-dim);font-weight:600;text-transform:none;letter-spacing:.02em;margin-right:.15rem}

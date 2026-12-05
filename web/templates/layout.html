@@ -39,6 +39,7 @@
       OnionShop
     </a>
       {{if .IsSignedIn}}<span class="phrase-badge header-phrase" title="Your personal anti-phishing phrase — verify it on every visit">{{.PersonalPhrase}}</span>{{end}}
+      {{if .IsSignedIn}}<span class="phrase-badge header-tier" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier"><span class="header-tier-label">Your tier:</span> {{.MyTier.Name}}</span>{{end}}
     <nav class="site-nav" aria-label="Main navigation">
       <a href="/">Marketplace</a>
       <a href="/search">Search</a>
@@ -79,7 +80,7 @@
           <summary>Account</summary>
           <div class="nav-menu"><a href="/account/password">Change password</a><a href="/account/delete">Close account</a>
             {{if .PersonalPhrase}}{{end}}
-            {{if .IsSignedIn}}<span class="tier-badge" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier">{{.MyTier.Name}}</span>{{end}}
+            
     <a href="/account">Settings &amp; Security</a>
             {{if not (or .IsAdmin .IsVendor)}}<a href="/wallet">Wallet</a>{{end}}
             <a href="/disputes">Disputes</a>

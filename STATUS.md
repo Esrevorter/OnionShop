@@ -1123,3 +1123,11 @@ Change password / Close account now appear in the Account dropdown (previous ins
 missed). Login page states there is no email reset by design and points to a support ticket
 for admin-verified recovery. Live asserts: field-level register error, login username
 retention, account menu entries, disputes nav, captcha image no-store.
+
+
+## Header tier made self-explanatory and coherent
+
+Tier badge now uses the same pill grammar as the personal phrase with an explicit "Your tier:"
+label on the left; onion tone distinguishes reputation from the phrase's trust tone; no animation
+on the tier (the phrase keeps the subtle eye-catcher). Live: label inside the tier pill, phrase
+intact, both in the header left cluster.
