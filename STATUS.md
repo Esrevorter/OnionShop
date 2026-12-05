@@ -1140,3 +1140,10 @@ the lede carries the single onion+phrase instruction and the functional step-2 p
 untouched (it is the verification mechanism, not copy). Accounts without a phrase are guided by
 the header badge + Settings & Security after sign-in, as the user noted. Two-step live asserts:
 no redundant blocks, lede once, mirror present for phrase-bearing accounts.
+
+
+## Admin navigation complete
+
+Admin dropdown filled from the discovered /admin GET route set; dashboard quick links inserted
+inside the body define (previous append landed after {{end}} and never rendered). Live: every
+admin GET route reachable from the admin menu or dashboard.
