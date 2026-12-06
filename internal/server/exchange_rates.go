@@ -1,11 +1,11 @@
 package server
 
 import (
-	"strconv"
-	"os"
 	"context"
 	"fmt"
 	"net/http"
+	"os"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -19,9 +19,9 @@ type ExchangeRates struct {
 	rates     map[string]float64 // e.g., "EUR_USD": 1.08, "XMR_USD": 150.0
 	lastFetch time.Time
 	client    *http.Client
-	source string
-	override bool
-	feedAt time.Time
+	source    string
+	override  bool
+	feedAt    time.Time
 }
 
 // NewExchangeRates initializes the oracle.
@@ -53,8 +53,8 @@ func (e *ExchangeRates) FetchRates(ctx context.Context) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.lastFetch = time.Now()
-	
-	// TODO: Implement actual HTTP fetch here. 
+
+	// TODO: Implement actual HTTP fetch here.
 	// Example: resp, err := e.client.Get("https://api.coingecko.com/...")
 	// Parse JSON and update e.rates["XMR_USD"], etc.
 	fmt.Println("fx: no live feed configured; settlement uses operator/default rate")
@@ -62,56 +62,62 @@ func (e *ExchangeRates) FetchRates(ctx context.Context) {
 
 // GetRate returns the multiplier to convert a foreign currency to USD.
 // e.g., GetRate("EUR") returns 1.08 (1 EUR = 1.08 USD).
-func (e *ExchangeRates) GetRate(currency string) float64 {
+func (e *ExchangeRates) GetRate(currency string) (float64, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	if currency == "USD" {
-		return 1.0
+		return 1.0, nil
 	}
 	key := currency + "_USD"
-	if r, ok := e.rates[key]; ok {
-		return r
+	if r, ok := e.rates[key]; ok && r > 0 {
+		return r, nil
 	}
-	return 1.0 // Fallback
+	return 0, fmt.Errorf("fx: no live rate for %s; fail-closed", currency)
 }
 
 // USDCentsToPiconero converts USD cents to Monero piconeros (1 XMR = 10^12 piconero).
-func (e *ExchangeRates) USDCentsToPiconero(usdCents int64) int64 {
+func (e *ExchangeRates) USDCentsToPiconero(usdCents int64) (int64, error) {
 	e.mu.RLock()
-	xmrPerUsd := 1.0 / e.rates["XMR_USD"]
+	xmrUSD := e.rates["XMR_USD"]
 	e.mu.RUnlock()
-	
-	// (usdCents / 100) * xmrPerUsd * 10^12
-	// To avoid float precision loss, we do: (usdCents * 10^10 * xmrPerUsd)
+	if xmrUSD <= 0 {
+		return 0, fmt.Errorf("fx: no XMR/USD rate; fail-closed")
+	}
+	xmrPerUsd := 1.0 / xmrUSD
 	usdValue := float64(usdCents) / 100.0
 	xmrValue := usdValue * xmrPerUsd
 	piconero := int64(xmrValue * 1e12)
-	return piconero
+	if piconero <= 0 {
+		return 0, fmt.Errorf("fx: non-positive piconero amount; fail-closed")
+	}
+	return piconero, nil
 }
 
 // Format converts USD cents to the target currency and returns a formatted string.
 func (e *ExchangeRates) Format(usdCents int64, currency string) string {
-    e.mu.RLock()
-    defer e.mu.RUnlock()
-    
-    mult := 1.0
-    symbol := "$"
-    if currency == "EUR" {
-        mult = e.rates["EUR_USD"]
-        symbol = "€"
-    } else if currency == "AUD" {
-        mult = e.rates["AUD_USD"]
-        symbol = "A$"
-    }
-    
-    // Convert USD cents to target currency cents
-    targetCents := float64(usdCents) * mult
-    whole := int64(targetCents) / 100
-    frac := int64(targetCents) % 100
-    
-    return fmt.Sprintf("%s%d.%02d", symbol, whole, frac)
-}
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 
+	mult := 1.0
+	symbol := "$"
+	if currency == "EUR" {
+		mult = e.rates["EUR_USD"]
+		symbol = "€"
+	} else if currency == "AUD" {
+		mult = e.rates["AUD_USD"]
+		symbol = "A$"
+	}
+	if currency != "USD" && mult <= 0 {
+		return "—" // display fail-closed: never render a guessed fiat price
+	}
+
+	// Convert USD cents to target currency cents
+	targetCents := float64(usdCents) * mult
+	whole := int64(targetCents) / 100
+	frac := int64(targetCents) % 100
+
+	return fmt.Sprintf("%s%d.%02d", symbol, whole, frac)
+}
 
 // fmtUSDCents formats integer cents as a USD string; used as the safe fallback
 // so a missing oracle can never render a bare cent integer.
@@ -131,7 +137,9 @@ func (e *ExchangeRates) InvoiceNote() string {
 	src := e.source
 	if !e.override && !e.feedAt.IsZero() {
 		age := int(time.Since(e.feedAt).Minutes())
-		if age < 0 { age = 0 }
+		if age < 0 {
+			age = 0
+		}
 		src = fmt.Sprintf("live feed, %d min old", age)
 	}
 	return fmt.Sprintf("1 XMR = $%.2f (%s)", e.rates["XMR_USD"], src)
@@ -142,11 +150,19 @@ func (e *ExchangeRates) InvoiceNote() string {
 func (e *ExchangeRates) ApplyFeed(xmrUSD, eurUSD, audUSD float64, at time.Time, source string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if !e.override && xmrUSD > 0 { e.rates["XMR_USD"] = xmrUSD }
-	if eurUSD > 0 { e.rates["EUR_USD"] = eurUSD }
-	if audUSD > 0 { e.rates["AUD_USD"] = audUSD }
+	if !e.override && xmrUSD > 0 {
+		e.rates["XMR_USD"] = xmrUSD
+	}
+	if eurUSD > 0 {
+		e.rates["EUR_USD"] = eurUSD
+	}
+	if audUSD > 0 {
+		e.rates["AUD_USD"] = audUSD
+	}
 	e.feedAt = at
-	if source != "" { e.source = source }
+	if source != "" {
+		e.source = source
+	}
 }
 
 // SettlementReady reports whether an invoice may be priced at all. A built-in
@@ -156,7 +172,9 @@ func (e *ExchangeRates) ApplyFeed(xmrUSD, eurUSD, audUSD float64, at time.Time, 
 func (e *ExchangeRates) SettlementReady() (bool, string) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	if e.override { return true, "" }
+	if e.override {
+		return true, ""
+	}
 	if e.feedAt.IsZero() {
 		return false, "no live exchange rate is available yet. Please try again shortly."
 	}
@@ -169,6 +187,8 @@ func (e *ExchangeRates) SettlementReady() (bool, string) {
 // LockedXMRUSD derives the rate actually baked into an order from its stored
 // USD total and piconero amount, so the payment page can state the truth.
 func LockedXMRUSD(usdCents, piconero int64) float64 {
-	if usdCents <= 0 || piconero <= 0 { return 0 }
+	if usdCents <= 0 || piconero <= 0 {
+		return 0
+	}
 	return (float64(usdCents) / 100.0) / (float64(piconero) / 1e12)
 }

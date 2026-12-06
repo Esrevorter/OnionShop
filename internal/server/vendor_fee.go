@@ -1,12 +1,12 @@
 package server
 
 import (
-	"strings"
 	"context"
 	"fmt"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -188,7 +188,12 @@ func (a *App) handleVendorFeePost(w http.ResponseWriter, r *http.Request) {
 	if oracle == nil {
 		oracle = NewExchangeRates()
 	}
-	pico := oracle.USDCentsToPiconero(cents)
+	pico, fxErr := oracle.USDCentsToPiconero(cents)
+	if fxErr != nil || pico <= 0 {
+		log.Printf("server: vendor fee pricing refused: %v", sanitizedErr(fxErr))
+		writeGenericError(w)
+		return
+	}
 	pico = ((pico + 500000) / 1000000) * 1000000
 	var payID pgtype.UUID
 	if err := pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&payID); err != nil {
@@ -237,9 +242,9 @@ func (a *App) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	cents := vendorFeeCents(ctx, pool)
 	data := AdminSettingsData{
-		AuthData: a.baseData(r),
-		FeeUSD:   fmt.Sprintf("%d.%02d", cents/100, cents%100),
-		FeePercent: fmt.Sprintf("%d.%02d", platformFeeBPS(ctx,pool)/100, platformFeeBPS(ctx,pool)%100),
+		AuthData:   a.baseData(r),
+		FeeUSD:     fmt.Sprintf("%d.%02d", cents/100, cents%100),
+		FeePercent: fmt.Sprintf("%d.%02d", platformFeeBPS(ctx, pool)/100, platformFeeBPS(ctx, pool)%100),
 	}
 	if r.URL.Query().Get("saved") == "1" {
 		data.Flash = "Vendor fee updated."
@@ -356,7 +361,11 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 	}
 	log.Printf("xmr: checking %d vendor fee payments", len(pending))
 	confReq := 3
-	if v := os.Getenv("XMR_CONFIRMATIONS_REQUIRED"); v != "" { if n, e := strconv.Atoi(v); e == nil && n > 0 { confReq = n } }
+	if v := os.Getenv("XMR_CONFIRMATIONS_REQUIRED"); v != "" {
+		if n, e := strconv.Atoi(v); e == nil && n > 0 {
+			confReq = n
+		}
+	}
 	for _, p := range pending {
 		paid, tx, err := provider.CheckPayment(ctx, p.id, p.addr, p.pico)
 		if err != nil || !paid {

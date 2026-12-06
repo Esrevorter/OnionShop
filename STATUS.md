@@ -1186,3 +1186,13 @@ footer-inner is a centred column (align-items:center + text-align:center); the l
 copyright wink share one centre axis, one top rule, one typographic voice; the wink wraps at
 46rem so it reads as a deliberate second line rather than a stray block. Live-asserted on the
 served CSS and page structure.
+
+
+## FX fail-closed done precisely (damage reverted)
+
+Reverted the regex-damaged files to origin/main, then exact-anchor surgery: GetRate and
+USDCentsToPiconero return errors (missing/zero rates, non-positive amounts); the two handler
+callers use their existing fail-closed idioms (checkout rolls back orders and fails; vendor fee
+refuses); Format renders an em dash instead of a guessed fiat price. Regression tests pin
+missing-rate errors and the USD identity. Step-1 session validation and header single-source
+re-verified live against the compiled const.
