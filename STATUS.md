@@ -1196,3 +1196,11 @@ callers use their existing fail-closed idioms (checkout rolls back orders and fa
 refuses); Format renders an em dash instead of a guessed fiat price. Regression tests pin
 missing-rate errors and the USD identity. Step-1 session validation and header single-source
 re-verified live against the compiled const.
+
+
+## Pay render test fixed (per-page body define)
+
+The test now composes layout + non-page extras + only page_pay.html, mirroring buildTemplates;
+previously parsing all pages let the last body define win and rendered the wrong page. The test
+asserts the explained 30s auto-refresh, matching meta, valid lede, rendered address and manual
+refresh control. Login step IDs and aria-pressed re-asserted live.
