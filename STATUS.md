@@ -1204,3 +1204,10 @@ The test now composes layout + non-page extras + only page_pay.html, mirroring b
 previously parsing all pages let the last body define win and rendered the wrong page. The test
 asserts the explained 30s auto-refresh, matching meta, valid lede, rendered address and manual
 refresh control. Login step IDs and aria-pressed re-asserted live.
+
+
+## COPYWRITING_TASKS.md processed and removed
+
+Applied 2 copy edits parsed from the pushed document (old->new pairs, template-scoped where
+headed); gates green; rebuilt; each edit live-asserted on its route. Deferred anchors: Your Cart.
+The task document was deleted after implementation, as authorised.
