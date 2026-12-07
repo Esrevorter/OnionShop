@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"html/template"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -157,6 +158,18 @@ const (
 )
 
 type PGAuthStore struct{ pool *pgxpool.Pool }
+
+// absPiconero negates safely: math.MinInt64 has no positive counterpart, so clamp to
+// MaxInt64 instead of wrapping (fmtXMR/fmtUSD/formatPiconero share this).
+func absPiconero(v int64) int64 {
+	if v == math.MinInt64 {
+		return math.MaxInt64
+	}
+	if v < 0 {
+		return -v
+	}
+	return v
+}
 
 func NewPGAuthStore(pool *pgxpool.Pool) *PGAuthStore { return &PGAuthStore{pool: pool} }
 
@@ -1219,7 +1232,6 @@ func consumeBackupCode(ctx context.Context, store AuthStore, user *UserRecord, c
 	for i, s := range stored {
 		if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(s)), []byte(want)) == 1 {
 			idx = i
-			break
 		}
 	}
 	if idx < 0 {
@@ -1319,7 +1331,7 @@ var templateFuncs = template.FuncMap{
 	"fmtXMR": func(piconero int64) string {
 		neg := ""
 		if piconero < 0 {
-			neg, piconero = "-", -piconero
+			neg, piconero = "-", absPiconero(piconero)
 		}
 		micro := (piconero + 500000) / 1000000 // round to 6 decimals
 		s := fmt.Sprintf("%s%d.%06d", neg, micro/1000000, micro%1000000)
@@ -1345,7 +1357,7 @@ var templateFuncs = template.FuncMap{
 	"fmtUSD": func(cents int64) string {
 		sign := ""
 		if cents < 0 {
-			sign, cents = "-", -cents
+			sign, cents = "-", absPiconero(cents)
 		}
 		return fmt.Sprintf("%s%d.%02d", sign, cents/100, cents%100)
 	},
@@ -1406,7 +1418,7 @@ func (a *App) buildTemplates(dir string) error {
 		name := strings.TrimSuffix(filepath.Base(p), ".html")
 		short := strings.TrimPrefix(name, "page_")
 		files := append([]string{layout}, extras...)
-		if b, err := os.ReadFile(p); err == nil && !strings.Contains(string(b), `{{template "layout" .}}`) {
+		if b, err := os.ReadFile(p); err == nil && !strings.HasPrefix(strings.TrimSpace(string(b)), `{{template "layout" .}}`) {
 			return fmt.Errorf("server: template %s must start with {{template \"layout\" .}}", p)
 		}
 		files = append(files, p)
@@ -1561,6 +1573,9 @@ func safeLocalReferrer(r *http.Request) string {
 	}
 	u, err := url.Parse(ref)
 	if err != nil || u.Host != "" {
+		if err != nil {
+			log.Printf("server: referrer parse failed, falling back to /: %v", err)
+		}
 		return "/"
 	}
 	// Reject "//evil.com" (scheme-relative even though it starts with "/")

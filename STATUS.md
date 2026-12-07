@@ -1232,3 +1232,11 @@ rebuilt, live-sanity green, and pushed. Main now matches deployment.
 Signed-in asserted as HTTP 200 without a login password form (post follows redirects; layout has
 no assumed logout label). Buyer two-step login and vendor post-failure retry green. All eleven
 medium items pinned; gates green; explicit staging; pushed.
+
+
+## Lower-priority batch (1-15) CLOSED
+
+Stray matched lines removed; consumeBackupCode retains its original full-scan idx semantics
+(no early exit, constant-time compare per code). Template layout check is a true prefix test.
+All fifteen items addressed (7/11 deferred with evidence for schema-grounded follow-up). Pins,
+clone gates, login rehearsal green; pushed with explicit staging.
