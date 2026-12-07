@@ -236,10 +236,14 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	uid := CurrentUserID(ctx, a.sm)
 	data := CheckoutData{AuthData: a.baseData(r)}
+	var liveCart Cart
 
 	fail := func(msg string) {
 		data.Error = msg
-		cart, _ := GetCart(ctx, a.deps.RDB, uid)
+		cart := liveCart
+		if cart == nil {
+			cart, _ = GetCart(ctx, a.deps.RDB, uid)
+		}
 		data.Cart = cart
 		if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 			groups, total := a.checkoutGroups(ctx, pool, cart)
@@ -285,6 +289,7 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	liveCart = cart
 	// Re-validate authoritative price/stock/status from DB (cart may be stale).
 	for pid, item := range cart {
 		puid, ok := parseUUID(pid)

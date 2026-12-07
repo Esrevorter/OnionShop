@@ -380,6 +380,9 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 			if oerr != nil || !found || amt < p.pico || conf < confReq {
 				continue
 			}
+			if tx2 == "" {
+				continue
+			}
 			tx = tx2
 			if _, err := pool.Exec(ctx, `UPDATE vendor_fee_payments SET status='paid', tx_hash=$1, paid_at=now()
 				WHERE id=$2 AND status='awaiting_payment'`, tx, p.id); err != nil {

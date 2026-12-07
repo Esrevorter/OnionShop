@@ -60,11 +60,7 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 	if err := BroadcastApprovedOverpays(ctx, pool, provider); err != nil {
 		log.Printf("xmr: approved overpay broadcast failed: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now()
-		WHERE status='awaiting_payment' AND (xmr_address IS NULL OR xmr_amount_piconero <= 0)
-		AND created_at < now() - interval '5 minutes'`); err != nil {
-		log.Printf("xmr: unpayable order cleanup failed: %v", err)
-	}
+	cancelUnpayableOrders(ctx, pool)
 	expRows, _ := pool.Query(ctx, `SELECT id FROM orders WHERE status='awaiting_payment' AND created_at <= now() - interval '12 hours'`)
 	var expIDs []pgtype.UUID
 	if expRows != nil {
@@ -77,8 +73,10 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 		expRows.Close()
 	}
 	if len(expIDs) > 0 {
-		if _, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now() WHERE status='awaiting_payment' AND created_at <= now() - interval '12 hours'`); err != nil {
-			log.Printf("server: order state write failed: %v", err)
+		for _, e := range expIDs {
+			if tag, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now() WHERE id=$1 AND status='awaiting_payment'`, e); err == nil && tag.RowsAffected() == 1 {
+				restoreOrderStock(ctx, pool, e)
+			}
 		}
 		for _, e := range expIDs {
 			_ = notifyOrderEvent(ctx, pool, e, "cancelled", "")
@@ -183,4 +181,27 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 	}
 
 	return nil
+}
+
+// cancelUnpayableOrders cancels address-less/amount-less orders per order and restores their
+// stock; the previous bulk UPDATE silently discarded decremented inventory.
+func cancelUnpayableOrders(ctx context.Context, pool *pgxpool.Pool) {
+	rows, err := pool.Query(ctx, `SELECT id FROM orders WHERE status='awaiting_payment' AND (xmr_address IS NULL OR xmr_amount_piconero <= 0) AND created_at < now() - interval '5 minutes'`)
+	if err != nil {
+		log.Printf("xmr: unpayable order query failed: %v", sanitizedErr(err))
+		return
+	}
+	var ids []pgtype.UUID
+	for rows.Next() {
+		var oid pgtype.UUID
+		if rows.Scan(&oid) == nil {
+			ids = append(ids, oid)
+		}
+	}
+	rows.Close()
+	for _, oid := range ids {
+		if tag, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now() WHERE id=$1 AND status='awaiting_payment'`, oid); err == nil && tag.RowsAffected() == 1 {
+			restoreOrderStock(ctx, pool, oid)
+		}
+	}
 }

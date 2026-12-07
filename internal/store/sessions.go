@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/alexedwards/scs/v2"
@@ -287,7 +288,8 @@ func (s *FallbackStore) CommitCtx(ctx context.Context, token string, b []byte, e
 			return nil // already expired upstream; nothing to cache
 		}
 		if err := s.rdb.Set(ctx, s.key(token), b, ttl).Err(); err != nil {
-			return fmt.Errorf("%w: redis mirror: %v", ErrStoreUnavailable, err)
+			log.Printf("sessions: redis mirror commit failed (durable row saved): %v", err)
+			return nil
 		}
 	}
 	return nil

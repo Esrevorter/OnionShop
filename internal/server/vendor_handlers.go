@@ -341,7 +341,10 @@ func (a *App) handleVendorDecision(w http.ResponseWriter, r *http.Request) {
 			log.Printf("server: vendor promotion failed: %v", err)
 		}
 		if err := a.InvalidateUserSessions(ctx, uuidString(target.UserID)); err != nil {
-			log.Printf("server: session invalidation after vendor approval failed: %v", err)
+			log.Printf("ALERT: session invalidation after vendor approval failed for %s: %v; retrying", uuidString(target.UserID), err)
+			if err2 := a.InvalidateUserSessions(ctx, uuidString(target.UserID)); err2 != nil {
+				log.Printf("ALERT: vendor approval invalidation retry failed for %s: %v", uuidString(target.UserID), err2)
+			}
 		}
 	}
 	actorID, _ := a.currentUUID(r)

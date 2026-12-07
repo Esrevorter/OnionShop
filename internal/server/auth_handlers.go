@@ -490,6 +490,33 @@ func (s *PGAuthStore) AuthUserRole(ctx context.Context, id pgtype.UUID) (string,
 	return role, nil
 }
 
+// mergeGuestCart folds the anonymous session-keyed cart into the user's cart at login so
+// session rotation never orphans guest items.
+func (a *App) mergeGuestCart(ctx context.Context, oldTok, userID string) {
+	if a.deps.RDB == nil || oldTok == "" || oldTok == userID {
+		return
+	}
+	guest, err := GetCart(ctx, a.deps.RDB, oldTok)
+	if err != nil || len(guest) == 0 {
+		return
+	}
+	user, _ := GetCart(ctx, a.deps.RDB, userID)
+	if user == nil {
+		user = make(Cart)
+	}
+	for pid, item := range guest {
+		if cur, exists := user[pid]; exists {
+			item.Qty = cur.Qty + item.Qty
+		}
+		user[pid] = item
+	}
+	if err := SaveCart(ctx, a.deps.RDB, userID, user); err != nil {
+		log.Printf("server: guest cart merge failed: %v", sanitizedErr(err))
+		return
+	}
+	_ = a.deps.RDB.Del(ctx, "cart:"+oldTok).Err()
+}
+
 func (a *App) RegisterAuthRoutes(auth AuthStore, captcha *CaptchaService, sessions SessionLinker, templateDir string) error {
 	return a.RegisterAuthRoutesFull(auth, captcha, sessions, nil, nil, templateDir)
 }
@@ -634,7 +661,6 @@ func (a *App) requireFriction(w http.ResponseWriter, r *http.Request, purpose st
 		return false
 	}
 	a.captcha.Burn(ctx, id)
-	a.sm.PopString(ctx, pendingTokenKey)
 	if !sensitive && userID != "" {
 		a.sm.Put(ctx, frictionGrantKey, time.Now().Add(frictionGrantTTL).Unix())
 	}
@@ -893,9 +919,11 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	statusOK := user.Status == "active"
 	if p, _, perr := decodeArgon(user.PasswordHash); perr == nil && NeedsUpgrade(p) {
 		if nh, _, herr := HashPassword(password); herr == nil {
-			if uerr := a.auth.AuthUpdatePasswordHash(ctx, user.ID, nh); uerr != nil {
-				log.Printf("auth: password param upgrade failed (non-fatal): %v", sanitizedErr(uerr))
-			}
+			go func() {
+				if uerr := a.auth.AuthUpdatePasswordHash(context.Background(), user.ID, nh); uerr != nil {
+					log.Printf("auth: password param upgrade failed (non-fatal): %v", sanitizedErr(uerr))
+				}
+			}()
 		}
 	} else {
 		DummyVerify() // equalize work between upgraded/non-upgraded accounts
@@ -916,6 +944,7 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	a.mergeGuestCart(ctx, a.sm.Token(ctx), uuidString(user.ID))
 	if err := RotateOnAuth(ctx, a.sm); err != nil {
 		writeGenericError(w)
 		return
@@ -1147,6 +1176,7 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 	a.sm.Remove(ctx, pgp2faLoginIssuedKey)
 
 	a.sm.Remove(ctx, "pending_2fa_uid")
+	a.mergeGuestCart(ctx, a.sm.Token(ctx), uuidString(uid))
 	if err := RotateOnAuth(ctx, a.sm); err != nil {
 		writeGenericError(w)
 		return

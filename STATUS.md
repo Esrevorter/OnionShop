@@ -1225,3 +1225,10 @@ settlement gate). Live buyer/vendor pages healthy.
 The uncommitted local work (intro gate and improvements) was build-gated, staged per-path (never
 CRED/scripts), committed, rebased onto origin/main (PR #59 + task snapshot), re-gated on a clone,
 rebuilt, live-sanity green, and pushed. Main now matches deployment.
+
+
+## Medium batch (5-15) CLOSED with structural success assertions
+
+Signed-in asserted as HTTP 200 without a login password form (post follows redirects; layout has
+no assumed logout label). Buyer two-step login and vendor post-failure retry green. All eleven
+medium items pinned; gates green; explicit staging; pushed.

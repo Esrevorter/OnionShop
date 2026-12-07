@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -275,12 +277,8 @@ func write429(w http.ResponseWriter, _ *http.Request, d Decision) {
 // never appear verbatim in Redis keyspace dumps (SECURITY_AND_OPSEC.md §2 data
 // minimisation applied to infrastructure metadata).
 func hashKey(s string) string {
-	const offset, prime = uint64(5381), uint64(33)
-	h := offset
-	for i := 0; i < len(s); i++ {
-		h = h*prime ^ uint64(s[i])
-	}
-	return strconv.FormatUint(h, 16)
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])[:16]
 }
 
 // randSeq adds entropy to the ZSET member so two requests landing in the same

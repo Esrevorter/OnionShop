@@ -293,7 +293,7 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 			// Excess refunded: complete the order for the EXPECTED amount only.
 			if status == "awaiting_payment" && flag == "over" {
 				if next, err := Apply(StateAwaitingPayment, EventPaymentConfirmed); err == nil {
-					_, _ = pool.Exec(ctx, `UPDATE orders SET status=$1, observed_piconero=$2, payment_flag=NULL, updated_at=now()
+					_, _ = pool.Exec(ctx, `UPDATE orders SET status=$1, observed_piconero=$2, payment_flag=NULL, updated_at=now(), paid_at=CASE WHEN $1='in_escrow' THEN COALESCE(paid_at, now()) ELSE paid_at END
 						WHERE id=$3 AND status='awaiting_payment' AND payment_flag='over'`, string(next), expected, orderID)
 				}
 			}

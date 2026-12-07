@@ -101,7 +101,7 @@ func (a *App) handleAdminForceCancel(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "order cannot be cancelled from current state", http.StatusBadRequest)
 			return
 		}
-		if _, err := pool.Exec(r.Context(), `UPDATE orders SET status=$1, cancelled_at=now(), updated_at=now() WHERE id=$2`, string(next), id); err != nil {
+		if _, err := pool.Exec(r.Context(), `UPDATE orders SET status=$1, cancelled_at=now(), updated_at=now() , paid_at=CASE WHEN $1='in_escrow' THEN COALESCE(paid_at, now()) ELSE paid_at END, paid_at=CASE WHEN $1=\'in_escrow\' THEN COALESCE(paid_at, now()) ELSE paid_at END WHERE id=$2`, string(next), id); err != nil {
 			writeGenericError(w)
 			return
 		}

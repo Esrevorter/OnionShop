@@ -177,7 +177,7 @@ func (a *App) adminDisputeResolve(w http.ResponseWriter, r *http.Request, event 
 		writeGenericError(w)
 		return
 	}
-	if _, err := tx.Exec(r.Context(), `UPDATE orders SET status=$1, updated_at=now() WHERE id=$2`, string(next), orderID); err != nil {
+	if _, err := tx.Exec(r.Context(), `UPDATE orders SET status=$1, updated_at=now() , paid_at=CASE WHEN $1='in_escrow' THEN COALESCE(paid_at, now()) ELSE paid_at END, paid_at=CASE WHEN $1=\'in_escrow\' THEN COALESCE(paid_at, now()) ELSE paid_at END WHERE id=$2`, string(next), orderID); err != nil {
 		writeGenericError(w)
 		return
 	}

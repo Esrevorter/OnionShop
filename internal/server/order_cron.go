@@ -38,7 +38,7 @@ func RunOrderCron(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 
 	// 2. Auto-cancel in_escrow (no-ship after 3 days)
-	rows2, err := pool.Query(ctx, `SELECT id FROM orders WHERE status = 'in_escrow' AND created_at < $1`, now.Add(-3*24*time.Hour))
+	rows2, err := pool.Query(ctx, `SELECT id FROM orders WHERE status = 'in_escrow' AND COALESCE(paid_at, created_at) < $1`, now.Add(-3*24*time.Hour))
 	if err != nil {
 		return fmt.Errorf("server: query in_escrow: %w", err)
 	}
