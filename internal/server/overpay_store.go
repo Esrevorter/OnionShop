@@ -4,8 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"sync"
-	"time"
+	"math"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,41 +12,27 @@ import (
 
 // overpayFeeEstimate is the conservative per-refund network-fee estimate used to
 // deduct the fee from the excess. Operator-configurable via site_settings.
-// overpayFeeEstimate is cached for one poll cycle so every decision and sweep within
-// the cycle uses the SAME estimate; operator changes apply at the next refresh. Dust is
-// stored GROSS and the fee is applied exactly once, at sweep time, so repeated accumulate
-// decisions can never shrink a refund by re-fee-ing the same dust.
-var (
-	overpayFeeMu    sync.Mutex
-	overpayFeeCache int64
-	overpayFeeAt    time.Time
-)
-
+// overpayFeeEstimate reads the operator-configured estimate directly: the value is
+// deterministic for stable settings, and dust is stored GROSS so the fee is applied exactly
+// once at sweep time — repeated accumulate decisions never re-fee the same dust.
 func overpayFeeEstimate(ctx context.Context, pool *pgxpool.Pool) int64 {
-	overpayFeeMu.Lock()
-	defer overpayFeeMu.Unlock()
-	if overpayFeeCache > 0 && time.Since(overpayFeeAt) < 60*time.Second {
-		return overpayFeeCache
-	}
-	v := int64(100000000) // 0.0001 XMR
-	if s, ok := overpaySetting(ctx, pool, "overpay_refund_fee_estimate_piconero"); ok {
+	if v, ok := overpaySetting(ctx, pool, "overpay_refund_fee_estimate_piconero"); ok {
 		var n int64
-		if _, err := fmt.Sscan(s, &n); err == nil && n >= 0 {
-			v = n
+		if _, err := fmt.Sscan(v, &n); err == nil && n >= 0 {
+			return n
 		}
 	}
-	if overpayFeeCache > 0 && v != overpayFeeCache {
-		log.Printf("overpay: fee estimate refreshed %d -> %d piconero", overpayFeeCache, v)
-	}
-	overpayFeeCache = v
-	overpayFeeAt = time.Now()
-	return v
+	return 100000000 // 0.0001 XMR
 }
 
 func overpayDailySpent(ctx context.Context, pool *pgxpool.Pool) int64 {
 	var n int64
-	_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(net_piconero+fee_piconero),0)
+	err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(net_piconero+fee_piconero),0)
 		FROM overpay_refunds WHERE status='settled' AND settled_at >= date_trunc('day', now())`).Scan(&n)
+	if err != nil {
+		log.Printf("ALERT: overpay daily-spent query failed; failing closed: %v", err)
+		return math.MaxInt64
+	}
 	return n
 }
 
@@ -210,13 +195,29 @@ func SweepOverpayDust(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 		if net > cfg.AutoCap || daily+net+fee > cfg.DailyCap {
 			continue
 		}
+		// Claim the dust BEFORE broadcasting: zeroing first means a crash or query
+		// failure can never cause the same balance to be sent twice.
+		claim, cerr := pool.Exec(ctx, `UPDATE overpay_dust SET balance_piconero=0, updated_at=now()
+			WHERE beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3 AND balance_piconero=$4`, g.kind, g.ben, g.addr, g.total)
+		if cerr != nil || claim.RowsAffected() != 1 {
+			continue
+		}
 		txh, err := provider.SendTransaction(ctx, g.addr, net)
 		if err != nil {
+			// Nothing sent: return the dust so a later tick retries.
+			_, _ = pool.Exec(ctx, `UPDATE overpay_dust SET balance_piconero=balance_piconero+$4, updated_at=now()
+				WHERE beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr, g.total)
+			log.Printf("ALERT: overpay dust broadcast failed for %s: %v", g.addr, err)
 			continue
 		}
 		members, err := pool.Query(ctx, `SELECT id FROM overpay_refunds
 			WHERE status='accumulated' AND beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr)
 		if err != nil {
+			// Coins already moved: never re-add dust. Surface for manual reconcile.
+			_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason='member_query_failed', updated_at=now()
+				WHERE status='accumulated' AND beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr)
+			log.Printf("ALERT: dust tx %s sent but member query failed: %v; obligations flagged for reconcile", txh, err)
+			daily += net + fee
 			continue
 		}
 		var ids []pgtype.UUID
@@ -228,10 +229,13 @@ func SweepOverpayDust(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 		}
 		members.Close()
 		for _, id := range ids {
-			_ = settleOverpayWithTx(ctx, pool, id, txh)
+			if serr := settleOverpayWithTx(ctx, pool, id, txh); serr != nil {
+				if serr2 := settleOverpayWithTx(ctx, pool, id, txh); serr2 != nil {
+					_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason='ledger_post_failed', updated_at=now() WHERE id=$1`, id)
+					log.Printf("ALERT: dust tx %s sent but ledger post failed for obligation %s: %v", txh, uuidString(id), serr2)
+				}
+			}
 		}
-		_, _ = pool.Exec(ctx, `UPDATE overpay_dust SET balance_piconero=0, updated_at=now()
-			WHERE beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr)
 		daily += net + fee
 	}
 	return nil
@@ -329,7 +333,7 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 // BroadcastApprovedOverpays settles obligations an admin approved (semi-auto path).
 // Called from the poller, which holds the provider; admin handlers never spend.
 func BroadcastApprovedOverpays(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) error {
-	rows, err := pool.Query(ctx, `SELECT id FROM overpay_refunds WHERE status='approved' ORDER BY created_at`)
+	rows, err := pool.Query(ctx, `SELECT id FROM overpay_refunds WHERE status IN ('approved','failed') ORDER BY created_at`)
 	if err != nil {
 		return err
 	}

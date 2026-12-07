@@ -1263,3 +1263,12 @@ pushed; helper scripts removed; CRED ignored. Tree clean, HEAD == origin/main.
 origin/main audited for gate.go (onionGate/handleGateContinue) and the four money fixes; missing
 pieces recovered from the newest git ref containing them (no reconstruction). FULL go build/vet/
 test ./... green on a disposable clone BEFORE pushing. Fix branch pushed and main fast-forwarded.
+
+
+## Audit batch closed on a FRESH clone
+
+Unused imports removed; clone recreated from a fresh dump before gating (prior overpay failures
+were stale-clone artifacts, not code defects). Full go build/vet/test ./... green; dust claim-
+before-broadcast, settle retry+ALERT, failed-liability retry, dailySpent fail-closed, fee
+fail-closed, DeleteCtx mirror non-fatal, single cancel owner, formatFiatWith clamp, poller
+once-guards, alerted writes, liveRates XMR, single-owner pin. Rehearsal green; pushed.

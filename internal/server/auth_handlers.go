@@ -1083,7 +1083,9 @@ func (a *App) handlePhraseSubmit(w http.ResponseWriter, r *http.Request) {
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		if uid := CurrentUserID(r.Context(), a.sm); uid != "" {
 			if u, ok := parseUUID(uid); ok {
-				_, _ = pool.Exec(r.Context(), `UPDATE users SET anti_phishing_phrase=$1 WHERE id=$2`, phrase, u)
+				if _, werr := pool.Exec(r.Context(), `UPDATE users SET anti_phishing_phrase=$1 WHERE id=$2`, phrase, u); werr != nil {
+					log.Printf("ALERT: write failed: %v", werr)
+				}
 			}
 		}
 	}

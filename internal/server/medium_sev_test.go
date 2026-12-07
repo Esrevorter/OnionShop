@@ -48,8 +48,11 @@ func TestMediumPins(t *testing.T) {
 		t.Fatalf("hashKey must equal truncated SHA-256 hex")
 	}
 	pp := msrc(t, "payment_poller.go")
-	if !strings.Contains(pp, "restoreOrderStock(ctx, pool, e)") {
-		t.Fatalf("expired cancels must restore stock per order")
+	if strings.Contains(pp, "expIDs") {
+		t.Fatalf("12h expiry must have a single owner (cron), not the poller")
+	}
+	if !strings.Contains(msrc(t, "order_cron.go"), "restoreOrderStock(ctx, pool, id)") {
+		t.Fatalf("cron cancel path must restore stock per order")
 	}
 	if !strings.Contains(msrc(t, "order_cron.go"), "COALESCE(paid_at, created_at)") {
 		t.Fatalf("auto-release window must use paid_at")

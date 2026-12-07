@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 
@@ -124,9 +125,11 @@ func (a *App) handleVendorPayoutCommit(w http.ResponseWriter, r *http.Request) {
 			a.renderAs(w, "vendor_payout_address", http.StatusOK, data)
 			return
 		}
-		_, _ = pool.Exec(ctx, `INSERT INTO vendor_payout_addresses (vendor_id, address, pgp_signature, verified)
+		if _, werr := pool.Exec(ctx, `INSERT INTO vendor_payout_addresses (vendor_id, address, pgp_signature, verified)
 			VALUES ($1,$2,'decrypt-challenge',true)
-			ON CONFLICT (vendor_id, address) DO UPDATE SET verified=true, revoked_at=NULL`, vrow.ID, addr)
+			ON CONFLICT (vendor_id, address) DO UPDATE SET verified=true, revoked_at=NULL`, vrow.ID, addr); werr != nil {
+			log.Printf("ALERT: write failed: %v", werr)
+		}
 		_, _ = pool.Exec(ctx, `DELETE FROM payout_challenges WHERE vendor_id=$1`, vrow.ID)
 		http.Redirect(w, r, "/vendor/payout-address", http.StatusSeeOther)
 		return

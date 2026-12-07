@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 
@@ -89,8 +90,10 @@ func (a *App) handleAdminOverpayApprove(w http.ResponseWriter, r *http.Request) 
 		http.Redirect(w, r, "/admin/overpay", http.StatusSeeOther)
 		return
 	}
-	_, _ = pool.Exec(r.Context(), `UPDATE overpay_refunds SET status='approved', updated_at=now()
-		WHERE id=$1 AND status IN ('proposed','exception','failed')`, id)
+	if _, werr := pool.Exec(r.Context(), `UPDATE overpay_refunds SET status='approved', updated_at=now()
+		WHERE id=$1 AND status IN ('proposed','exception','failed')`, id); werr != nil {
+		log.Printf("ALERT: write failed: %v", werr)
+	}
 	http.Redirect(w, r, "/admin/overpay", http.StatusSeeOther)
 }
 

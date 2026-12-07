@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -14,28 +15,33 @@ import (
 
 // StartPaymentPoller runs a background goroutine that checks for payments.
 // Only active when XMR_MODE=rpc.
+var onceStartPaymentPoller sync.Once
+
 func StartPaymentPoller(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) {
-	if os.Getenv("XMR_MODE") != "rpc" {
-		log.Printf("xmr: payment poller disabled (XMR_MODE != rpc)")
-		return
-	}
-	log.Printf("xmr: starting payment poller (interval=30s, confirmations=%s)",
-		os.Getenv("XMR_CONFIRMATIONS_REQUIRED"))
-
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			log.Printf("xmr: payment poller stopped")
+	onceStartPaymentPoller.Do(func() {
+		if os.Getenv("XMR_MODE") != "rpc" {
+			log.Printf("xmr: payment poller disabled (XMR_MODE != rpc)")
 			return
-		case <-ticker.C:
-			if err := pollPayments(ctx, pool, provider); err != nil {
-				log.Printf("xmr: poll error: %v", err)
+		}
+		log.Printf("xmr: starting payment poller (interval=30s, confirmations=%s)",
+			os.Getenv("XMR_CONFIRMATIONS_REQUIRED"))
+
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ctx.Done():
+				log.Printf("xmr: payment poller stopped")
+				return
+			case <-ticker.C:
+				if err := pollPayments(ctx, pool, provider); err != nil {
+					log.Printf("xmr: poll error: %v", err)
+				}
 			}
 		}
-	}
+
+	})
 }
 
 // payableOrder is one candidate for payment detection. addr is scanned nullably:
@@ -61,27 +67,7 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 		log.Printf("xmr: approved overpay broadcast failed: %v", err)
 	}
 	cancelUnpayableOrders(ctx, pool)
-	expRows, _ := pool.Query(ctx, `SELECT id FROM orders WHERE status='awaiting_payment' AND created_at <= now() - interval '12 hours'`)
-	var expIDs []pgtype.UUID
-	if expRows != nil {
-		for expRows.Next() {
-			var e pgtype.UUID
-			if expRows.Scan(&e) == nil {
-				expIDs = append(expIDs, e)
-			}
-		}
-		expRows.Close()
-	}
-	if len(expIDs) > 0 {
-		for _, e := range expIDs {
-			if tag, err := pool.Exec(ctx, `UPDATE orders SET status='cancelled', updated_at=now() WHERE id=$1 AND status='awaiting_payment'`, e); err == nil && tag.RowsAffected() == 1 {
-				restoreOrderStock(ctx, pool, e)
-			}
-		}
-		for _, e := range expIDs {
-			_ = notifyOrderEvent(ctx, pool, e, "cancelled", "")
-		}
-	}
+	// 12h expiry is owned solely by RunOrderCron (single cancel owner).
 	// Find orders awaiting payment
 	rows, err := pool.Query(ctx, `
 		SELECT id, xmr_amount_piconero, xmr_address 

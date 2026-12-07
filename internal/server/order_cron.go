@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -107,27 +108,32 @@ func RunOrderCron(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
+var onceStartOrderCron sync.Once
+
 func StartOrderCron(ctx context.Context, pool *pgxpool.Pool) {
-	t := time.NewTicker(1 * time.Hour)
-	defer t.Stop()
-	var lastRetention time.Time
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			if err := RunOrderCron(ctx, pool); err != nil {
-				log.Printf("server: order cron failed: %v", err)
-			}
-			if time.Since(lastRetention) >= 24*time.Hour {
-				lastRetention = time.Now()
-				rep, err := RunRetention(ctx, pool, RetentionDays())
-				if err != nil {
-					log.Printf("server: retention failed: %v", err)
-				} else if rep.Orders+rep.Messages+rep.Logins > 0 {
-					log.Printf("server: retention purged order-plaintext=%d messages=%d logins=%d", rep.Orders, rep.Messages, rep.Logins)
+	onceStartOrderCron.Do(func() {
+		t := time.NewTicker(1 * time.Hour)
+		defer t.Stop()
+		var lastRetention time.Time
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if err := RunOrderCron(ctx, pool); err != nil {
+					log.Printf("server: order cron failed: %v", err)
+				}
+				if time.Since(lastRetention) >= 24*time.Hour {
+					lastRetention = time.Now()
+					rep, err := RunRetention(ctx, pool, RetentionDays())
+					if err != nil {
+						log.Printf("server: retention failed: %v", err)
+					} else if rep.Orders+rep.Messages+rep.Logins > 0 {
+						log.Printf("server: retention purged order-plaintext=%d messages=%d logins=%d", rep.Orders, rep.Messages, rep.Logins)
+					}
 				}
 			}
 		}
-	}
+
+	})
 }

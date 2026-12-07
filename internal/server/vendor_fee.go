@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"os"
@@ -318,17 +319,22 @@ func (a *App) handleAdminSettingsPost(w http.ResponseWriter, r *http.Request) {
 
 // ---- fee poller ----
 
+var onceStartVendorFeePoller sync.Once
+
 func StartVendorFeePoller(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) {
-	t := time.NewTicker(30 * time.Second)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			pollVendorFees(ctx, pool, provider)
+	onceStartVendorFeePoller.Do(func() {
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				pollVendorFees(ctx, pool, provider)
+			}
 		}
-	}
+
+	})
 }
 
 func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) {

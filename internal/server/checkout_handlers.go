@@ -465,7 +465,10 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	// Lock the commission on these orders NOW: the admin may change the rate
 	// later, and an in-flight order must keep the terms the vendor agreed to.
 	var bps int64
-	_ = pool.QueryRow(ctx, `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&bps)
+	if err := pool.QueryRow(ctx, `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&bps); err != nil {
+		fail("service unavailable, please try again")
+		return
+	}
 	if bps > 0 {
 		for _, oid := range orderIDs {
 			if _, err := pool.Exec(ctx, `UPDATE orders SET platform_fee_bps=$1 WHERE id=$2 AND status='awaiting_payment'`, bps, oid); err != nil {

@@ -56,7 +56,9 @@ func PostEscrowRelease(ctx context.Context, pool *pgxpool.Pool, vendorID, orderI
 		return err
 	}
 	var bps int64
-	_ = pool.QueryRow(ctx, `SELECT COALESCE(platform_fee_bps,0) FROM orders WHERE id=$1`, orderID).Scan(&bps)
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(platform_fee_bps,0) FROM orders WHERE id=$1`, orderID).Scan(&bps); err != nil {
+		return fmt.Errorf("server: platform fee lookup: %w", err)
+	}
 	fee := platformFee(piconero, bps)
 	net := piconero - fee
 	var txref pgtype.UUID

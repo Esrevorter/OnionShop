@@ -300,7 +300,7 @@ func (s *FallbackStore) DeleteCtx(ctx context.Context, token string) error {
 	var firstErr error
 	if s.rdb != nil {
 		if err := s.rdb.Del(ctx, s.key(token)).Err(); err != nil && !errors.Is(err, redis.Nil) {
-			firstErr = fmt.Errorf("%w: redis delete: %v", ErrStoreUnavailable, err)
+			log.Printf("sessions: redis mirror delete failed (durable row deleted): %v", err)
 		}
 	}
 	if s.fallback != nil {

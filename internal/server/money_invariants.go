@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -94,22 +95,27 @@ func DaemonNettype(ctx context.Context) (string, error) {
 }
 
 // StartIntegrityMonitor runs the money invariants on a slow ticker.
+var onceStartIntegrityMonitor sync.Once
+
 func StartIntegrityMonitor(ctx context.Context, pool *pgxpool.Pool) {
-	if pool == nil {
-		return
-	}
-	t := time.NewTicker(5 * time.Minute)
-	go func() {
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				checkMoneyInvariants(ctx, pool)
-			}
+	onceStartIntegrityMonitor.Do(func() {
+		if pool == nil {
+			return
 		}
-	}()
+		t := time.NewTicker(5 * time.Minute)
+		go func() {
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+					checkMoneyInvariants(ctx, pool)
+				}
+			}
+		}()
+
+	})
 }
 
 func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {

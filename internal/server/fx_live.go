@@ -9,6 +9,7 @@ import (
 )
 
 type liveRates struct {
+	XMR float64
 	EUR float64
 	AUD float64
 	at  time.Time
@@ -38,7 +39,7 @@ func formatFiatWith(cents int64, mult float64, currency string) string {
 	target := int64(math.Round(float64(cents) * mult))
 	sign := ""
 	if target < 0 {
-		sign, target = "-", -target
+		sign, target = "-", absPiconero(target)
 	}
 	sym := "$"
 	switch currency {

@@ -55,7 +55,7 @@ func startRatesFeed(ctx context.Context) {
 		if ratesOracle != nil {
 			ratesOracle.ApplyFeed(f.XMRUSD, f.EURUSD, f.AUDUSD, at, f.Source)
 		}
-		liveRatesStore.Store(&liveRates{EUR: f.EURUSD, AUD: f.AUDUSD, at: at})
+		liveRatesStore.Store(&liveRates{XMR: f.XMRUSD, EUR: f.EURUSD, AUD: f.AUDUSD, at: at})
 	}
 	go func() {
 		defer rdb.Close()
