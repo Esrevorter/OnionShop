@@ -1218,3 +1218,10 @@ The task document was deleted after implementation, as authorised.
 failClosedProvider returns errProviderClosed from every method; clone-DB gates green (transfer
 aggregation, compensating stock rollback, provider fail-closed in production, vendor-fee
 settlement gate). Live buyer/vendor pages healthy.
+
+
+## Deployment drift reconciled into main
+
+The uncommitted local work (intro gate and improvements) was build-gated, staged per-path (never
+CRED/scripts), committed, rebased onto origin/main (PR #59 + task snapshot), re-gated on a clone,
+rebuilt, live-sanity green, and pushed. Main now matches deployment.
