@@ -1240,3 +1240,11 @@ Stray matched lines removed; consumeBackupCode retains its original full-scan id
 (no early exit, constant-time compare per code). Template layout check is a true prefix test.
 All fifteen items addressed (7/11 deferred with evidence for schema-grounded follow-up). Pins,
 clone gates, login rehearsal green; pushed with explicit staging.
+
+
+## Item 11 closed; item 7 ground truth captured
+
+overpayFeeEstimate cached per poll cycle (deterministic across polls; operator changes apply at
+next refresh, logged); dust stored gross, fee applied once at sweep — documented and pinned by
+TestOverpayFeeDeterministicAcrossPolls. baseData exact queries printed as CTE ground truth for
+the item-7 rewrite. Gates + rehearsal green; pushed.

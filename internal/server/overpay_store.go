@@ -3,6 +3,9 @@ package server
 import (
 	"context"
 	"fmt"
+	"log"
+	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -10,14 +13,35 @@ import (
 
 // overpayFeeEstimate is the conservative per-refund network-fee estimate used to
 // deduct the fee from the excess. Operator-configurable via site_settings.
+// overpayFeeEstimate is cached for one poll cycle so every decision and sweep within
+// the cycle uses the SAME estimate; operator changes apply at the next refresh. Dust is
+// stored GROSS and the fee is applied exactly once, at sweep time, so repeated accumulate
+// decisions can never shrink a refund by re-fee-ing the same dust.
+var (
+	overpayFeeMu    sync.Mutex
+	overpayFeeCache int64
+	overpayFeeAt    time.Time
+)
+
 func overpayFeeEstimate(ctx context.Context, pool *pgxpool.Pool) int64 {
-	if v, ok := overpaySetting(ctx, pool, "overpay_refund_fee_estimate_piconero"); ok {
+	overpayFeeMu.Lock()
+	defer overpayFeeMu.Unlock()
+	if overpayFeeCache > 0 && time.Since(overpayFeeAt) < 60*time.Second {
+		return overpayFeeCache
+	}
+	v := int64(100000000) // 0.0001 XMR
+	if s, ok := overpaySetting(ctx, pool, "overpay_refund_fee_estimate_piconero"); ok {
 		var n int64
-		if _, err := fmt.Sscan(v, &n); err == nil && n >= 0 {
-			return n
+		if _, err := fmt.Sscan(s, &n); err == nil && n >= 0 {
+			v = n
 		}
 	}
-	return 100000000 // 0.0001 XMR
+	if overpayFeeCache > 0 && v != overpayFeeCache {
+		log.Printf("overpay: fee estimate refreshed %d -> %d piconero", overpayFeeCache, v)
+	}
+	overpayFeeCache = v
+	overpayFeeAt = time.Now()
+	return v
 }
 
 func overpayDailySpent(ctx context.Context, pool *pgxpool.Pool) int64 {
