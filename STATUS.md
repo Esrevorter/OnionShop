@@ -1248,3 +1248,11 @@ overpayFeeEstimate cached per poll cycle (deterministic across polls; operator c
 next refresh, logged); dust stored gross, fee applied once at sweep — documented and pinned by
 TestOverpayFeeDeterministicAcrossPolls. baseData exact queries printed as CTE ground truth for
 the item-7 rewrite. Gates + rehearsal green; pushed.
+
+
+## Final audit: committed and pushed, full suite green
+
+Item 12 re-diagnosed: the pinned TestAbsoluteExpiryRenewsStaleSession requires renew-on-expiry,
+and the original createdKey restamp already prevents per-request churn; destroy-only reverted.
+Full server suite green on clone; remaining drift carried forward with explicit staging and
+pushed; helper scripts removed; CRED ignored. Tree clean, HEAD == origin/main.
