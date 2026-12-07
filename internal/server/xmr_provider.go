@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -154,17 +155,25 @@ func (p *RPCProvider) subaddrIndex(ctx context.Context, address string) (int, bo
 	}
 	p.idxMu.Unlock()
 	result, err := p.callRPC(ctx, "get_address", map[string]interface{}{"account_index": 0})
-	if err != nil { return 0, false }
+	if err != nil {
+		return 0, false
+	}
 	var resp struct {
 		Addresses []struct {
 			Address      string `json:"address"`
 			AddressIndex int    `json:"address_index"`
 		} `json:"addresses"`
 	}
-	if err := json.Unmarshal(result, &resp); err != nil { return 0, false }
+	if err := json.Unmarshal(result, &resp); err != nil {
+		return 0, false
+	}
 	p.idxMu.Lock()
-	if p.idxCache == nil { p.idxCache = map[string]int{} }
-	for _, a := range resp.Addresses { p.idxCache[a.Address] = a.AddressIndex }
+	if p.idxCache == nil {
+		p.idxCache = map[string]int{}
+	}
+	for _, a := range resp.Addresses {
+		p.idxCache[a.Address] = a.AddressIndex
+	}
 	idx, ok := p.idxCache[address]
 	p.idxMu.Unlock()
 	return idx, ok
@@ -223,10 +232,20 @@ func (p *RPCProvider) ObservedAmount(ctx context.Context, orderID pgtype.UUID, a
 	if err != nil {
 		return 0, "", 0, false, err
 	}
+	var sum int64
+	var maxConf int
+	var tx string
+	found := false
 	for _, t := range ts {
-		return t.Amount, t.TxID, t.Confirmations, true, nil
+
+		sum += t.Amount
+		if t.Confirmations > maxConf {
+			maxConf = t.Confirmations
+			tx = t.TxID
+		}
+		found = true
 	}
-	return 0, "", 0, false, nil
+	return sum, tx, maxConf, found, nil
 }
 
 func (p *RPCProvider) CreatePaymentAddress(ctx context.Context, orderID pgtype.UUID) (string, string, error) {
@@ -312,6 +331,9 @@ func (m *MockProvider) SendTransaction(ctx context.Context, destAddr string, pic
 
 // NewMoneroProvider factory: returns RPC or Mock based on XMR_MODE env var.
 func NewMoneroProvider() MoneroProvider {
+	if os.Getenv("APP_ENV") == "production" && strings.ToLower(strings.TrimSpace(os.Getenv("XMR_MODE"))) != "rpc" {
+		return failClosedProvider{}
+	}
 	// Only an RPC provider touches real money. MockProvider.SendTransaction returns
 	// "mock_tx_hash" with no error, so a silent fallback would mark payouts paid,
 	// debit the vendor ledger and never move a coin. Accept the mode tolerantly but
@@ -329,3 +351,34 @@ func NewMoneroProvider() MoneroProvider {
 }
 
 var mockWarn sync.Once
+
+// failClosedProvider refuses every operation when production runs without a real RPC
+// provider; a mode typo must never mark payouts/refunds as broadcast.
+type failClosedProvider struct{}
+
+var errProviderClosed = errors.New("server: monero provider unavailable (fail-closed)")
+
+func (failClosedProvider) CreatePaymentAddress(ctx context.Context, orderID pgtype.UUID) (addr, paymentID string, err error) {
+	log.Printf("server: monero provider fail-closed (production without RPC); CreatePaymentAddress refused")
+	return "", "", errProviderClosed
+}
+
+func (failClosedProvider) CheckPayment(ctx context.Context, orderID pgtype.UUID, address string, expectedPiconero int64) (paid bool, txHash string, err error) {
+	log.Printf("server: monero provider fail-closed (production without RPC); CheckPayment refused")
+	return false, "", errProviderClosed
+}
+
+func (failClosedProvider) ObservedAmount(ctx context.Context, orderID pgtype.UUID, address string) (amount int64, txHash string, confirmations int, found bool, err error) {
+	log.Printf("server: monero provider fail-closed (production without RPC); ObservedAmount refused")
+	return 0, "", 0, false, errProviderClosed
+}
+
+func (failClosedProvider) GetBalance(ctx context.Context) (int64, error) {
+	log.Printf("server: monero provider fail-closed (production without RPC); GetBalance refused")
+	return 0, errProviderClosed
+}
+
+func (failClosedProvider) SendTransaction(ctx context.Context, destAddr string, piconero int64) (txHash string, err error) {
+	log.Printf("server: monero provider fail-closed (production without RPC); SendTransaction refused")
+	return "", errProviderClosed
+}

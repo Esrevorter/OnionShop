@@ -1211,3 +1211,10 @@ refresh control. Login step IDs and aria-pressed re-asserted live.
 Applied 2 copy edits parsed from the pushed document (old->new pairs, template-scoped where
 headed); gates green; rebuilt; each edit live-asserted on its route. Deferred anchors: Your Cart.
 The task document was deleted after implementation, as authorised.
+
+
+## High-severity money fixes green and live
+
+failClosedProvider returns errProviderClosed from every method; clone-DB gates green (transfer
+aggregation, compensating stock rollback, provider fail-closed in production, vendor-fee
+settlement gate). Live buyer/vendor pages healthy.
