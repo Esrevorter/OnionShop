@@ -18,7 +18,9 @@ const defaultRetentionDays = 180
 
 func RetentionDays() int {
 	if v := os.Getenv("RETENTION_DAYS"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 { return n }
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return n
+		}
 	}
 	return defaultRetentionDays
 }
@@ -29,13 +31,17 @@ func nullableSentinel(ctx context.Context, pool *pgxpool.Pool, column string) an
 	var n string
 	_ = pool.QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
 		WHERE table_name='orders' AND column_name=$1`, column).Scan(&n)
-	if n == "YES" { return nil }
+	if n == "YES" {
+		return nil
+	}
 	return ""
 }
 
 func RunRetention(ctx context.Context, pool *pgxpool.Pool, days int) (RetentionReport, error) {
 	var rep RetentionReport
-	if pool == nil || days <= 0 { return rep, nil }
+	if pool == nil || days <= 0 {
+		return rep, nil
+	}
 	cutoff := time.Now().UTC().AddDate(0, 0, -days)
 	terminal := `status IN ('released','refunded','cancelled')
 		AND COALESCE(released_at, cancelled_at, updated_at) < $2
@@ -61,13 +67,21 @@ func RunRetention(ctx context.Context, pool *pgxpool.Pool, days int) (RetentionR
 		    WHERE t.id = m.thread_id
 		      AND (o.status NOT IN ('released','refunded','cancelled')
 		           OR EXISTS (SELECT 1 FROM disputes d WHERE d.order_id=o.id AND d.resolution IS NULL)))`, cutoff)
-	if err != nil { log.Printf("server: retention messages failed: %v", err) } else { rep.Messages = tag.RowsAffected() }
+	if err != nil {
+		log.Printf("server: retention messages failed: %v", err)
+	} else {
+		rep.Messages = tag.RowsAffected()
+	}
 
 	var exists bool
 	_ = pool.QueryRow(ctx, `SELECT to_regclass('public.login_history') IS NOT NULL`).Scan(&exists)
 	if exists {
 		tag, err := pool.Exec(ctx, `DELETE FROM login_history WHERE occurred_at < $1`, cutoff)
-		if err != nil { log.Printf("server: retention login_history failed: %v", err) } else { rep.Logins = tag.RowsAffected() }
+		if err != nil {
+			log.Printf("server: retention login_history failed: %v", err)
+		} else {
+			rep.Logins = tag.RowsAffected()
+		}
 	}
 	return rep, nil
 }

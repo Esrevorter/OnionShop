@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Shared HTTP client for OnionShop role vetting: cookies, CSRF, friction, 2FA."""
+import time
 import http.cookiejar, urllib.request, urllib.parse, urllib.error, ssl, re, json, time
 import hmac, hashlib, struct, html, sys, os
 from html.parser import HTMLParser
@@ -311,3 +312,28 @@ def login_password_only(base, user, pw):
     p = c.get("/login")
     r, note = c.submit(p, "/login", {"username": user, "password": pw})
     return c, r
+
+def enter_site(c, wait=6, tries=2):
+    """Walk the anonymous intro gate like a human: load, dwell past the server-enforced
+    minimum, click the real control with every hidden field. Surfaces the gate's notice
+    and retries once with a fresh pass if the click is rejected."""
+    for attempt in range(tries):
+        pg = c.get("/")
+        if "One moment at the door" not in pg.body:
+            return pg
+        time.sleep(wait)
+        forms = parse(pg.body).forms
+        f = next((f for f in forms if f["method"] == "post"), None)
+        if f is None:
+            return pg
+        extra = {}
+        m = re.search(r'<button[^>]*name="([^"]+)"[^>]*value="([^"]*)"', pg.body)
+        if m:
+            extra[m.group(1)] = m.group(2)
+        r, _ = c.submit(pg, f["action"], extra)
+        body = r.body if r is not None else ""
+        if "One moment at the door" not in body:
+            return r if r is not None else pg
+        notice = re.search(r'class="notice[^"]*"[^>]*>(.*?)</', body, re.S)
+        print("  gate notice: %s" % (notice.group(1).strip() if notice else "(none)"))
+    return c.get("/")

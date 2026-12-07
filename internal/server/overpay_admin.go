@@ -109,9 +109,9 @@ func (a *App) handleAdminOverpayConfig(w http.ResponseWriter, r *http.Request) {
 		set("overpay_refund_enabled", v)
 	}
 	for field, key := range map[string]string{
-		"auto_cap_xmr": "overpay_refund_auto_cap_piconero",
-		"dust_min_xmr": "overpay_refund_dust_min_piconero",
-		"daily_cap_xmr": "overpay_refund_daily_cap_piconero",
+		"auto_cap_xmr":     "overpay_refund_auto_cap_piconero",
+		"dust_min_xmr":     "overpay_refund_dust_min_piconero",
+		"daily_cap_xmr":    "overpay_refund_daily_cap_piconero",
 		"fee_estimate_xmr": "overpay_refund_fee_estimate_piconero",
 	} {
 		if v := r.FormValue(field); v != "" {

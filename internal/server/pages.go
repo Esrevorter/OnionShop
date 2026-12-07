@@ -25,6 +25,10 @@ func (a *App) registerPageRoutes(r chi.Router) {
 	}
 
 	mountPage("/wallet", "wallet")
+	r.Get("/account/password", requireLogin(http.HandlerFunc(a.handlePasswordForm)))
+	r.Post("/account/password", requireLogin(http.HandlerFunc(a.handlePasswordChange)))
+	r.Get("/account/delete", requireLogin(http.HandlerFunc(a.handleDeleteForm)))
+	r.Post("/account/delete", requireLogin(http.HandlerFunc(a.handleAccountDelete)))
 	r.Get("/orders", a.renderOrdersPage)
 	mountPage("/disputes", "disputes")
 	mountPage("/tickets", "tickets")

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"io"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -10,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -23,13 +23,13 @@ import (
 )
 
 const (
-	productPurpose = "product"
-	productTitleMin, productTitleMax = 3, 200
-	productDescMax = 20000
+	productPurpose                                                = "product"
+	productTitleMin, productTitleMax                              = 3, 200
+	productDescMax                                                = 20000
 	productStatusDraft, productStatusActive, productStatusRemoved = "draft", "active", "removed"
-	maxUploadSize = 10 << 20 // 10 MB total
-	maxFiles = 5
-	uploadDir = "/var/lib/onionshop/uploads"
+	maxUploadSize                                                 = 10 << 20 // 10 MB total
+	maxFiles                                                      = 5
+	uploadDir                                                     = "/var/lib/onionshop/uploads"
 )
 
 type ProductFormData struct {
@@ -43,7 +43,6 @@ type ProductFormData struct {
 func (a *App) productData(r *http.Request) *ProductFormData {
 	return &ProductFormData{AuthData: a.baseData(r)}
 }
-
 
 func (a *App) hasActiveShippingOptions(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID) bool {
 	opts, err := ShippingListActiveByVendor(ctx, pool, vendorID)
@@ -96,14 +95,18 @@ func (a *App) handleProductList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, ErrFeeRequired) {
 			data.Error = "Your vendor account is approved, but the onboarding fee has not been paid. Complete payment on the Vendor Fee page to manage listings."
-			if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
+			if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+				return
+			}
 			a.renderAs(w, "vendor_products", http.StatusOK, data)
 			return
 		}
 		if errors.Is(err, ErrNotFound) {
 			data.Error = "no approved vendor profile on this account"
-				if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
-	a.renderAs(w, "vendor_products", http.StatusOK, data)
+			if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+				return
+			}
+			a.renderAs(w, "vendor_products", http.StatusOK, data)
 			return
 		}
 		log.Printf("server: vendor row lookup failed: %v", sanitizedErr(err))
@@ -674,11 +677,11 @@ func (a *App) handleAddToCart(w http.ResponseWriter, r *http.Request) {
 		cart[key] = item
 	} else {
 		cart[key] = CartItem{
-			ProductID: key,
-			Title:     p.Title,
-			PriceUSDCents:  p.PriceUSDCents,
-			Qty:       1,
-			VendorID:  uuidString(p.VendorID),
+			ProductID:     key,
+			Title:         p.Title,
+			PriceUSDCents: p.PriceUSDCents,
+			Qty:           1,
+			VendorID:      uuidString(p.VendorID),
 		}
 	}
 	if err := SaveCart(ctx, a.deps.RDB, uid, cart); err != nil {
@@ -695,10 +698,10 @@ func (a *App) auditProduct(ctx context.Context, actorID pgtype.UUID, action stri
 		return
 	}
 	details, _ := json.Marshal(map[string]any{
-		"product_id": uuidString(p.ID),
-		"title":      p.Title,
-		"price_usd_cents":  p.PriceUSDCents,
-		"status":     p.Status,
+		"product_id":      uuidString(p.ID),
+		"title":           p.Title,
+		"price_usd_cents": p.PriceUSDCents,
+		"status":          p.Status,
 	})
 	if err := a.auth.AuditAppend(ctx, actorID, "user", action, "product:"+uuidString(p.ID), string(details)); err != nil {
 		log.Printf("server: %s audit write failed (non-fatal): %v", action, sanitizedErr(err))

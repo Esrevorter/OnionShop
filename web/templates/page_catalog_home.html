@@ -5,21 +5,21 @@
 {{define "body"}}
 <section class="hero" aria-labelledby="market-title">
   <div>
-    <p class="eyebrow">A quieter way to shop</p>
-    <h1 id="market-title">Independent shops. One thoughtful marketplace.</h1>
-    <p class="lede">Browse vendor listings and compare details at your own pace. Always verify the onion address and read each listing carefully.</p>
+    <p class="eyebrow">Fresh picks daily-ish</p>
+    <h1 id="market-title">Small shops. Serious privacy.</h1>
+    <p class="lede">Browse independent vendors, compare listings without a single cookie popping up, and pay in Monero held safely in escrow.</p>
     <form method="get" action="/search" role="search">
       <label for="market-search">Find a listing</label>
       <div class="search-row">
-        <input id="market-search" type="search" name="q" placeholder="Search products and descriptions" maxlength="200">
+        <input id="market-search" type="search" name="q" placeholder="Search listings — or browse like it's a market stall" maxlength="200">
         <button type="submit">Search</button>
       </div>
     </form>
   </div>
   <aside class="hero-card">
-    <p class="eyebrow">Privacy by design</p>
+    <p class="eyebrow">Built for the slow lane (on purpose)</p>
     <strong>Server-rendered. No JavaScript.</strong>
-    <p class="muted">A lightweight interface designed for Tor Browser and slower connections.</p>
+    <p class="muted">One plain HTML page per click. It loads fast on Tor, works with images off, and gives trackers nothing to chew on.</p>
   </aside>
 </section>
 
@@ -34,7 +34,7 @@
 
 {{if .TopVendors}}
 <section aria-labelledby="vendor-title">
-  <div class="section-heading"><h2 id="vendor-title">Community favorites</h2><span class="muted">Based on completed sales</span></div>
+  <div class="section-heading"><h2 id="vendor-title">Standing ovations</h2><span class="muted">Ranked by completed sales</span></div>
   <ol class="vendor-list">
   {{range .TopVendors}}
     <li class="vendor-row"><span class="rank">{{.Rank}}</span><div><strong>{{.ShopName}}</strong><div class="muted"><a href="/u/{{.VendorUsername}}">@{{.VendorUsername}}</a>{{if .Eta}} · {{.Eta}} dispatch{{end}}</div></div><span class="vendor-rating">{{printf "%.2f" .AvgRating}}/5 · {{.SalesCount}} sales</span></li>
@@ -48,6 +48,6 @@
   {{template "productgrid" .}}
 </section>
 {{if not .IsVendor}}
-<p class="vendor-callout"><span>Have something to offer?</span> {{if not .IsVendor}}<a class="button secondary" href="/vendor/apply">Apply to become a vendor</a>{{end}}</p>
+<p class="vendor-callout"><span>Got stock worth shilling? Vendor spots are open.</span> {{if not .IsVendor}}<a class="button secondary" href="/vendor/apply">Apply to become a vendor</a>{{end}}</p>
 {{end}}
 {{end}}

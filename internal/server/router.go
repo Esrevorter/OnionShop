@@ -7,8 +7,8 @@ import (
 	"html/template"
 	"net"
 	"net/http"
-	"strconv"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,7 +77,10 @@ type Deps struct {
 	// Pool is the Postgres connection pool. The interface includes Ping so
 	// the health endpoint can actively verify reachability (readiness)
 	// rather than just checking for a non-nil pointer.
-	Pool      interface{ Close(); Ping(context.Context) error }
+	Pool interface {
+		Close()
+		Ping(context.Context) error
+	}
 	RDB       *redis.Client
 	Sm        *scs.SessionManager
 	Limiters  map[string]*RateLimiter
@@ -375,13 +378,13 @@ func (a *App) renderErrorPage(w http.ResponseWriter, r *http.Request, code int, 
 		ErrorCode:    strconv.Itoa(code),
 		ErrorMessage: msg,
 	}
-	
+
 	tpl := a.templates["error"]
 	if tpl == nil {
 		http.Error(w, msg, code)
 		return
 	}
-	
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
 	_ = tpl.ExecuteTemplate(w, "layout", data)
@@ -403,5 +406,5 @@ func (a *App) handleMethodNotAllowed(w http.ResponseWriter, r *http.Request) {
 	a.renderErrorPage(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 }
 
-var _ chi.Router // reserved: route mounting stays chi-typed (AGENTS.md §2)
+var _ chi.Router             // reserved: route mounting stays chi-typed (AGENTS.md §2)
 var _ = middleware.RequestID // reserved: request IDs arrive with structured logs in Phase 3

@@ -794,5 +794,3 @@ func extractInput(t *testing.T, body, want string) string {
 	// base64url tokens can carry.
 	return strings.NewReplacer("&amp;", "&", "&#43;", "+", "&#61;", "=", "&#47;", "/").Replace(s)
 }
-
-

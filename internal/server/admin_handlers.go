@@ -111,7 +111,7 @@ func (a *App) handleAdminBanUser(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	_ = r.ParseForm()
 
-		targetID := strings.TrimSpace(r.FormValue("user_id"))
+	targetID := strings.TrimSpace(r.FormValue("user_id"))
 	action := r.FormValue("action")
 	if targetID == "" || (action != "ban" && action != "unban") {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -225,7 +225,7 @@ func (a *App) handleAdminCategoryCreate(w http.ResponseWriter, r *http.Request) 
 		a.renderAs(w, "admin_categories", http.StatusUnprocessableEntity, CategoryData{AuthData: data})
 	}
 
-		name := strings.TrimSpace(r.FormValue("name"))
+	name := strings.TrimSpace(r.FormValue("name"))
 	slug := strings.ToLower(strings.TrimSpace(r.FormValue("slug")))
 
 	if len(name) < 2 || len(name) > 50 {
@@ -281,7 +281,7 @@ func (a *App) handleAdminResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-		tempPass := generateTempPassword()
+	tempPass := generateTempPassword()
 	hash, _, err := HashPassword(tempPass)
 	if err != nil {
 		log.Printf("server: password hash failed: %v", err)

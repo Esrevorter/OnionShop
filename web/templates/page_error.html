@@ -5,7 +5,7 @@
 {{define "body"}}
 <section class="auth-layout">
   <div class="auth-intro">
-    <p class="eyebrow">System Status</p>
+    <p class="eyebrow">Somewhere a pipe burst</p>
     <h1>{{.ErrorCode}}</h1>
     <p class="u-prose lede">{{.ErrorMessage}}</p>
   </div>
@@ -15,11 +15,11 @@
     {{if eq .ErrorCode "403"}}
       <p>You do not have permission to access this resource. This usually means you are logged out or trying to view a vendor-only page without the correct role.</p>
     {{else if eq .ErrorCode "404"}}
-      <p>The page or item you requested could not be found. It may have been removed by the vendor or never existed.</p>
+      <p>Nothing here — the listing may have been pulled by its vendor, or the link mistyped. Onion addresses don't autocorrect.</p>
     {{else if eq .ErrorCode "405"}}
-      <p>The HTTP method used is not allowed for this resource.</p>
+      <p>That action isn't allowed here. If you got this from a link, the link is stale — head back to the marketplace.</p>
     {{else if eq .ErrorCode "500"}}
-      <p>An unexpected server error occurred. Our team has been notified. Please try again later.</p>
+      <p>Something broke on our side and the alarm went off. Give it a minute and try again.</p>
     {{else}}
       <p>An error occurred while processing your request.</p>
     {{end}}

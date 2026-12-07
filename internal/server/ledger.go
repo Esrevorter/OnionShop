@@ -22,9 +22,9 @@ func NewLedgerService(pool *pgxpool.Pool) *LedgerService {
 
 // LedgerLeg represents one side (debit or credit) of a double-entry line.
 type LedgerLeg struct {
-	AccountName string
-	AmountPiconero   int64
-	Direction   string // "debit" or "credit"
+	AccountName    string
+	AmountPiconero int64
+	Direction      string // "debit" or "credit"
 }
 
 // RecordLedgerTx executes a balanced double-entry transaction atomically.

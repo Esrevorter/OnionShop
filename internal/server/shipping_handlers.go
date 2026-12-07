@@ -101,7 +101,7 @@ func (a *App) handleShippingCreate(w http.ResponseWriter, r *http.Request) {
 		etaDays = 14
 	}
 	priceCents, err := parseDecimalUnits(r.FormValue("price_usd"), 2)
-	if err != nil  {
+	if err != nil {
 		http.Redirect(w, r, "/vendor/shipping?error=not_found", http.StatusSeeOther)
 		return
 	}

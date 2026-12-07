@@ -58,30 +58,53 @@ func (a *App) handleAdminOrders(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleAdminForceCancel(w http.ResponseWriter, r *http.Request) {
 	pool, ok := a.adminPool()
-	if !ok { writeGenericError(w); return }
+	if !ok {
+		writeGenericError(w)
+		return
+	}
 	uid, ok := a.currentUUID(r)
-	if !ok { http.Redirect(w, r, "/admin/orders", http.StatusSeeOther); return }
-	if honeypotTriggered(r) { http.Redirect(w, r, "/admin/orders", http.StatusSeeOther); return }
+	if !ok {
+		http.Redirect(w, r, "/admin/orders", http.StatusSeeOther)
+		return
+	}
+	if honeypotTriggered(r) {
+		http.Redirect(w, r, "/admin/orders", http.StatusSeeOther)
+		return
+	}
 	id := parseUUIDText(chi.URLParam(r, "id"))
-	if !id.Valid { http.Error(w, "bad request", http.StatusBadRequest); return }
+	if !id.Valid {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
 	var current string
-	if err := pool.QueryRow(r.Context(), `SELECT status FROM orders WHERE id=$1`, id).Scan(&current); err != nil { http.NotFound(w, r); return }
+	if err := pool.QueryRow(r.Context(), `SELECT status FROM orders WHERE id=$1`, id).Scan(&current); err != nil {
+		http.NotFound(w, r)
+		return
+	}
 	action := "order.force_cancel"
 	// Escrowed money must go back to the buyer, not vanish into a cancelled row.
 	if current == "in_escrow" || current == "shipped" || current == "disputed" {
 		if err := refundOrder(r.Context(), pool, NewMoneroProvider(), id); err != nil {
 			log.Printf("server: force cancel refund failed for order %s: %v", uuidString(id), err)
-			writeGenericError(w); return
+			writeGenericError(w)
+			return
 		}
-		if _, err := pool.Exec(r.Context(), `UPDATE orders SET status='refunded', cancelled_at=now(), updated_at=now() WHERE id=$1 AND status=$2`, id, current); err != nil { writeGenericError(w); return }
+		if _, err := pool.Exec(r.Context(), `UPDATE orders SET status='refunded', cancelled_at=now(), updated_at=now() WHERE id=$1 AND status=$2`, id, current); err != nil {
+			writeGenericError(w)
+			return
+		}
 		action = "order.force_refund"
 	} else {
 		next, err := Apply(EscrowState(current), EventCancelRequested)
 		if err != nil {
 			log.Printf("server: force cancel illegal transition: %v", err)
-			http.Error(w, "order cannot be cancelled from current state", http.StatusBadRequest); return
+			http.Error(w, "order cannot be cancelled from current state", http.StatusBadRequest)
+			return
 		}
-		if _, err := pool.Exec(r.Context(), `UPDATE orders SET status=$1, cancelled_at=now(), updated_at=now() WHERE id=$2`, string(next), id); err != nil { writeGenericError(w); return }
+		if _, err := pool.Exec(r.Context(), `UPDATE orders SET status=$1, cancelled_at=now(), updated_at=now() WHERE id=$2`, string(next), id); err != nil {
+			writeGenericError(w)
+			return
+		}
 	}
 	_, _ = pool.Exec(r.Context(), `
 		INSERT INTO audit_log (actor_id, actor_kind, action, target, details)

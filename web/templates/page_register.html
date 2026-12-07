@@ -4,12 +4,12 @@
 
 {{define "body"}}
 <section class="auth-layout">
-  <div class="auth-intro"><p class="eyebrow">Join the marketplace</p><h1>Escrow-protected shops. No email. Monero only.</h1><p class="lede">Create a username and a strong, unique password. Keep credentials private and only use OnionShop through Tor Browser.</p><div class="notice"><strong>Privacy first</strong><br>We do not ask for email or phone details. Keep your recovery and authentication material somewhere safe.</div></div>
+  <div class="auth-intro"><p class="eyebrow">Two fields. That's the whole form.</p><h1>Sign up with a username. That's it.</h1><p class="lede">No email, no phone, no confirmation links lurking in a mailbox someone else owns. Pick a memorable username and a password worth its salt — literally, we salt heavily.</p><div class="notice"><strong>What we never ask for</strong> Email. Phone. Real name. What you send us stays between your browser, our onion service, and the vendor you choose. Store your password somewhere you trust — there is no reset link to click.</div></div>
   <form method="post" action="/register" autocomplete="off" class="auth-card">
     <h2>Create your account</h2>
     {{template "friction" .}}
-    <label for="register-username">Username</label><span class="form-help">3–32 lowercase letters, digits, or underscores.</span><input id="register-username" type="text" name="username" minlength="3" maxlength="32" autocomplete="username" required>{{with index .Errors "username"}}<span class="field-error">{{.}}</span>{{end}}
-    <label for="register-password">Password</label><span class="form-help">Use a unique password with at least 10 characters.</span><input id="register-password" type="password" name="password" minlength="10" maxlength="128" autocomplete="new-password" required>{{with index .Errors "password"}}<span class="field-error">{{.}}</span>{{end}}
+    <label for="register-username">Username</label><span class="form-help">3–32 lowercase letters, digits, or underscores. It's your public shop-front name, so pick one you'd say out loud.</span><input id="register-username" type="text" name="username" minlength="3" maxlength="32" autocomplete="username" required>{{with index .Errors "username"}}<span class="field-error">{{.}}</span>{{end}}
+    <label for="register-password">Password</label><span class="form-help">Long beats clever: four random words (25+ characters) crush it. Minimum 10 either way, and never reuse one.</span><input id="register-password" type="password" name="password" minlength="10" maxlength="128" autocomplete="new-password" required>{{with index .Errors "password"}}<span class="field-error">{{.}}</span>{{end}}
     <label for="register-confirm">Confirm password</label><input id="register-confirm" type="password" name="password_confirm" minlength="10" maxlength="128" autocomplete="new-password" required>{{with index .Errors "password_confirm"}}<span class="field-error">{{.}}</span>{{end}}
     <div class="form-actions"><button type="submit">Create account</button><a href="/login" class="btn-secondary">Already registered?</a></div>
   </form>

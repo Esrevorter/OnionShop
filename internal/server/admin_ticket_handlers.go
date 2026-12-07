@@ -208,4 +208,3 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 	}
 	http.Redirect(w, r, "/admin/tickets/"+id.String(), http.StatusSeeOther)
 }
-

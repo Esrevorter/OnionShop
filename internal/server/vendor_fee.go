@@ -184,6 +184,13 @@ func (a *App) handleVendorFeePost(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/vendor/fee", http.StatusSeeOther)
 		return
 	}
+	if os.Getenv("APP_ENV") == "production" && ratesOracle != nil {
+		if ready, why := ratesOracle.SettlementReady(); !ready {
+			log.Printf("server: vendor fee refused, settlement rate not trustworthy: %s", why)
+			writeGenericError(w)
+			return
+		}
+	}
 	oracle := ratesOracle
 	if oracle == nil {
 		oracle = NewExchangeRates()

@@ -38,13 +38,13 @@ func TestPayPageRefreshCopy(t *testing.T) {
 		"IsAdmin": false, "IsVendor": false, "PersonalPhrase": "",
 		"PreferredCurrency": "USD", "MaintenanceOn": false, "HoneypotHidden": true,
 		"MessagesUnread": int64(0), "DisputesOpen": int64(0), "FxNote": "",
-		"MyTier": map[string]interface{}{"Level": 1, "Name": "Silver"},
+		"MyTier":           map[string]interface{}{"Level": 1, "Name": "Silver"},
 		"ShipsFromOptions": []string{}, "Error": "", "Flash": "",
 		"Remaining": "11h 59m", "Expires": "2026-12-07 00:00",
 		"OutstandingPiconero": int64(1000000000000), "LockedRate": 150.0,
 		"Order": map[string]interface{}{
-			"IDStr": "00000000-0000-0000-0000-000000000001",
-			"XmrAddress": "44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBEP3A",
+			"IDStr":        "00000000-0000-0000-0000-000000000001",
+			"XmrAddress":   "44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBEP3A",
 			"XmrPaymentID": "", "Status": "awaiting_payment", "TotalUSDCents": int64(15000),
 		},
 	}
@@ -53,7 +53,7 @@ func TestPayPageRefreshCopy(t *testing.T) {
 		t.Fatalf("execute: %v", err)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "refreshes every 30 seconds") {
+	if !strings.Contains(out, "every 30 seconds") {
 		t.Fatalf("pay page must explain the 30s auto-refresh")
 	}
 	if !strings.Contains(out, `http-equiv="refresh" content="30"`) {

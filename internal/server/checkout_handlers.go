@@ -214,6 +214,24 @@ func (a *App) handleCheckoutGet(w http.ResponseWriter, r *http.Request) {
 	a.renderCheckout(w, "checkout", http.StatusOK, data)
 }
 
+type stockLine struct {
+	pid pgtype.UUID
+	qty int64
+}
+
+// rollbackCheckout restores every already-decremented stock line BEFORE deleting the
+// checkout's orders; without the compensation, rolled-back checkouts permanently lost stock.
+func rollbackCheckout(ctx context.Context, pool *pgxpool.Pool, ref pgtype.UUID, dec []stockLine) {
+	for _, d := range dec {
+		if _, err := pool.Exec(ctx, `UPDATE products SET stock = stock + $1 WHERE id=$2`, d.qty, d.pid); err != nil {
+			log.Printf("server: rollback stock restore failed: %v", sanitizedErr(err))
+		}
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM orders WHERE checkout_ref=$1`, ref); err != nil {
+		log.Printf("server: checkout rollback failed: %v", err)
+	}
+}
+
 func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	uid := CurrentUserID(ctx, a.sm)
@@ -346,6 +364,7 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		fail("Failed to create orders. Please try again.")
 		return
 	}
+	var decremented []stockLine
 	// Oversell guard: atomic stock decrement (exactly once per line item),
 	// roll back the whole checkout if any line is short. Previously this loop
 	// was duplicated verbatim, which decremented every product's stock twice
@@ -369,10 +388,11 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		irows.Close()
 		for _, l := range lines {
 			tag, uerr := pool.Exec(ctx, `UPDATE products SET stock = stock - $1 WHERE id=$2 AND stock >= $1`, l.qty, l.pid)
+			if uerr == nil && tag.RowsAffected() == 1 {
+				decremented = append(decremented, stockLine{l.pid, l.qty})
+			}
 			if uerr != nil || tag.RowsAffected() == 0 {
-				if _, err := pool.Exec(ctx, `DELETE FROM orders WHERE checkout_ref=$1`, checkoutRef); err != nil {
-					log.Printf("server: checkout rollback failed: %v", err)
-				}
+				rollbackCheckout(ctx, pool, checkoutRef, decremented)
 				fail("An item in your cart went out of stock. Please refresh your cart.")
 				return
 			}
@@ -400,17 +420,13 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		_ = pool.QueryRow(ctx, `SELECT user_id FROM vendors WHERE id=$1`, vendorUUID).Scan(&vendorUser)
 		cipher, cerr := encryptToVendor(ctx, pool, vendorUser, delivery)
 		if cerr != nil {
-			if _, err := pool.Exec(ctx, `DELETE FROM orders WHERE checkout_ref=$1`, checkoutRef); err != nil {
-				log.Printf("server: checkout rollback failed: %v", err)
-			}
+			rollbackCheckout(ctx, pool, checkoutRef, decremented)
 			fail("A vendor in your cart must publish a PGP key before accepting orders (your address is encrypted to them).")
 			return
 		}
 		xmrAmount, fxErr := oracle.USDCentsToPiconero(newTotal)
 		if fxErr != nil || xmrAmount <= 0 {
-			if _, err := pool.Exec(ctx, `DELETE FROM orders WHERE checkout_ref=$1`, checkoutRef); err != nil {
-				log.Printf("server: checkout rollback failed: %v", err)
-			}
+			rollbackCheckout(ctx, pool, checkoutRef, decremented)
 			fail("Checkout is temporarily unavailable: no trustworthy exchange rate.")
 			return
 		}

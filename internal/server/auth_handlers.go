@@ -1,7 +1,6 @@
 package server
 
 import (
-	"strconv"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -16,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,51 +55,51 @@ type AuthData struct {
 	Errors map[string]string
 
 	VendorApplicationPending bool
-	IsSignedIn       bool
-	CsrfToken       string
-	IsAuthenticated bool
-	IsAdmin         bool
-	IsVendor        bool
-	Captcha         *CaptchaChallenge
-	HoneypotHidden  bool
-	Error           string
-	Flash           string
-	LoginUsername   string // step-1 username echoed into the step-2 password form
-	PersonalPhrase  string
-	PGPPublicKey    string
-	PGPFingerprint  string
-        PreferredCurrency string
-	Products        []ProductRecord
-	Categories      []CategoryRecord
-	Pending         []VendorRecord
-	VendorState     *VendorRecord
-	Requires2FA     bool
-	Pending2FAUID   string
-	TOTPEnabled     bool
-	TOTPQRCode      template.URL
-	TOTPSecret      string
-	MessagesUnread  int64
-	DisputesOpen    int64
-	BackupCodes     []string
-	ShipsFrom       string
-	ShipsFromOptions []string
-	MyTier TierInfo
-	FxNote string
-	MaintenanceOn bool
-	PGPChallenge string
-	PGP2FAEnabled bool
+	IsSignedIn               bool
+	CsrfToken                string
+	IsAuthenticated          bool
+	IsAdmin                  bool
+	IsVendor                 bool
+	Captcha                  *CaptchaChallenge
+	HoneypotHidden           bool
+	Error                    string
+	Flash                    string
+	LoginUsername            string // step-1 username echoed into the step-2 password form
+	PersonalPhrase           string
+	PGPPublicKey             string
+	PGPFingerprint           string
+	PreferredCurrency        string
+	Products                 []ProductRecord
+	Categories               []CategoryRecord
+	Pending                  []VendorRecord
+	VendorState              *VendorRecord
+	Requires2FA              bool
+	Pending2FAUID            string
+	TOTPEnabled              bool
+	TOTPQRCode               template.URL
+	TOTPSecret               string
+	MessagesUnread           int64
+	DisputesOpen             int64
+	BackupCodes              []string
+	ShipsFrom                string
+	ShipsFromOptions         []string
+	MyTier                   TierInfo
+	FxNote                   string
+	MaintenanceOn            bool
+	PGPChallenge             string
+	PGP2FAEnabled            bool
 }
 
 type UserRecord struct {
-	ID           pgtype.UUID
-	Username     string
-	PasswordHash string
-	Role         string
-	Status       string
-	TOTPSecret   string
-	TOTPEnabled  bool
-	BackupCodes  string
-	CreatedAt    time.Time
+	ID            pgtype.UUID
+	Username      string
+	PasswordHash  string
+	Role          string
+	Status        string
+	TOTPSecret    string
+	TOTPEnabled   bool
+	BackupCodes   string
+	CreatedAt     time.Time
 	PGP2FAEnabled bool
 }
 
@@ -157,32 +157,45 @@ const (
 )
 
 type PGAuthStore struct{ pool *pgxpool.Pool }
+
 func NewPGAuthStore(pool *pgxpool.Pool) *PGAuthStore { return &PGAuthStore{pool: pool} }
 
 func scanUser(row pgx.Row) (*UserRecord, error) {
 	u := &UserRecord{}
 	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Status, &u.TOTPSecret, &u.TOTPEnabled, &u.BackupCodes, &u.CreatedAt, &u.PGP2FAEnabled)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return u, nil
 }
 
 func (s *PGAuthStore) AuthUserByUsername(ctx context.Context, username string) (*UserRecord, error) {
 	u, err := scanUser(s.pool.QueryRow(ctx, qAuthUserByUsername, username))
-	if errors.Is(err, pgx.ErrNoRows) { return nil, ErrNoSuchUser }
-	if err != nil { return nil, fmt.Errorf("store: get user: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNoSuchUser
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get user: %w", err)
+	}
 	return u, nil
 }
 
 func (s *PGAuthStore) AuthUserByID(ctx context.Context, id pgtype.UUID) (*UserRecord, error) {
 	u, err := scanUser(s.pool.QueryRow(ctx, qAuthUserByID, id))
-	if errors.Is(err, pgx.ErrNoRows) { return nil, ErrNoSuchUser }
-	if err != nil { return nil, fmt.Errorf("store: get user by id: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNoSuchUser
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get user by id: %w", err)
+	}
 	return u, nil
 }
 
 func (s *PGAuthStore) AuthCreateUser(ctx context.Context, username, passwordHash, status string) (*UserRecord, error) {
 	u, err := scanUser(s.pool.QueryRow(ctx, qAuthCreateUser, username, passwordHash, status))
-	if err != nil { return nil, fmt.Errorf("store: create user: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("store: create user: %w", err)
+	}
 	return u, nil
 }
 
@@ -206,7 +219,9 @@ func (s *PGAuthStore) AuthSetPersonalPhrase(ctx context.Context, id pgtype.UUID,
 func (s *PGAuthStore) AuthPhraseByUsername(ctx context.Context, username string) (string, error) {
 	var phrase string
 	if err := s.pool.QueryRow(ctx, qAuthPhraseByUsername, username).Scan(&phrase); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) { return "", nil } // uniform answer: no enumeration signal
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		} // uniform answer: no enumeration signal
 		return "", fmt.Errorf("store: get phrase: %w", err)
 	}
 	return phrase, nil
@@ -222,7 +237,9 @@ func (s *PGAuthStore) AuthRecordLogin(ctx context.Context, userID pgtype.UUID, a
 func (s *PGAuthStore) AuthGetPGPKey(ctx context.Context, id pgtype.UUID) (string, error) {
 	var key string
 	if err := s.pool.QueryRow(ctx, qAuthGetPGPKey, id).Scan(&key); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) { return "", ErrNoSuchUser }
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", ErrNoSuchUser
+		}
 		return "", fmt.Errorf("store: get pgp key: %w", err)
 	}
 	return key, nil
@@ -243,26 +260,26 @@ func (s *PGAuthStore) AuthClearPGPKey(ctx context.Context, id pgtype.UUID) error
 }
 
 const (
-	qVendorCreate        = `INSERT INTO public.vendors (user_id, shop_name, approved) VALUES ($1, $2, FALSE)`
-	qVendorByUser        = `SELECT id, user_id, shop_name, approved, created_at FROM public.vendors WHERE user_id = $1`
-	qVendorPending       = `SELECT v.id, v.user_id, v.shop_name, v.approved, v.created_at FROM public.vendors v JOIN public.users u ON u.id = v.user_id WHERE NOT v.approved AND u.role = 'customer' ORDER BY v.created_at ASC LIMIT 200`
-	qVendorSetApproval   = `UPDATE public.vendors SET approved = $2 WHERE id = $1`
-	qVendorUsername      = `SELECT username FROM public.users WHERE id = $1`
-	qAuthUserRole        = `SELECT role FROM public.users WHERE id = $1`
-	qVendorPromoteRole   = `UPDATE public.users SET role = 'vendor', updated_at = now() WHERE id = $1 AND role = 'customer'`
-	qVendorByID          = `SELECT id, user_id, shop_name, approved, created_at FROM public.vendors WHERE id = $1`
-	qVendorByShopName    = `SELECT id, user_id, lower(shop_name), approved, created_at FROM public.vendors WHERE lower(shop_name) = $1`
-	qCategoryList        = `SELECT id, slug, name FROM public.categories ORDER BY name ASC LIMIT 200`
-	qProductInsert       = `INSERT INTO public.products (vendor_id, category_id, title, description, price_usd_cents, stock, image_path, status) VALUES ($1, NULLIF($2, 0), $3, $4, $5, $6, NULLIF($7, ''), $8) RETURNING id`
-	qProductGet          = `SELECT id, vendor_id, COALESCE(category_id, 0), title, description, price_usd_cents, stock, COALESCE(image_path, ''), status, created_at, updated_at FROM public.products WHERE id = $1`
-	qProductUpdate       = `UPDATE public.products SET category_id = NULLIF($2, 0), title = $3, description = $4, price_usd_cents = $5, stock = $6, image_path = NULLIF($7, ''), status = $8, updated_at = now() WHERE id = $1`
-	qProductSetStatus    = `UPDATE public.products SET status = $2, updated_at = now() WHERE id = $1`
-	qProductsByVendor    = `SELECT id, vendor_id, COALESCE(category_id, 0), title, description, price_usd_cents, stock, COALESCE(image_path, ''), status, created_at, updated_at FROM public.products WHERE vendor_id = $1 ORDER BY created_at DESC LIMIT 500`
-	qProductsActive      = `SELECT p.id, p.vendor_id, COALESCE(p.category_id, 0), p.title, p.description, p.price_usd_cents, p.stock, COALESCE(p.image_path, ''), p.status, p.created_at, p.updated_at FROM public.products p JOIN public.vendors v ON v.id = p.vendor_id WHERE p.status = 'active' AND v.approved AND (NULLIF($1, 0::bigint) IS NULL OR p.category_id = NULLIF($1, 0::bigint)) ORDER BY p.created_at DESC LIMIT $2`
-	qProductsSearch      = `SELECT p.id, p.vendor_id, COALESCE(p.category_id, 0), p.title, p.description, p.price_usd_cents, p.stock, COALESCE(p.image_path, ''), p.status, p.created_at, p.updated_at FROM public.products p JOIN public.vendors v ON v.id = p.vendor_id WHERE p.status = 'active' AND v.approved AND to_tsvector('simple', p.title || ' ' || p.description) @@ plainto_tsquery('simple', $1) ORDER BY ts_rank(to_tsvector('simple', p.title || ' ' || p.description), plainto_tsquery('simple', $1)) DESC LIMIT $2`
-	qShopNameForID       = `SELECT shop_name FROM public.vendors WHERE id = $1 AND approved`
-	qApprovedVendorID    = `SELECT id FROM public.vendors WHERE user_id = $1 AND approved`
-	qAuditAppend         = `INSERT INTO public.audit_log (actor_id, actor_kind, action, target, details) VALUES ($1, $2, $3, $4, COALESCE(NULLIF($5, '')::jsonb, '{}'::jsonb))`
+	qVendorCreate      = `INSERT INTO public.vendors (user_id, shop_name, approved) VALUES ($1, $2, FALSE)`
+	qVendorByUser      = `SELECT id, user_id, shop_name, approved, created_at FROM public.vendors WHERE user_id = $1`
+	qVendorPending     = `SELECT v.id, v.user_id, v.shop_name, v.approved, v.created_at FROM public.vendors v JOIN public.users u ON u.id = v.user_id WHERE NOT v.approved AND u.role = 'customer' ORDER BY v.created_at ASC LIMIT 200`
+	qVendorSetApproval = `UPDATE public.vendors SET approved = $2 WHERE id = $1`
+	qVendorUsername    = `SELECT username FROM public.users WHERE id = $1`
+	qAuthUserRole      = `SELECT role FROM public.users WHERE id = $1`
+	qVendorPromoteRole = `UPDATE public.users SET role = 'vendor', updated_at = now() WHERE id = $1 AND role = 'customer'`
+	qVendorByID        = `SELECT id, user_id, shop_name, approved, created_at FROM public.vendors WHERE id = $1`
+	qVendorByShopName  = `SELECT id, user_id, lower(shop_name), approved, created_at FROM public.vendors WHERE lower(shop_name) = $1`
+	qCategoryList      = `SELECT id, slug, name FROM public.categories ORDER BY name ASC LIMIT 200`
+	qProductInsert     = `INSERT INTO public.products (vendor_id, category_id, title, description, price_usd_cents, stock, image_path, status) VALUES ($1, NULLIF($2, 0), $3, $4, $5, $6, NULLIF($7, ''), $8) RETURNING id`
+	qProductGet        = `SELECT id, vendor_id, COALESCE(category_id, 0), title, description, price_usd_cents, stock, COALESCE(image_path, ''), status, created_at, updated_at FROM public.products WHERE id = $1`
+	qProductUpdate     = `UPDATE public.products SET category_id = NULLIF($2, 0), title = $3, description = $4, price_usd_cents = $5, stock = $6, image_path = NULLIF($7, ''), status = $8, updated_at = now() WHERE id = $1`
+	qProductSetStatus  = `UPDATE public.products SET status = $2, updated_at = now() WHERE id = $1`
+	qProductsByVendor  = `SELECT id, vendor_id, COALESCE(category_id, 0), title, description, price_usd_cents, stock, COALESCE(image_path, ''), status, created_at, updated_at FROM public.products WHERE vendor_id = $1 ORDER BY created_at DESC LIMIT 500`
+	qProductsActive    = `SELECT p.id, p.vendor_id, COALESCE(p.category_id, 0), p.title, p.description, p.price_usd_cents, p.stock, COALESCE(p.image_path, ''), p.status, p.created_at, p.updated_at FROM public.products p JOIN public.vendors v ON v.id = p.vendor_id WHERE p.status = 'active' AND v.approved AND (NULLIF($1, 0::bigint) IS NULL OR p.category_id = NULLIF($1, 0::bigint)) ORDER BY p.created_at DESC LIMIT $2`
+	qProductsSearch    = `SELECT p.id, p.vendor_id, COALESCE(p.category_id, 0), p.title, p.description, p.price_usd_cents, p.stock, COALESCE(p.image_path, ''), p.status, p.created_at, p.updated_at FROM public.products p JOIN public.vendors v ON v.id = p.vendor_id WHERE p.status = 'active' AND v.approved AND to_tsvector('simple', p.title || ' ' || p.description) @@ plainto_tsquery('simple', $1) ORDER BY ts_rank(to_tsvector('simple', p.title || ' ' || p.description), plainto_tsquery('simple', $1)) DESC LIMIT $2`
+	qShopNameForID     = `SELECT shop_name FROM public.vendors WHERE id = $1 AND approved`
+	qApprovedVendorID  = `SELECT id FROM public.vendors WHERE user_id = $1 AND approved`
+	qAuditAppend       = `INSERT INTO public.audit_log (actor_id, actor_kind, action, target, details) VALUES ($1, $2, $3, $4, COALESCE(NULLIF($5, '')::jsonb, '{}'::jsonb))`
 )
 
 type VendorRecord struct {
@@ -280,51 +297,77 @@ func scanVendor(row pgx.Row) (VendorRecord, error) {
 }
 
 func (s *PGAuthStore) VendorCreateRequest(ctx context.Context, userID pgtype.UUID, shopName string) error {
-	if _, err := s.pool.Exec(ctx, qVendorCreate, userID, shopName); err != nil { return fmt.Errorf("store: create vendor request: %w", err) }
+	if _, err := s.pool.Exec(ctx, qVendorCreate, userID, shopName); err != nil {
+		return fmt.Errorf("store: create vendor request: %w", err)
+	}
 	return nil
 }
 func (s *PGAuthStore) VendorGetByUser(ctx context.Context, userID pgtype.UUID) (*VendorRecord, error) {
 	v, err := scanVendor(s.pool.QueryRow(ctx, qVendorByUser, userID))
-	if errors.Is(err, pgx.ErrNoRows) { return nil, nil }
-	if err != nil { return nil, fmt.Errorf("store: get vendor: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get vendor: %w", err)
+	}
 	return &v, nil
 }
 func (s *PGAuthStore) VendorListPending(ctx context.Context) ([]VendorRecord, error) {
 	rows, err := s.pool.Query(ctx, qVendorPending)
-	if err != nil { return nil, fmt.Errorf("store: list pending vendors: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("store: list pending vendors: %w", err)
+	}
 	defer rows.Close()
 	out := []VendorRecord{}
 	for rows.Next() {
 		v, err := scanVendor(rows)
-		if err != nil { return nil, fmt.Errorf("store: list pending vendors: scan: %w", err) }
+		if err != nil {
+			return nil, fmt.Errorf("store: list pending vendors: scan: %w", err)
+		}
 		out = append(out, v)
 	}
-	if err := rows.Err(); err != nil { return nil, fmt.Errorf("store: list pending vendors: %w", err) }
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: list pending vendors: %w", err)
+	}
 	return out, nil
 }
 func (s *PGAuthStore) VendorGetByID(ctx context.Context, vendorID pgtype.UUID) (*VendorRecord, error) {
 	v, err := scanVendor(s.pool.QueryRow(ctx, qVendorByID, vendorID))
-	if errors.Is(err, pgx.ErrNoRows) { return nil, nil }
-	if err != nil { return nil, fmt.Errorf("store: get vendor by id: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get vendor by id: %w", err)
+	}
 	return &v, nil
 }
 func (s *PGAuthStore) VendorByShopName(ctx context.Context, shopName string) (*VendorRecord, error) {
 	v, err := scanVendor(s.pool.QueryRow(ctx, qVendorByShopName, strings.ToLower(shopName)))
-	if errors.Is(err, pgx.ErrNoRows) { return nil, nil }
-	if err != nil { return nil, fmt.Errorf("store: get vendor by shop name: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get vendor by shop name: %w", err)
+	}
 	return &v, nil
 }
 func (s *PGAuthStore) CategoryList(ctx context.Context) ([]CategoryRecord, error) {
 	rows, err := s.pool.Query(ctx, qCategoryList)
-	if err != nil { return nil, fmt.Errorf("store: category list: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("store: category list: %w", err)
+	}
 	defer rows.Close()
 	out := []CategoryRecord{}
 	for rows.Next() {
 		var c CategoryRecord
-		if err := rows.Scan(&c.ID, &c.Slug, &c.Name); err != nil { return nil, fmt.Errorf("store: category list: scan: %w", err) }
+		if err := rows.Scan(&c.ID, &c.Slug, &c.Name); err != nil {
+			return nil, fmt.Errorf("store: category list: scan: %w", err)
+		}
 		out = append(out, c)
 	}
-	if err := rows.Err(); err != nil { return nil, fmt.Errorf("store: category list: %w", err) }
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: category list: %w", err)
+	}
 	return out, nil
 }
 func (s *PGAuthStore) ProductCreate(ctx context.Context, p *ProductRecord) error {
@@ -332,74 +375,118 @@ func (s *PGAuthStore) ProductCreate(ctx context.Context, p *ProductRecord) error
 }
 func (s *PGAuthStore) ProductGet(ctx context.Context, id pgtype.UUID) (*ProductRecord, error) {
 	p, err := scanProduct(s.pool.QueryRow(ctx, qProductGet, id))
-	if errors.Is(err, pgx.ErrNoRows) { return nil, ErrNoSuchUser }
-	if err != nil { return nil, fmt.Errorf("store: get product: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNoSuchUser
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: get product: %w", err)
+	}
 	return &p, nil
 }
 func (s *PGAuthStore) ProductUpdate(ctx context.Context, p *ProductRecord) error {
 	_, err := s.pool.Exec(ctx, qProductUpdate, p.ID, p.CategoryID, p.Title, p.Description, p.PriceUSDCents, p.Stock, p.ImagePath, p.Status)
-	if err != nil { return fmt.Errorf("store: update product: %w", err) }
+	if err != nil {
+		return fmt.Errorf("store: update product: %w", err)
+	}
 	return nil
 }
 func (s *PGAuthStore) ProductSetStatus(ctx context.Context, id pgtype.UUID, status string) error {
-	if _, err := s.pool.Exec(ctx, qProductSetStatus, id, status); err != nil { return fmt.Errorf("store: set product status: %w", err) }
+	if _, err := s.pool.Exec(ctx, qProductSetStatus, id, status); err != nil {
+		return fmt.Errorf("store: set product status: %w", err)
+	}
 	return nil
 }
 func (s *PGAuthStore) queryProducts(ctx context.Context, sql string, args ...any) ([]ProductRecord, error) {
 	rows, err := s.pool.Query(ctx, sql, args...)
-	if err != nil { return nil, fmt.Errorf("store: product query: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("store: product query: %w", err)
+	}
 	defer rows.Close()
 	out := []ProductRecord{}
 	for rows.Next() {
 		p, err := scanProduct(rows)
-		if err != nil { return nil, fmt.Errorf("store: product query: scan: %w", err) }
+		if err != nil {
+			return nil, fmt.Errorf("store: product query: scan: %w", err)
+		}
 		out = append(out, p)
 	}
-	if err := rows.Err(); err != nil { return nil, fmt.Errorf("store: product query: %w", err) }
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: product query: %w", err)
+	}
 	return out, nil
 }
-func (s *PGAuthStore) ProductListByVendor(ctx context.Context, vendorID pgtype.UUID) ([]ProductRecord, error) { return s.queryProducts(ctx, qProductsByVendor, vendorID) }
-func (s *PGAuthStore) ProductListActive(ctx context.Context, categoryID int64, limit int) ([]ProductRecord, error) { return s.queryProducts(ctx, qProductsActive, categoryID, limit) }
-func (s *PGAuthStore) ProductSearch(ctx context.Context, query string, limit int) ([]ProductRecord, error) { return s.queryProducts(ctx, qProductsSearch, query, limit) }
+func (s *PGAuthStore) ProductListByVendor(ctx context.Context, vendorID pgtype.UUID) ([]ProductRecord, error) {
+	return s.queryProducts(ctx, qProductsByVendor, vendorID)
+}
+func (s *PGAuthStore) ProductListActive(ctx context.Context, categoryID int64, limit int) ([]ProductRecord, error) {
+	return s.queryProducts(ctx, qProductsActive, categoryID, limit)
+}
+func (s *PGAuthStore) ProductSearch(ctx context.Context, query string, limit int) ([]ProductRecord, error) {
+	return s.queryProducts(ctx, qProductsSearch, query, limit)
+}
 func (s *PGAuthStore) ShopNameForID(ctx context.Context, vendorID pgtype.UUID) (string, error) {
 	var name string
 	err := s.pool.QueryRow(ctx, qShopNameForID, vendorID).Scan(&name)
-	if errors.Is(err, pgx.ErrNoRows) { return "", nil }
-	if err != nil { return "", fmt.Errorf("store: shop name: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: shop name: %w", err)
+	}
 	return name, nil
 }
 func (s *PGAuthStore) ApprovedVendorID(ctx context.Context, userID pgtype.UUID) (*pgtype.UUID, error) {
 	var id pgtype.UUID
 	err := s.pool.QueryRow(ctx, qApprovedVendorID, userID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) { return nil, nil }
-	if err != nil { return nil, fmt.Errorf("store: approved vendor id: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: approved vendor id: %w", err)
+	}
 	return &id, nil
 }
 func (s *PGAuthStore) VendorSetApproval(ctx context.Context, vendorID pgtype.UUID, approved bool) error {
-	if _, err := s.pool.Exec(ctx, qVendorSetApproval, vendorID, approved); err != nil { return fmt.Errorf("store: set vendor approval: %w", err) }
+	if _, err := s.pool.Exec(ctx, qVendorSetApproval, vendorID, approved); err != nil {
+		return fmt.Errorf("store: set vendor approval: %w", err)
+	}
 	return nil
 }
 func (s *PGAuthStore) VendorSetRoleToVendor(ctx context.Context, userID pgtype.UUID) error {
-	if _, err := s.pool.Exec(ctx, qVendorPromoteRole, userID); err != nil { return fmt.Errorf("store: promote role: %w", err) }
+	if _, err := s.pool.Exec(ctx, qVendorPromoteRole, userID); err != nil {
+		return fmt.Errorf("store: promote role: %w", err)
+	}
 	return nil
 }
 func (s *PGAuthStore) AuditAppend(ctx context.Context, actorID pgtype.UUID, actorKind, action, target, details string) error {
-	if actorKind == "" { actorKind = "user" }
-	if _, err := s.pool.Exec(ctx, qAuditAppend, actorID, actorKind, action, target, details); err != nil { return fmt.Errorf("store: audit append: %w", err) }
+	if actorKind == "" {
+		actorKind = "user"
+	}
+	if _, err := s.pool.Exec(ctx, qAuditAppend, actorID, actorKind, action, target, details); err != nil {
+		return fmt.Errorf("store: audit append: %w", err)
+	}
 	return nil
 }
 func (s *PGAuthStore) VendorUsername(ctx context.Context, vendorUserID pgtype.UUID) (string, error) {
 	var name string
 	err := s.pool.QueryRow(ctx, qVendorUsername, vendorUserID).Scan(&name)
-	if errors.Is(err, pgx.ErrNoRows) { return "", nil }
-	if err != nil { return "", fmt.Errorf("store: vendor username: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: vendor username: %w", err)
+	}
 	return name, nil
 }
 func (s *PGAuthStore) AuthUserRole(ctx context.Context, id pgtype.UUID) (string, error) {
 	var role string
 	err := s.pool.QueryRow(ctx, qAuthUserRole, id).Scan(&role)
-	if errors.Is(err, pgx.ErrNoRows) { return "", ErrNoSuchUser }
-	if err != nil { return "", fmt.Errorf("store: get role: %w", err) }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNoSuchUser
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: get role: %w", err)
+	}
 	return role, nil
 }
 
@@ -408,7 +495,9 @@ func (a *App) RegisterAuthRoutes(auth AuthStore, captcha *CaptchaService, sessio
 }
 
 func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, sessions SessionLinker, invalid SessionInvalidator, catalog VendorStore, templateDir string) error {
-	if err := a.buildTemplates(templateDir); err != nil { return err }
+	if err := a.buildTemplates(templateDir); err != nil {
+		return err
+	}
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		go StartOrderCron(context.Background(), pool)
 		go StartPaymentPoller(context.Background(), pool, NewMoneroProvider())
@@ -417,10 +506,16 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 		go StartVendorFeePoller(context.Background(), pool, NewMoneroProvider())
 	}
 	go StartLiveRates(context.Background())
-	installGenericErrorRenderer(func(w http.ResponseWriter) { a.renderStaticError(w, http.StatusInternalServerError, "Something went wrong on our side. Please try again.") })
-	genericErrorRenderer = func(w http.ResponseWriter) { a.renderStaticError(w, http.StatusInternalServerError, "Something went wrong on our side. Please try again.") }
+	installGenericErrorRenderer(func(w http.ResponseWriter) {
+		a.renderStaticError(w, http.StatusInternalServerError, "Something went wrong on our side. Please try again.")
+	})
+	genericErrorRenderer = func(w http.ResponseWriter) {
+		a.renderStaticError(w, http.StatusInternalServerError, "Something went wrong on our side. Please try again.")
+	}
 	if invalid == nil && sessions != nil {
-		if si, ok := sessions.(SessionInvalidator); ok { invalid = si }
+		if si, ok := sessions.(SessionInvalidator); ok {
+			invalid = si
+		}
 	}
 	a.invalid = invalid
 	a.vendor = catalog
@@ -443,13 +538,13 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 	r.Get("/account/2fa/pgp", a.handlePGP2FAEnrolForm)
 	r.Post("/account/2fa/pgp", a.handlePGP2FAEnrolSubmit)
 	r.Post("/logout", a.handleLogout)
-	
+
 	accountMW := a.RequireRole("customer", "vendor", "mod", "admin")
 	r.Method(http.MethodGet, "/account", accountMW(http.HandlerFunc(a.handleAccount)))
 	r.Method(http.MethodPost, "/account/phrase", accountMW(http.HandlerFunc(a.handlePhraseSubmit)))
 	r.Method(http.MethodPost, "/account/pgp", accountMW(http.HandlerFunc(a.handlePGPUpload)))
 	r.Method(http.MethodPost, "/account/pgp/clear", accountMW(http.HandlerFunc(a.handlePGPClear)))
-	
+
 	r.Get("/pgp", a.handlePGPToolPage)
 	a.registerVendorRoutes(r)
 	a.registerCatalogRoutes(r)
@@ -468,10 +563,16 @@ func (a *App) handleHome(w http.ResponseWriter, r *http.Request) {
 	a.render(w, "home", http.StatusOK, data)
 }
 func (a *App) handleCaptchaImage(w http.ResponseWriter, r *http.Request) {
-	if a.captcha == nil { writeGenericError(w); return }
+	if a.captcha == nil {
+		writeGenericError(w)
+		return
+	}
 	id := chi.URLParam(r, "id")
 	ch, ok := a.captcha.Challenge(r.Context(), id)
-	if !ok || len(ch.Image) == 0 { http.NotFound(w, r); return }
+	if !ok || len(ch.Image) == 0 {
+		http.NotFound(w, r)
+		return
+	}
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
@@ -490,7 +591,9 @@ func lastFormValue(r *http.Request, key string) string {
 	return ""
 }
 
-func honeypotTriggered(r *http.Request) bool { return strings.TrimSpace(r.FormValue(honeypotField)) != "" }
+func honeypotTriggered(r *http.Request) bool {
+	return strings.TrimSpace(r.FormValue(honeypotField)) != ""
+}
 
 // frictionGrantKey records how long a successful human verification stays
 // valid for this session. Privileged actions never reach this path (they use
@@ -542,29 +645,48 @@ const pendingTokenKey = "pending_token"
 
 func (a *App) sessionTokenForRequest(r *http.Request) string {
 	ctx := r.Context()
+	// The LIVE session token is authoritative: it is what the next request will load,
+	// so Issue and Verify always agree even across step-1 rotation. Pending/cookie
+	// values are fallbacks only for pre-session flows.
+	if tok := a.sm.Token(ctx); tok != "" {
+		return tok
+	}
 	pending := a.sm.GetString(ctx, pendingTokenKey)
+	if pending != "" {
+		return pending
+	}
 	if ck, err := r.Cookie(SessionCookieName); err == nil && ck.Value != "" {
-		if pending != "" { return pending }
 		return ck.Value
 	}
-	if tok := a.sm.Token(ctx); tok != "" { return tok }
-	return pending
+	return ""
 }
 func (a *App) rotateToFreshToken(ctx context.Context) error {
 	token, _, err := a.sm.Commit(ctx)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	a.sm.Put(ctx, pendingTokenKey, token)
 	return nil
 }
 func (a *App) recordPendingToken(ctx context.Context) {
 	if pending := a.sm.GetString(ctx, pendingTokenKey); pending != "" {
-		if _, _, err := a.sm.Commit(ctx); err != nil { log.Printf("auth: pending session token recommit failed (non-fatal): %v", sanitizedErr(err)) }
+		if _, _, err := a.sm.Commit(ctx); err != nil {
+			log.Printf("auth: pending session token recommit failed (non-fatal): %v", sanitizedErr(err))
+		}
 		return
 	}
-	if a.sm.Token(ctx) != "" { return }
+	if a.sm.Token(ctx) != "" {
+		return
+	}
 	tok, err := NewRandomToken(32)
-	if err != nil { log.Printf("auth: pending session token generation failed (non-fatal): %v", sanitizedErr(err)); return }
-	if _, err := a.sm.Load(ctx, tok); err != nil { log.Printf("auth: pending session token commit failed (non-fatal): %v", sanitizedErr(err)); return }
+	if err != nil {
+		log.Printf("auth: pending session token generation failed (non-fatal): %v", sanitizedErr(err))
+		return
+	}
+	if _, err := a.sm.Load(ctx, tok); err != nil {
+		log.Printf("auth: pending session token commit failed (non-fatal): %v", sanitizedErr(err))
+		return
+	}
 	a.sm.Put(ctx, pendingTokenKey, tok)
 }
 func (a *App) newChallenge(w http.ResponseWriter, r *http.Request, purpose string) *CaptchaChallenge {
@@ -579,48 +701,89 @@ func (a *App) newChallenge(w http.ResponseWriter, r *http.Request, purpose strin
 }
 
 func (a *App) handleRegisterForm(w http.ResponseWriter, r *http.Request) {
-	if CurrentUserID(r.Context(), a.sm) != "" { http.Redirect(w, r, "/account", http.StatusSeeOther); return }
+	if CurrentUserID(r.Context(), a.sm) != "" {
+		http.Redirect(w, r, "/account", http.StatusSeeOther)
+		return
+	}
 	data := a.baseData(r)
-	if data.Captcha = a.newChallenge(w, r, "register"); data.Captcha == nil { return }
+	if data.Captcha = a.newChallenge(w, r, "register"); data.Captcha == nil {
+		return
+	}
 	a.render(w, "register", http.StatusOK, data)
 }
 func (a *App) handleRegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	t0 := time.Now(); defer func(){ if d := 250*time.Millisecond - time.Since(t0); d > 0 { time.Sleep(d) } }() // enumEqualize
+	t0 := time.Now()
+	defer func() {
+		if d := 250*time.Millisecond - time.Since(t0); d > 0 {
+			time.Sleep(d)
+		}
+	}() // enumEqualize
 	_ = r.ParseForm()
 	data := a.baseData(r)
 	fail := func(msg string) {
 		data.Error = msg
-		if data.Captcha = a.newChallenge(w, r, "register"); data.Captcha == nil { return }
+		if data.Captcha = a.newChallenge(w, r, "register"); data.Captcha == nil {
+			return
+		}
 		a.render(w, "register", http.StatusUnprocessableEntity, data)
 	}
-	if honeypotTriggered(r) { fail("challenge failed, please try again"); return }
-	if !a.requireFriction(w, r, "register") { fail("challenge failed, please try again"); return }
-	username := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
-	password := r.FormValue("password")
-	if err := ValidateUsername(username); err != nil { data.Errors = map[string]string{"username": "Use 3-32 lowercase letters, digits or underscore."}; fail("Check the highlighted fields."); return }
-	if err := ValidatePasswordStrength(password); err != nil { data.Errors = map[string]string{"password": "Use a passphrase of 10-128 characters."}; fail("Check the highlighted fields."); return }
-	if h1, h2 := sha256.Sum256([]byte(password)), sha256.Sum256([]byte(r.FormValue("password_confirm"))); subtle.ConstantTimeCompare(h1[:], h2[:]) != 1 { data.Errors = map[string]string{"password_confirm": "Passwords do not match."}; fail("Check the highlighted fields."); return }
-	hash, _, err := HashPassword(password)
-	if err != nil { fail("challenge failed, please try again"); return }
-	if _, err := a.auth.AuthCreateUser(ctx, username, hash, "active"); err != nil {
-		data.Errors = map[string]string{"username": "Could not create an account with these details."}; fail("Could not create an account with these details.")
+	if honeypotTriggered(r) {
+		fail("challenge failed, please try again")
 		return
 	}
-	data.Flash = "Account created — you can log in now."
-	if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil { return }
+	if !a.requireFriction(w, r, "register") {
+		fail("challenge failed, please try again")
+		return
+	}
+	username := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
+	password := r.FormValue("password")
+	if err := ValidateUsername(username); err != nil {
+		data.Errors = map[string]string{"username": "Use 3-32 lowercase letters, digits or underscore."}
+		fail("Check the highlighted fields.")
+		return
+	}
+	if err := ValidatePasswordStrength(password); err != nil {
+		data.Errors = map[string]string{"password": "Use a passphrase of 10-128 characters."}
+		fail("Check the highlighted fields.")
+		return
+	}
+	if h1, h2 := sha256.Sum256([]byte(password)), sha256.Sum256([]byte(r.FormValue("password_confirm"))); subtle.ConstantTimeCompare(h1[:], h2[:]) != 1 {
+		data.Errors = map[string]string{"password_confirm": "Passwords do not match."}
+		fail("Check the highlighted fields.")
+		return
+	}
+	hash, _, err := HashPassword(password)
+	if err != nil {
+		fail("challenge failed, please try again")
+		return
+	}
+	if _, err := a.auth.AuthCreateUser(ctx, username, hash, "active"); err != nil {
+		data.Errors = map[string]string{"username": "Could not create an account with these details."}
+		fail("Could not create an account with these details.")
+		return
+	}
+	data.Flash = "Account created. Set your anti-phishing phrase first thing in Settings & Security — then log in."
+	if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil {
+		return
+	}
 	a.render(w, "login", http.StatusOK, data)
 }
 func isUniqueViolation(err error) bool {
 	var pe interface{ SQLState() string }
-	if errors.As(err, &pe) { return strings.HasPrefix(pe.SQLState(), "23") }
+	if errors.As(err, &pe) {
+		return strings.HasPrefix(pe.SQLState(), "23")
+	}
 	return false
 }
 
 func (a *App) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 	_ = a.sm.RenewToken(r.Context()) // rotate immediately at step 1 (fixation window)
 	ctx := r.Context()
-	if CurrentUserID(ctx, a.sm) != "" { http.Redirect(w, r, "/account", http.StatusSeeOther); return }
+	if CurrentUserID(ctx, a.sm) != "" {
+		http.Redirect(w, r, "/account", http.StatusSeeOther)
+		return
+	}
 	a.sm.Remove(ctx, "pending_2fa_uid")
 	data := a.baseData(r)
 	// Two-step login (AUDIT.md §2): if step 1 (username) succeeded, the session
@@ -628,7 +791,9 @@ func (a *App) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 	// so the user can verify the mirror site before typing credentials.
 	data.PersonalPhrase = a.sm.GetString(ctx, loginPhraseKey)
 	data.LoginUsername = a.sm.GetString(ctx, loginUserKey)
-	if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil { return }
+	if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil {
+		return
+	}
 	a.render(w, "login", http.StatusOK, data)
 }
 
@@ -645,14 +810,25 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	fail := func(msg string) {
 		data.Error = msg
 		data.LoginUsername = strings.ToLower(strings.TrimSpace(r.FormValue("username")))
-		if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil { return }
+		if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil {
+			return
+		}
 		a.render(w, "login", http.StatusUnauthorized, data)
 	}
-	if honeypotTriggered(r) { fail(badCreds); return }
-	if !a.requireFriction(w, r, "login") { fail("challenge failed, please try again"); return }
+	if honeypotTriggered(r) {
+		fail(badCreds)
+		return
+	}
+	if !a.requireFriction(w, r, "login") {
+		fail("challenge failed, please try again")
+		return
+	}
 	username := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
 	password := r.FormValue("password")
-	if username == "" { fail(badCreds); return }
+	if username == "" {
+		fail(badCreds)
+		return
+	}
 
 	// Two-step login (AUDIT.md §2). Step 1 — username only: reveal the account's
 	// personal phrase BEFORE any password is accepted so the user can confirm
@@ -664,13 +840,19 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 			log.Printf("auth: phrase lookup failed (non-fatal): %v", sanitizedErr(perr))
 			phrase = ""
 		}
+		if ValidateUsername(username) != nil {
+			username = ""
+			phrase = ""
+		} // never seed garbage into sessions
 		a.sm.Put(ctx, loginPhraseKey, phrase)
 		a.sm.Put(ctx, loginUserKey, username)
-		_ = a.sm.RenewToken(ctx) // fixation: rotate immediately after step 1
+		_ = a.sm.RenewToken(ctx)                        // fixation: rotate immediately after step 1
 		a.sm.Put(ctx, pendingTokenKey, a.sm.Token(ctx)) // fixation: rebind pending token
 		data.PersonalPhrase = phrase
 		data.LoginUsername = username
-		if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil { return }
+		if data.Captcha = a.newChallenge(w, r, "login"); data.Captcha == nil {
+			return
+		}
 		a.render(w, "login", http.StatusOK, data)
 		return
 	}
@@ -688,43 +870,62 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		a.sm.PopString(ctx, loginPhraseKey)
 		a.sm.Remove(ctx, loginUserKey)
 	}
-	
+
 	user, err := a.auth.AuthUserByUsername(ctx, username)
 	switch {
-	case errors.Is(err, ErrNoSuchUser): DummyVerify(); fail(badCreds); return
-	case err != nil: fail("login failed, please try again"); return
+	case errors.Is(err, ErrNoSuchUser):
+		DummyVerify()
+		fail(badCreds)
+		return
+	case err != nil:
+		fail("login failed, please try again")
+		return
 	}
-	
+
 	ok, err := VerifyPassword(password, user.PasswordHash)
-	if err != nil || !ok { fail(badCreds); return }
+	if err != nil || !ok {
+		fail(badCreds)
+		return
+	}
 	// Consume the status check inside the same argon2 timing envelope as a
 	// successful verification so "account disabled" cannot be distinguished
 	// from bad credentials by response timing (username enumeration guard).
 	statusOK := user.Status == "active"
 	if p, _, perr := decodeArgon(user.PasswordHash); perr == nil && NeedsUpgrade(p) {
 		if nh, _, herr := HashPassword(password); herr == nil {
-			if uerr := a.auth.AuthUpdatePasswordHash(ctx, user.ID, nh); uerr != nil { log.Printf("auth: password param upgrade failed (non-fatal): %v", sanitizedErr(uerr)) }
+			if uerr := a.auth.AuthUpdatePasswordHash(ctx, user.ID, nh); uerr != nil {
+				log.Printf("auth: password param upgrade failed (non-fatal): %v", sanitizedErr(uerr))
+			}
 		}
 	} else {
 		DummyVerify() // equalize work between upgraded/non-upgraded accounts
 	}
-	if !statusOK { fail(badCreds); return }
+	if !statusOK {
+		fail(badCreds)
+		return
+	}
 
 	// 2FA Check
 	if user.PGP2FAEnabled {
-		if err := RotateOnAuth(ctx, a.sm); err != nil { writeGenericError(w); return }
+		if err := RotateOnAuth(ctx, a.sm); err != nil {
+			writeGenericError(w)
+			return
+		}
 		a.sm.Put(ctx, "pending_2fa_uid", uuidString(user.ID))
 		http.Redirect(w, r, "/login/2fa", http.StatusSeeOther)
 		return
 	}
 
-	if err := RotateOnAuth(ctx, a.sm); err != nil { writeGenericError(w); return }
+	if err := RotateOnAuth(ctx, a.sm); err != nil {
+		writeGenericError(w)
+		return
+	}
 	a.sm.Put(ctx, pendingTokenKey, a.sm.Token(ctx))
 	a.sm.Put(ctx, userIDKey, uuidString(user.ID))
 	a.sm.Put(ctx, usernameKey, user.Username)
 	a.sm.Put(ctx, roleKey, user.Role)
 	a.sm.Put(ctx, createdKey, time.Now().UTC().Unix())
-	
+
 	if err := a.auth.AuthRecordLogin(ctx, user.ID, time.Now().UTC(), r.Host); err != nil {
 		log.Printf("auth: login history write failed (non-fatal): %v", sanitizedErr(err))
 	}
@@ -733,24 +934,43 @@ func (a *App) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) linkSessionUser(ctx context.Context) {
-	if a.linker == nil { return }
+	if a.linker == nil {
+		return
+	}
 	uid := CurrentUserID(ctx, a.sm)
 	tok := a.sm.Token(ctx)
-	if uid == "" || tok == "" { return }
-	if err := a.linker.LinkUser(ctx, tok, uid); err != nil { log.Printf("auth: session user_id stamp failed (non-fatal): %v", sanitizedErr(err)) }
+	if uid == "" || tok == "" {
+		return
+	}
+	if err := a.linker.LinkUser(ctx, tok, uid); err != nil {
+		log.Printf("auth: session user_id stamp failed (non-fatal): %v", sanitizedErr(err))
+	}
 }
 
 func (a *App) handleLogout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := a.sm.Destroy(ctx); err != nil { writeGenericError(w); return }
+	if err := a.sm.Destroy(ctx); err != nil {
+		writeGenericError(w)
+		return
+	}
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-const ( PersonalPhraseMin = 4; PersonalPhraseMax = 64 )
+const (
+	PersonalPhraseMin = 4
+	PersonalPhraseMax = 64
+)
+
 func ValidatePersonalPhrase(p string) error {
 	p = strings.TrimSpace(p)
-	if len(p) < PersonalPhraseMin || len(p) > PersonalPhraseMax { return fmt.Errorf("server: phrase must be %d-%d characters", PersonalPhraseMin, PersonalPhraseMax) }
-	for i := 0; i < len(p); i++ { if p[i] < 0x20 || p[i] == 0x7f { return errors.New("server: phrase may not contain control characters") } }
+	if len(p) < PersonalPhraseMin || len(p) > PersonalPhraseMax {
+		return fmt.Errorf("server: phrase must be %d-%d characters", PersonalPhraseMin, PersonalPhraseMax)
+	}
+	for i := 0; i < len(p); i++ {
+		if p[i] < 0x20 || p[i] == 0x7f {
+			return errors.New("server: phrase may not contain control characters")
+		}
+	}
 	return nil
 }
 
@@ -774,7 +994,9 @@ func (a *App) handleAccount(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
+	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+		return
+	}
 	a.render(w, "account", http.StatusOK, data)
 }
 
@@ -787,16 +1009,33 @@ func (a *App) handlePhraseSubmit(w http.ResponseWriter, r *http.Request) {
 		if pv := a.sm.GetString(ctx, phraseKey); pv != "" {
 			data.PersonalPhrase = pv
 		}
-		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
+		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+			return
+		}
 		a.render(w, "account", http.StatusUnprocessableEntity, data)
 	}
-	if honeypotTriggered(r) { fail("challenge failed, please try again"); return }
-	if !a.requireFriction(w, r, "account") { fail("challenge failed, please try again"); return }
+	if honeypotTriggered(r) {
+		fail("challenge failed, please try again")
+		return
+	}
+	if !a.requireFriction(w, r, "account") {
+		fail("challenge failed, please try again")
+		return
+	}
 	phrase := strings.TrimSpace(r.FormValue("personal_phrase"))
-	if err := ValidatePersonalPhrase(phrase); err != nil { fail(err.Error()); return }
+	if err := ValidatePersonalPhrase(phrase); err != nil {
+		fail(err.Error())
+		return
+	}
 	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil { writeGenericError(w); return }
-	if err := a.auth.AuthSetPersonalPhrase(ctx, *uid, phrase); err != nil { fail("could not save the phrase, please try again"); return }
+	if uid == nil {
+		writeGenericError(w)
+		return
+	}
+	if err := a.auth.AuthSetPersonalPhrase(ctx, *uid, phrase); err != nil {
+		fail("could not save the phrase, please try again")
+		return
+	}
 	a.sm.Put(ctx, phraseKey, phrase)
 	data.PersonalPhrase = phrase
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
@@ -807,7 +1046,9 @@ func (a *App) handlePhraseSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.Flash = "Personal phrase updated."
-	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
+	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+		return
+	}
 	a.render(w, "account", http.StatusOK, data)
 }
 
@@ -839,7 +1080,9 @@ func (a *App) handle2FALoginForm(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if data.Captcha = a.newChallenge(w, r, "login2fa"); data.Captcha == nil { return }
+	if data.Captcha = a.newChallenge(w, r, "login2fa"); data.Captcha == nil {
+		return
+	}
 	a.render(w, "login_2fa", http.StatusOK, data)
 }
 
@@ -848,7 +1091,7 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	data := a.baseData(r)
 	pendingUIDStr := a.sm.GetString(ctx, "pending_2fa_uid")
-	
+
 	fail := func(msg string) {
 		data.Error = msg
 		data.Requires2FA = true
@@ -863,7 +1106,9 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		if data.Captcha = a.newChallenge(w, r, "login2fa"); data.Captcha == nil { return }
+		if data.Captcha = a.newChallenge(w, r, "login2fa"); data.Captcha == nil {
+			return
+		}
 		a.render(w, "login_2fa", http.StatusUnauthorized, data)
 	}
 
@@ -902,23 +1147,23 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 	a.sm.Remove(ctx, pgp2faLoginIssuedKey)
 
 	a.sm.Remove(ctx, "pending_2fa_uid")
-	if err := RotateOnAuth(ctx, a.sm); err != nil { writeGenericError(w); return }
+	if err := RotateOnAuth(ctx, a.sm); err != nil {
+		writeGenericError(w)
+		return
+	}
 	a.sm.Put(ctx, pendingTokenKey, a.sm.Token(ctx))
 	a.sm.Put(ctx, userIDKey, uuidString(user.ID))
 	a.sm.Put(ctx, usernameKey, user.Username)
 	a.sm.Put(ctx, roleKey, user.Role)
 	a.sm.Put(ctx, createdKey, time.Now().UTC().Unix())
 	a.sm.Put(ctx, "pgp_2fa_ok", true)
-	
+
 	if err := a.auth.AuthRecordLogin(ctx, user.ID, time.Now().UTC(), r.Host); err != nil {
 		log.Printf("auth: login history write failed (non-fatal): %v", sanitizedErr(err))
 	}
 	a.linkSessionUser(ctx)
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
-
-
-
 
 func hashBackupCodes(codes []string) []string {
 	out := make([]string, 0, len(codes))
@@ -964,13 +1209,18 @@ func consumeBackupCode(ctx context.Context, store AuthStore, user *UserRecord, c
 }
 
 func uuidString(u pgtype.UUID) string {
-	if !u.Valid { return "" }
+	if !u.Valid {
+		return ""
+	}
 	b := u.Bytes
 	const hex = "0123456789abcdef"
 	out := make([]byte, 36)
 	i := 0
 	for n, v := range [16]byte(b) {
-		if n == 4 || n == 6 || n == 8 || n == 10 { out[i] = '-'; i++ }
+		if n == 4 || n == 6 || n == 8 || n == 10 {
+			out[i] = '-'
+			i++
+		}
 		out[i] = hex[v>>4]
 		out[i+1] = hex[v&0x0f]
 		i += 2
@@ -980,31 +1230,54 @@ func uuidString(u pgtype.UUID) string {
 
 func parseUUID(s string) (pgtype.UUID, bool) {
 	s = strings.TrimSpace(s)
-	if len(s) != 36 { return pgtype.UUID{}, false }
+	if len(s) != 36 {
+		return pgtype.UUID{}, false
+	}
 	var b [16]byte
 	pos := 0
 	nibble := -1
 	for i := 0; i < 36; i++ {
 		c := s[i]
-		if c == '-' { if i != 8 && i != 13 && i != 18 && i != 23 { return pgtype.UUID{}, false }; continue }
+		if c == '-' {
+			if i != 8 && i != 13 && i != 18 && i != 23 {
+				return pgtype.UUID{}, false
+			}
+			continue
+		}
 		var v byte
 		switch {
-		case c >= '0' && c <= '9': v = c - '0'
-		case c >= 'a' && c <= 'f': v = c - 'a' + 10
-		case c >= 'A' && c <= 'F': v = c - 'A' + 10
-		default: return pgtype.UUID{}, false
+		case c >= '0' && c <= '9':
+			v = c - '0'
+		case c >= 'a' && c <= 'f':
+			v = c - 'a' + 10
+		case c >= 'A' && c <= 'F':
+			v = c - 'A' + 10
+		default:
+			return pgtype.UUID{}, false
 		}
-		if nibble < 0 { nibble = int(v) } else { b[pos] = byte(nibble<<4) | v; pos++; nibble = -1 }
+		if nibble < 0 {
+			nibble = int(v)
+		} else {
+			b[pos] = byte(nibble<<4) | v
+			pos++
+			nibble = -1
+		}
 	}
-	if pos != 16 || nibble >= 0 { return pgtype.UUID{}, false }
+	if pos != 16 || nibble >= 0 {
+		return pgtype.UUID{}, false
+	}
 	return pgtype.UUID{Bytes: b, Valid: true}, true
 }
 
 func currentUserUUID(ctx context.Context, sm *scs.SessionManager) *pgtype.UUID {
 	id := sm.GetString(ctx, userIDKey)
-	if id == "" { return nil }
+	if id == "" {
+		return nil
+	}
 	u, ok := parseUUID(id)
-	if !ok { return nil }
+	if !ok {
+		return nil
+	}
 	return &u
 }
 
@@ -1047,9 +1320,9 @@ var templateFuncs = template.FuncMap{
 		return fmt.Sprintf("%s%d.%02d", sign, cents/100, cents%100)
 	},
 	"inertURL": inertURL,
-	"split": strings.Split,
+	"split":    strings.Split,
 	"fmtStars": fmtStars,
-	"mul": func(a, b int64) int64 { return a * b },
+	"mul":      func(a, b int64) int64 { return a * b },
 	// barHeightPct scales a raw count to a 0-100 percentage for the CSS-only
 	// stats charts in web/static/shop.css (no JavaScript). max<=0 collapses bars.
 	"barHeightPct": func(v, max int64) int64 {
@@ -1065,10 +1338,14 @@ var templateFuncs = template.FuncMap{
 		// Status color grammar (P1): amber = awaiting action, green = settled money,
 		// red = alert/dispute, muted = terminal-neutral. See web/static/shop.css.
 		switch s {
-		case "awaiting_payment", "open", "pending": return "badge-warning"
-		case "in_escrow", "shipped", "released", "approved", "active", "yes": return "badge-success"
-		case "disputed", "removed": return "badge-danger"
-		default: return "badge-muted" // refunded, cancelled, closed, draft, ...
+		case "awaiting_payment", "open", "pending":
+			return "badge-warning"
+		case "in_escrow", "shipped", "released", "approved", "active", "yes":
+			return "badge-success"
+		case "disputed", "removed":
+			return "badge-danger"
+		default:
+			return "badge-muted" // refunded, cancelled, closed, draft, ...
 		}
 	},
 }
@@ -1076,14 +1353,22 @@ var templateFuncs = template.FuncMap{
 func (a *App) buildTemplates(dir string) error {
 	layout := filepath.Join(dir, "layout.html")
 	pages, err := filepath.Glob(filepath.Join(dir, "page_*.html"))
-	if err != nil { return fmt.Errorf("server: template glob: %w", err) }
-	if len(pages) == 0 { return fmt.Errorf("server: no page templates under %s", dir) }
+	if err != nil {
+		return fmt.Errorf("server: template glob: %w", err)
+	}
+	if len(pages) == 0 {
+		return fmt.Errorf("server: no page templates under %s", dir)
+	}
 	partials, err := filepath.Glob(filepath.Join(dir, "*.html"))
-	if err != nil { return fmt.Errorf("server: template glob: %w", err) }
+	if err != nil {
+		return fmt.Errorf("server: template glob: %w", err)
+	}
 	var extras []string
 	for _, p := range partials {
 		base := filepath.Base(p)
-		if base == "layout.html" || strings.HasPrefix(base, "page_") { continue }
+		if base == "layout.html" || strings.HasPrefix(base, "page_") {
+			continue
+		}
 		extras = append(extras, p)
 	}
 	tpls := make(map[string]*template.Template, len(pages))
@@ -1096,7 +1381,9 @@ func (a *App) buildTemplates(dir string) error {
 		}
 		files = append(files, p)
 		t, err := template.New(name).Funcs(templateFuncs).ParseFiles(files...)
-		if err != nil { return fmt.Errorf("server: parse template %s: %w", p, err) }
+		if err != nil {
+			return fmt.Errorf("server: parse template %s: %w", p, err)
+		}
 		tpls[short] = t
 	}
 	a.templates = tpls
@@ -1191,14 +1478,19 @@ func (a *App) baseData(r *http.Request) AuthData {
 			}
 		}
 	}
-	if ratesOracle != nil { d.FxNote = ratesOracle.InvoiceNote() }
+	if ratesOracle != nil {
+		d.FxNote = ratesOracle.InvoiceNote()
+	}
 	d.MaintenanceOn = maintenanceCurrent().On
 	return d
 }
 
 func (a *App) render(w http.ResponseWriter, name string, code int, data AuthData) {
 	tpl := a.templates[name]
-	if tpl == nil { writeGenericError(w); return }
+	if tpl == nil {
+		writeGenericError(w)
+		return
+	}
 	var buf bytes.Buffer
 	if err := tpl.ExecuteTemplate(&buf, "layout", data); err != nil {
 		log.Printf("server: render %q failed: %v", name, err)
@@ -1214,39 +1506,39 @@ var _ chi.Router
 var _ = scs.New
 
 func (a *App) handleSetCurrency(w http.ResponseWriter, r *http.Request) {
-    ctx := r.Context()
-    _ = r.ParseForm()
-    curr := strings.ToUpper(strings.TrimSpace(r.FormValue("currency")))
-    if curr != "USD" && curr != "EUR" && curr != "AUD" {
-        curr = "USD"
-    }
-    a.sm.Put(ctx, "sess_currency", curr)
+	ctx := r.Context()
+	_ = r.ParseForm()
+	curr := strings.ToUpper(strings.TrimSpace(r.FormValue("currency")))
+	if curr != "USD" && curr != "EUR" && curr != "AUD" {
+		curr = "USD"
+	}
+	a.sm.Put(ctx, "sess_currency", curr)
 
-    // Redirect back to a SAFE, same-site relative path only. The Referer is
-    // attacker-controllable: passing it to http.Redirect unfiltered is an open
-    // redirect (phishing vector). We accept only origin-form paths ("/...") and
-    // reject absolute, scheme-relative ("//host"), and backslash obfuscations.
-    http.Redirect(w, r, safeLocalReferrer(r), http.StatusSeeOther)
+	// Redirect back to a SAFE, same-site relative path only. The Referer is
+	// attacker-controllable: passing it to http.Redirect unfiltered is an open
+	// redirect (phishing vector). We accept only origin-form paths ("/...") and
+	// reject absolute, scheme-relative ("//host"), and backslash obfuscations.
+	http.Redirect(w, r, safeLocalReferrer(r), http.StatusSeeOther)
 }
 
 // safeLocalReferrer returns a same-origin relative redirect target derived from
 // the request's Referer, falling back to "/" when the Referer is missing,
 // absolute, scheme-relative, or otherwise not a plain site-local path.
 func safeLocalReferrer(r *http.Request) string {
-    ref := r.Referer()
-    if ref == "" || !strings.HasPrefix(ref, "/") {
-        return "/"
-    }
-    u, err := url.Parse(ref)
-    if err != nil || u.Host != "" {
-        return "/"
-    }
-    // Reject "//evil.com" (scheme-relative even though it starts with "/")
-    // and "/\evil.com" (browsers normalize backslashes to slashes).
-    if strings.HasPrefix(ref, "//") || strings.HasPrefix(ref, `/\`) {
-        return "/"
-    }
-    return ref
+	ref := r.Referer()
+	if ref == "" || !strings.HasPrefix(ref, "/") {
+		return "/"
+	}
+	u, err := url.Parse(ref)
+	if err != nil || u.Host != "" {
+		return "/"
+	}
+	// Reject "//evil.com" (scheme-relative even though it starts with "/")
+	// and "/\evil.com" (browsers normalize backslashes to slashes).
+	if strings.HasPrefix(ref, "//") || strings.HasPrefix(ref, `/\`) {
+		return "/"
+	}
+	return ref
 }
 
 // qrDataURL is the ONLY place a template.URL is minted. The scheme is fixed and
@@ -1261,16 +1553,16 @@ func qrDataURL(png []byte) template.URL {
 // through HTMLEscapeString; the only raw markup is the wrapper span this
 // function adds itself. Pinned by TestInertURLEscapesEveryFragment.
 func inertURL(s string) template.HTML {
-		fields := strings.Fields(s)
-		out := make([]string, len(fields))
-		for i, f := range fields {
-			lf := strings.ToLower(f)
-			if strings.HasPrefix(lf, "http://") || strings.HasPrefix(lf, "https://") {
-				out[i] = `<span class="inert-url">` + template.HTMLEscapeString(f) + `</span>`
-				continue
-			}
-			out[i] = template.HTMLEscapeString(f)
+	fields := strings.Fields(s)
+	out := make([]string, len(fields))
+	for i, f := range fields {
+		lf := strings.ToLower(f)
+		if strings.HasPrefix(lf, "http://") || strings.HasPrefix(lf, "https://") {
+			out[i] = `<span class="inert-url">` + template.HTMLEscapeString(f) + `</span>`
+			continue
 		}
-		return template.HTML(strings.Join(out, " "))
-	
+		out[i] = template.HTMLEscapeString(f)
+	}
+	return template.HTML(strings.Join(out, " "))
+
 }

@@ -17,30 +17,30 @@ var ErrFeeRequired = errors.New("vendor fee not settled")
 const DefaultLeaderboardSize = 10
 
 type ProductRecord struct {
-	ID          pgtype.UUID
-	VendorID    pgtype.UUID
-	CategoryID  int64
-	Title       string
-	Description string
-	PriceUSDCents    int64
-	Stock       int64
-	ImagePath   string
-	ThumbPath   string // derived public thumbnail path
-	Status      string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            pgtype.UUID
+	VendorID      pgtype.UUID
+	CategoryID    int64
+	Title         string
+	Description   string
+	PriceUSDCents int64
+	Stock         int64
+	ImagePath     string
+	ThumbPath     string // derived public thumbnail path
+	Status        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type StorefrontProduct struct {
 	ProductRecord
-	ShopName       string
-	Eta            string
-	VendorUsername string
-	VendorRating float64
+	ShopName          string
+	Eta               string
+	VendorUsername    string
+	VendorRating      float64
 	VendorRatingCount int64
-	VendorStars string
-	VendorTierName string
-	VendorTierLevel int
+	VendorStars       string
+	VendorTierName    string
+	VendorTierLevel   int
 }
 
 type CategoryRecord struct {
@@ -596,7 +596,9 @@ func (s *PGCatalogStore) populateRealETA(ctx context.Context, products []Storefr
 	for i := range products {
 		vid := products[i].VendorID
 		if eta, ok := vendorCache[vid]; ok {
-			if eta != "" { products[i].Eta = eta }
+			if eta != "" {
+				products[i].Eta = eta
+			}
 			continue
 		}
 		realETA, err := s.calculateRealDispatchETA(ctx, vid)
@@ -617,11 +619,11 @@ func (s *PGCatalogStore) populateRealETA(ctx context.Context, products []Storefr
 	}
 }
 
-
 // ---- WithdrawalStore implementation (ledger-backed) ----
 func (s *PGCatalogStore) GetVendorBalanceSat(ctx context.Context, vendorID pgtype.UUID) (int64, error) {
 	return VendorBalancePiconero(ctx, s.pool, vendorID), nil
 }
+
 // CreateWithdrawalRequest atomically validates the vendor's available balance
 // and records the pending withdrawal. Previously the balance check and the
 // INSERT were separate statements with no transaction, so two concurrent
@@ -692,24 +694,40 @@ func uuidInt64(u pgtype.UUID) int64 {
 }
 func (s *PGCatalogStore) ListWithdrawalsByVendor(ctx context.Context, vendorID pgtype.UUID) ([]WithdrawalRecord, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id, vendor_id, amount_piconero, xmr_address, status, created_at FROM withdrawals WHERE vendor_id=$1 ORDER BY created_at DESC`, vendorID)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	var out []WithdrawalRecord
-	for rows.Next() { var w WithdrawalRecord; if rows.Scan(&w.ID,&w.VendorID,&w.AmountPiconero,&w.XmrAddress,&w.Status,&w.CreatedAt)==nil { out=append(out,w) } }
+	for rows.Next() {
+		var w WithdrawalRecord
+		if rows.Scan(&w.ID, &w.VendorID, &w.AmountPiconero, &w.XmrAddress, &w.Status, &w.CreatedAt) == nil {
+			out = append(out, w)
+		}
+	}
 	return out, rows.Err()
 }
 func (s *PGCatalogStore) ListPendingWithdrawals(ctx context.Context) ([]WithdrawalRecord, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id, vendor_id, amount_piconero, xmr_address, status, created_at FROM withdrawals WHERE status IN ('requested','approved') ORDER BY created_at`)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	var out []WithdrawalRecord
-	for rows.Next() { var w WithdrawalRecord; if rows.Scan(&w.ID,&w.VendorID,&w.AmountPiconero,&w.XmrAddress,&w.Status,&w.CreatedAt)==nil { out=append(out,w) } }
+	for rows.Next() {
+		var w WithdrawalRecord
+		if rows.Scan(&w.ID, &w.VendorID, &w.AmountPiconero, &w.XmrAddress, &w.Status, &w.CreatedAt) == nil {
+			out = append(out, w)
+		}
+	}
 	return out, rows.Err()
 }
 func (s *PGCatalogStore) GetWithdrawal(ctx context.Context, id pgtype.UUID) (*WithdrawalRecord, error) {
 	var w WithdrawalRecord
-	err := s.pool.QueryRow(ctx, `SELECT id, vendor_id, amount_piconero, xmr_address, status, created_at FROM withdrawals WHERE id=$1`, id).Scan(&w.ID,&w.VendorID,&w.AmountPiconero,&w.XmrAddress,&w.Status,&w.CreatedAt)
-	if err != nil { return nil, err }
+	err := s.pool.QueryRow(ctx, `SELECT id, vendor_id, amount_piconero, xmr_address, status, created_at FROM withdrawals WHERE id=$1`, id).Scan(&w.ID, &w.VendorID, &w.AmountPiconero, &w.XmrAddress, &w.Status, &w.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
 	return &w, nil
 }
 func (s *PGCatalogStore) ReviewWithdrawal(ctx context.Context, id, reviewer pgtype.UUID, status string) error {

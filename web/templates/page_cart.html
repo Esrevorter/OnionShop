@@ -5,13 +5,13 @@
 {{define "body"}}
 <section class="admin-layout">
   <div class="admin-header">
-    <h1>Your Cart</h1>
+    <h1>Your cart</h1>
     <a href="/" class="btn-secondary">← Continue Shopping</a>
   </div>
 
   {{if not .Cart}}
     <div class="empty-state">
-      <p>Your cart is empty.</p>
+      <p>Your cart is empty — tragically understocked.</p>
       <a href="/" class="button">Browse the marketplace</a>
     </div>
   {{else}}

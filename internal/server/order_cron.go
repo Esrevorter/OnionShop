@@ -70,12 +70,18 @@ func RunOrderCron(ctx context.Context, pool *pgxpool.Pool) error {
 		return fmt.Errorf("server: query shipped: %w", err)
 	}
 	defer rows3.Close()
-	var toRelease []struct{ id, vid pgtype.UUID; pico int64 }
+	var toRelease []struct {
+		id, vid pgtype.UUID
+		pico    int64
+	}
 	for rows3.Next() {
 		var id, vid pgtype.UUID
 		var pico int64
 		if err := rows3.Scan(&id, &vid, &pico); err == nil {
-			toRelease = append(toRelease, struct{ id, vid pgtype.UUID; pico int64 }{id, vid, pico})
+			toRelease = append(toRelease, struct {
+				id, vid pgtype.UUID
+				pico    int64
+			}{id, vid, pico})
 		}
 	}
 	for _, rel := range toRelease {

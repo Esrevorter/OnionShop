@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -52,8 +53,9 @@ type CaptchaChallenge struct {
 // server-side (Redis + in-process mirror). The answer never appears in the
 // token, so fetching the image leaks nothing usable without the token.
 type captchaState struct {
-	A       int    // first operand
-	B       int    // second operand
+	A       int    // first operand (process memory only)
+	B       int    // second operand (process memory only)
+	SumHash string // sha256 of the answer, as stored in Redis
 	UserID  string // "" => anonymous, bound to the session token only
 	Purpose string // register|ticket|message|... (forms cannot cross-redeem)
 	Expires int64  // unix seconds, UTC
@@ -105,9 +107,11 @@ func (c *CaptchaService) Issue(ctx context.Context, sessionToken, userID, purpos
 	// extra lookup — and neither value leaks the answer.
 	id := nonce + "." + c.bindingMAC(nonce, token, sessionToken, userID, purpose, "id")
 	tok := token + "." + c.bindingMAC(nonce, token, sessionToken, userID, purpose, "tk")
+	sum := sha256.Sum256([]byte(strconv.Itoa(a + b)))
 	st := captchaState{
 		A:       a,
 		B:       b,
+		SumHash: hex.EncodeToString(sum[:]),
 		UserID:  userID,
 		Purpose: purpose,
 		Expires: c.nowFunc().Add(CaptchaTTL).UTC().Unix(),
@@ -165,6 +169,13 @@ func (c *CaptchaService) Verify(ctx context.Context, token, id, answer, sessionT
 	if err != nil {
 		return ErrCaptchaInvalid
 	}
+	if st.SumHash != "" {
+		h := sha256.Sum256([]byte(strconv.Itoa(got)))
+		if !hmac.Equal([]byte(hex.EncodeToString(h[:])), []byte(st.SumHash)) {
+			return ErrCaptchaInvalid
+		}
+		return nil
+	}
 	if got != st.A+st.B {
 		return ErrCaptchaInvalid
 	}
@@ -189,7 +200,13 @@ func (c *CaptchaService) Burn(ctx context.Context, id string) {
 // challenge id so GET /captcha/<id>.png renders byte-identically to the
 // inline copy issued with the form. Expired/burned ids yield ok=false.
 func (c *CaptchaService) Challenge(ctx context.Context, id string) (*CaptchaChallenge, bool) {
-	st, found := c.peek(ctx, captchaKey(id))
+	key := captchaKey(id)
+	c.mu.Lock()
+	st, found := c.mem[key]
+	c.mu.Unlock()
+	if !found {
+		st, found = c.peek(ctx, key)
+	}
 	if !found || c.nowFunc().UTC().Unix() > st.Expires {
 		return nil, false
 	}
@@ -277,11 +294,20 @@ func splitCaptchaPair(v string) (head, mac string, ok bool) {
 }
 
 func encodeCaptchaState(st captchaState) string {
-	return fmt.Sprintf("%d|%d|%d|%s|%s", st.Expires, st.A, st.B, st.UserID, st.Purpose)
+	// Redis never holds the operands: only the hashed sum. Operands live in the
+	// process mirror so the image GET can re-render deterministically.
+	return fmt.Sprintf("%d|%s|%s|%s", st.Expires, st.SumHash, st.UserID, st.Purpose)
 }
 
 func decodeCaptchaState(s string) (captchaState, bool) {
 	parts := strings.SplitN(s, "|", 5)
+	if len(parts) == 4 {
+		exp, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil {
+			return captchaState{}, false
+		}
+		return captchaState{Expires: exp, SumHash: parts[1], UserID: parts[2], Purpose: parts[3]}, true
+	}
 	if len(parts) != 5 {
 		return captchaState{}, false
 	}

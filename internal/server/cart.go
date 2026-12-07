@@ -12,11 +12,11 @@ import (
 
 // CartItem represents a product and quantity in the shopping cart.
 type CartItem struct {
-	ProductID string `json:"product_id"`
-	Title     string `json:"title"`
-	PriceUSDCents  int64  `json:"price_sat"`
-	Qty       int64  `json:"qty"`
-	VendorID  string `json:"vendor_id"`
+	ProductID     string `json:"product_id"`
+	Title         string `json:"title"`
+	PriceUSDCents int64  `json:"price_sat"`
+	Qty           int64  `json:"qty"`
+	VendorID      string `json:"vendor_id"`
 }
 
 // Cart holds items keyed by product id.

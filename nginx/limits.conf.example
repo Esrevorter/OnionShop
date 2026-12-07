@@ -1,0 +1,12 @@
+# Include inside http {}. IP-keyed limits are meaningless behind Tor (every
+# request arrives from 127.0.0.1), so these are GLOBAL backstops that protect
+# the socket and worker pool, not per-client fairness. Per-identity fairness
+# lives in the app's Redis rate limiter.
+limit_conn_zone $server_name zone=connbackstop:10m;
+limit_req_zone $server_name zone=reqbackstop:10m rate=200r/s;
+# Inside server {}:
+#   limit_conn connbackstop 512;
+#   limit_req zone=reqbackstop burst=400 nodelay;
+client_body_timeout 10s;
+client_header_timeout 10s;
+keepalive_timeout 30s;

@@ -3,8 +3,8 @@ package server
 import (
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"context"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // legSum returns the signed ledger total for one order: credits positive, debits

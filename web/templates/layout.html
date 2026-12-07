@@ -122,13 +122,13 @@
       </div></div>
     </header>
 <main class="page-shell" id="main">
-  {{if .Error}}<div class="error" role="alert"><strong>We couldn't finish that step</strong><br>{{.Error}}</div>{{end}}
+  {{if .Error}}<div class="error" role="alert"><strong>Hold up — that didn't work</strong><br>{{.Error}}</div>{{end}}
   {{if .Flash}}<div class="flash" role="status">{{.Flash}}</div>{{end}}
   {{block "body" .}}{{end}}
 </main>
 <footer class="site-footer">
 
-  <div class="footer-inner"><a href="/help">Help</a> · OnionShop <span aria-hidden="true">·</span> Tor Browser experience <span aria-hidden="true">·</span> Verify the onion address and your personal phrase before signing in.
+  <div class="footer-inner"><a href="/help">Help</a> · OnionShop <span aria-hidden="true">·</span> Tor Browser only <span aria-hidden="true">·</span> Verify the full onion address before signing in — we never send you links.
   <p class="footer-copy">© 2026 OnionShop. We don’t know where you are, but we hope you’re enjoying your purchase.</p>
 </div>
 </footer>

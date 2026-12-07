@@ -214,7 +214,6 @@ func (a *App) handleAdminMaintenanceSave(w http.ResponseWriter, r *http.Request)
 	http.Redirect(w, r, "/admin/maintenance", http.StatusSeeOther)
 }
 
-
 const maintenancePage = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -308,7 +307,7 @@ footer span{color:var(--leaf)}
 <svg class="grain" aria-hidden="true"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
 <main>
   <p class="eyebrow">OnionShop · service status</p>
-  <h1>Sorry — we are doing site maintenance.</h1>
+  <h1>We're repotting the onion.</h1>
   <p class="lede">The marketplace is paused for a short while. Please come back at a later time; nothing in escrow is affected and no action is needed from you.</p>
   __MESSAGE__
   __ETA__
@@ -374,7 +373,7 @@ footer span{color:var(--leaf)}
     </svg>
   </div>
   <div class="actions">
-    <a class="enter" href="/">Try again</a>
+    <a class="enter" href="/">Try again now</a>
     <a class="ghost" href="/help">Help &amp; contact</a>
   </div>
   <footer>no javascript · <span>escrow funds are untouched</span> · verify the onion address</footer>

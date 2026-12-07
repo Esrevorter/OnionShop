@@ -34,12 +34,21 @@ func encryptToKey(armored, plaintext string) (string, error) {
 	}
 	var buf bytes.Buffer
 	aw, err := armor.Encode(&buf, "PGP MESSAGE", nil)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	w, err := openpgp.Encrypt(aw, ring, nil, nil, nil)
-	if err != nil { return "", err }
-	if _, err := w.Write([]byte(plaintext)); err != nil { return "", err }
-	if err := w.Close(); err != nil { return "", err }
-	if err := aw.Close(); err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
+	if _, err := w.Write([]byte(plaintext)); err != nil {
+		return "", err
+	}
+	if err := w.Close(); err != nil {
+		return "", err
+	}
+	if err := aw.Close(); err != nil {
+		return "", err
+	}
 	return buf.String(), nil
 }
-

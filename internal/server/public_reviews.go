@@ -38,15 +38,21 @@ ORDER BY COALESCE(r.updated_at, r.created_at) DESC
 LIMIT $2`
 
 func scanPublicReviews(ctx context.Context, pool *pgxpool.Pool, sql string, id pgtype.UUID, limit int) []PublicReview {
-	if pool == nil { return nil }
+	if pool == nil {
+		return nil
+	}
 	rows, err := pool.Query(ctx, sql, id, int32(limit))
-	if err != nil { return nil }
+	if err != nil {
+		return nil
+	}
 	defer rows.Close()
 	out := []PublicReview{}
 	for rows.Next() {
 		var pr PublicReview
 		var at time.Time
-		if err := rows.Scan(&pr.Rating, &pr.Body, &pr.ProductTitle, &at); err != nil { continue }
+		if err := rows.Scan(&pr.Rating, &pr.Body, &pr.ProductTitle, &at); err != nil {
+			continue
+		}
 		pr.Stars = fmtStars(float64(pr.Rating))
 		pr.Date = at.UTC().Format("2006-01-02")
 		out = append(out, pr)
@@ -56,12 +62,16 @@ func scanPublicReviews(ctx context.Context, pool *pgxpool.Pool, sql string, id p
 
 // VendorReviews lists written reviews for a shop (settled orders only).
 func VendorReviews(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID, limit int) []PublicReview {
-	if limit <= 0 { limit = 20 }
+	if limit <= 0 {
+		limit = 20
+	}
 	return scanPublicReviews(ctx, pool, qVendorReviews, vendorID, limit)
 }
 
 // ProductReviews lists written reviews for one listing (settled orders only).
 func ProductReviews(ctx context.Context, pool *pgxpool.Pool, productID pgtype.UUID, limit int) []PublicReview {
-	if limit <= 0 { limit = 10 }
+	if limit <= 0 {
+		limit = 10
+	}
 	return scanPublicReviews(ctx, pool, qProductReviews, productID, limit)
 }

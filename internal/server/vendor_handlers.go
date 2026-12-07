@@ -398,12 +398,16 @@ func (a *App) handleReviewList(w http.ResponseWriter, r *http.Request) {
 				var handles []string
 				for rows.Next() {
 					var h string
-					if rows.Scan(&h) == nil { handles = append(handles, h) }
+					if rows.Scan(&h) == nil {
+						handles = append(handles, h)
+					}
 				}
 				rows.Close()
 				for _, h := range handles {
 					prof, perr := a.vendor.CatalogGetVendorByUsername(ctx, h)
-					if perr != nil || prof == nil { continue }
+					if perr != nil || prof == nil {
+						continue
+					}
 					if ls, lerr := a.vendor.CatalogReviewableLines(ctx, uid, prof.ID); lerr == nil {
 						lines = append(lines, ls...)
 					}
@@ -411,7 +415,9 @@ func (a *App) handleReviewList(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		data.Reviews = lines
-		if data.Captcha = a.newChallenge(w, r, reviewPurpose); data.Captcha == nil { return }
+		if data.Captcha = a.newChallenge(w, r, reviewPurpose); data.Captcha == nil {
+			return
+		}
 		a.renderAs(w, "reviews", http.StatusOK, data)
 		return
 	}

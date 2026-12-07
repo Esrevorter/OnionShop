@@ -154,6 +154,7 @@ func UnhideThread(ctx context.Context, pool *pgxpool.Pool, threadID, uid pgtype.
 	_, err := pool.Exec(ctx, `DELETE FROM thread_hidden WHERE user_id=$1 AND thread_id=$2`, uid, threadID)
 	return err
 }
+
 // DeleteOwnMessage deletes only messages the caller authored.
 func DeleteOwnMessage(ctx context.Context, pool *pgxpool.Pool, msgID, uid pgtype.UUID) error {
 	_, err := pool.Exec(ctx, `DELETE FROM messages WHERE id=$1 AND sender_id=$2`, msgID, uid)

@@ -1,0 +1,13 @@
+# The REAL onion-service DoS defense (tor >= 0.4.8). The front-door interstitial
+# is UX and naive-script friction; this is what sheds volumetric load: clients
+# must solve a proof-of-work at the introduction point when the service is busy.
+HiddenServiceDir /var/lib/tor/onionshop/
+HiddenServiceVersion 3
+HiddenServicePort 80 127.0.0.1:8080
+HiddenServicePort 443 127.0.0.1:8443
+HiddenServicePoWDefensesEnabled 1
+# Tuning (defaults are sane; raise only with measurement):
+# HiddenServicePoWQueueRate 250
+# HiddenServicePoWQueueBurst 2500
+HiddenServiceMaxStreams 64
+HiddenServiceMaxStreamsCloseCircuit 1

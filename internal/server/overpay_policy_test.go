@@ -4,7 +4,10 @@ import "testing"
 
 func TestOverpayConfirmationsTiers(t *testing.T) {
 	cfg := DefaultOverpayConfig()
-	cases := []struct{ net int64; want int }{
+	cases := []struct {
+		net  int64
+		want int
+	}{
 		{1, 3}, {100000000000, 3}, {100000000001, 5},
 		{1000000000000, 5}, {1000000000001, 10},
 		{10000000000000, 10}, {10000000000001, 20},

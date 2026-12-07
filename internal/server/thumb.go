@@ -65,29 +65,46 @@ func downscaleBox(src image.Image, maxEdge int) image.Image {
 	}
 	nw := int(math.Round(float64(w) * scale))
 	nh := int(math.Round(float64(h) * scale))
-	if nw < 1 { nw = 1 }
-	if nh < 1 { nh = 1 }
+	if nw < 1 {
+		nw = 1
+	}
+	if nh < 1 {
+		nh = 1
+	}
 	dst := image.NewRGBA(image.Rect(0, 0, nw, nh))
 	for y := 0; y < nh; y++ {
 		y0 := y * h / nh
 		y1 := (y + 1) * h / nh
-		if y1 <= y0 { y1 = y0 + 1 }
-		if y1 > h { y1 = h }
+		if y1 <= y0 {
+			y1 = y0 + 1
+		}
+		if y1 > h {
+			y1 = h
+		}
 		for x := 0; x < nw; x++ {
 			x0 := x * w / nw
 			x1 := (x + 1) * w / nw
-			if x1 <= x0 { x1 = x0 + 1 }
-			if x1 > w { x1 = w }
+			if x1 <= x0 {
+				x1 = x0 + 1
+			}
+			if x1 > w {
+				x1 = w
+			}
 			var r, g, bl, a uint64
 			n := 0
 			for sy := y0; sy < y1; sy++ {
 				for sx := x0; sx < x1; sx++ {
 					pr, pg, pb, pa := src.At(b.Min.X+sx, b.Min.Y+sy).RGBA()
-					r += uint64(pr); g += uint64(pg); bl += uint64(pb); a += uint64(pa)
+					r += uint64(pr)
+					g += uint64(pg)
+					bl += uint64(pb)
+					a += uint64(pa)
 					n++
 				}
 			}
-			if n == 0 { n = 1 }
+			if n == 0 {
+				n = 1
+			}
 			dst.SetRGBA(x, y, color.RGBA{
 				R: uint8(r / uint64(n) >> 8),
 				G: uint8(g / uint64(n) >> 8),
@@ -150,15 +167,15 @@ func EnsureThumbOnDisk(fullPath string) (bool, error) {
 // decodeImageSizedSeekable is decodeImageSized for an *os.File: it peeks the
 // header, checks dimensions, rewinds, then fully decodes.
 func decodeImageSizedSeekable(f *os.File) (image.Image, string, error) {
-cfg, _, err := image.DecodeConfig(f)
-if err != nil {
-return nil, "", err
-}
-if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxDecodePixels {
-return nil, "", errors.New("server: image dimensions too large")
-}
-if _, err := f.Seek(0, io.SeekStart); err != nil {
-return nil, "", err
-}
-return image.Decode(f)
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return nil, "", err
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxDecodePixels {
+		return nil, "", errors.New("server: image dimensions too large")
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, "", err
+	}
+	return image.Decode(f)
 }

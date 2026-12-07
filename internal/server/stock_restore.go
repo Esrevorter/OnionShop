@@ -12,9 +12,13 @@ import (
 // claim (stock_restored) is taken in the same transaction as the increments, so
 // concurrent cron/admin/buyer paths cannot double-restock.
 func restoreOrderStock(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UUID) {
-	if pool == nil { return }
+	if pool == nil {
+		return
+	}
 	tx, err := pool.Begin(ctx)
-	if err != nil { return }
+	if err != nil {
+		return
+	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var claimed bool
 	if err := tx.QueryRow(ctx, `

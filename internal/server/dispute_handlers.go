@@ -1,8 +1,8 @@
 package server
 
 import (
-	"log"
 	"context"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -70,7 +70,8 @@ func (a *App) handleOpenDispute(w http.ResponseWriter, r *http.Request) {
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		var st string
 		if pool.QueryRow(ctx, `SELECT status FROM orders WHERE id=$1`, oid).Scan(&st) == nil && st != "in_escrow" && st != "shipped" {
-			writeGenericError(w); return
+			writeGenericError(w)
+			return
 		}
 	}
 	if ds, ok := a.vendor.(DisputeStore); ok {
@@ -96,37 +97,55 @@ func (a *App) handleOpenDispute(w http.ResponseWriter, r *http.Request) {
 func (a *App) handleViewDispute(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil { http.Redirect(w, r, "/login", http.StatusSeeOther); return }
+	if uid == nil {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	did, ok := parseUUID(chi.URLParam(r, "id"))
-	if !ok { http.NotFound(w, r); return }
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
 	ds, ok := a.vendor.(DisputeStore)
-	if !ok { writeGenericError(w); return }
+	if !ok {
+		writeGenericError(w)
+		return
+	}
 	d, err := ds.GetDispute(ctx, did)
-	if err != nil || d == nil { http.NotFound(w, r); return }
+	if err != nil || d == nil {
+		http.NotFound(w, r)
+		return
+	}
 	pool, ok := a.deps.Pool.(*pgxpool.Pool)
-	if !ok { writeGenericError(w); return }
+	if !ok {
+		writeGenericError(w)
+		return
+	}
 	var cid, vuid pgtype.UUID
 	var ostatus string
 	_ = pool.QueryRow(ctx, `SELECT o.customer_id, v.user_id, o.status FROM orders o JOIN vendors v ON v.id=o.vendor_id WHERE o.id=$1`, d.OrderID).Scan(&cid, &vuid, &ostatus)
 	role := CurrentRole(ctx, a.sm)
 	staff := role == "mod" || role == "admin"
 	if !staff && uuidString(*uid) != uuidString(d.OpenedBy) && uuidString(*uid) != uuidString(cid) && uuidString(*uid) != uuidString(vuid) {
-		http.Error(w, "forbidden", http.StatusForbidden); return
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
 	}
 	type dview struct {
 		IDStr, OrderIDStr, Reason, Resolution, CreatedAt, OrderStatus string
-		Resolved bool
+		Resolved                                                      bool
 	}
 	type mview struct{ Body, CreatedAt string }
 	data := struct {
 		AuthData
-		D dview
-		Ms []mview
+		D          dview
+		Ms         []mview
 		CanResolve bool
 	}{AuthData: a.baseData(r)}
 	data.D = dview{IDStr: uuidString(d.ID), OrderIDStr: uuidString(d.OrderID), Reason: d.Reason,
 		CreatedAt: d.CreatedAt.UTC().Format("2006-01-02 15:04"), OrderStatus: ostatus, Resolved: d.Resolution != nil}
-	if d.Resolution != nil { data.D.Resolution = *d.Resolution }
+	if d.Resolution != nil {
+		data.D.Resolution = *d.Resolution
+	}
 	msgs, _ := ds.ListDisputeMessages(ctx, did)
 	for _, m := range msgs {
 		data.Ms = append(data.Ms, mview{Body: m.Body, CreatedAt: m.CreatedAt.UTC().Format("2006-01-02 15:04")})
@@ -167,33 +186,59 @@ func (a *App) handleResolveDispute(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	resolution := r.FormValue("resolution")
 	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil || (resolution != "released" && resolution != "refunded") { w.WriteHeader(http.StatusBadRequest); return }
+	if uid == nil || (resolution != "released" && resolution != "refunded") {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 	did, ok := parseUUID(chi.URLParam(r, "id"))
-	if !ok { w.WriteHeader(http.StatusBadRequest); return }
+	if !ok {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 	ds, ok := a.vendor.(DisputeStore)
-	if !ok { writeGenericError(w); return }
+	if !ok {
+		writeGenericError(w)
+		return
+	}
 	pool, ok := a.deps.Pool.(*pgxpool.Pool)
-	if !ok { writeGenericError(w); return }
+	if !ok {
+		writeGenericError(w)
+		return
+	}
 	var oid, vid pgtype.UUID
 	var pico int64
-	if err := pool.QueryRow(ctx, `SELECT o.id, o.vendor_id, o.xmr_amount_piconero FROM disputes d JOIN orders o ON o.id=d.order_id WHERE d.id=$1`, did).Scan(&oid, &vid, &pico); err != nil { http.NotFound(w, r); return }
+	if err := pool.QueryRow(ctx, `SELECT o.id, o.vendor_id, o.xmr_amount_piconero FROM disputes d JOIN orders o ON o.id=d.order_id WHERE d.id=$1`, did).Scan(&oid, &vid, &pico); err != nil {
+		http.NotFound(w, r)
+		return
+	}
 	// Settle the money BEFORE recording the resolution: notifyOrderEvent only
 	// writes messages, so a "released" decision previously paid the vendor nothing.
 	if resolution == "refunded" {
 		if err := refundOrder(ctx, pool, NewMoneroProvider(), oid); err != nil {
 			log.Printf("server: dispute refund failed for order %s: %v", uuidString(oid), err)
-			writeGenericError(w); return
+			writeGenericError(w)
+			return
 		}
-		if _, err := pool.Exec(ctx, `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1`, oid); err != nil { writeGenericError(w); return }
+		if _, err := pool.Exec(ctx, `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1`, oid); err != nil {
+			writeGenericError(w)
+			return
+		}
 	} else {
 		if err := PostEscrowRelease(ctx, pool, vid, oid, pico); err != nil {
 			log.Printf("server: dispute release ledger failed for order %s: %v", uuidString(oid), err)
-			writeGenericError(w); return
+			writeGenericError(w)
+			return
 		}
-		if _, err := pool.Exec(ctx, `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1`, oid); err != nil { writeGenericError(w); return }
+		if _, err := pool.Exec(ctx, `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1`, oid); err != nil {
+			writeGenericError(w)
+			return
+		}
 		_ = notifyOrderEvent(ctx, pool, oid, "released", "Dispute resolved in the vendor's favour.")
 	}
-	if err := ds.ResolveDispute(ctx, did, *uid, resolution); err != nil { w.WriteHeader(http.StatusInternalServerError); return }
+	if err := ds.ResolveDispute(ctx, did, *uid, resolution); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	if a.auth != nil {
 		_ = a.auth.AuditAppend(ctx, *uid, "user", "dispute.resolve", "disputes:"+uuidString(did), `{"resolution":"`+resolution+`"}`)
 	}

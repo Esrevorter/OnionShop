@@ -220,7 +220,7 @@ func TestVendorFeeOverpayNoAddressException(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DELETE FROM vendor_fee_payments WHERE vendor_id=$1`, vid); err != nil {
 		t.Fatalf("clear fee rows: %v", err)
 	}
-		if _, err := pool.Exec(ctx, `DELETE FROM vendor_payout_addresses WHERE vendor_id=$1`, vid); err != nil {
+	if _, err := pool.Exec(ctx, `DELETE FROM vendor_payout_addresses WHERE vendor_id=$1`, vid); err != nil {
 		t.Fatalf("clear payout addresses: %v", err)
 	}
 	var feeID pgtype.UUID

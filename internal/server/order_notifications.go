@@ -1,10 +1,10 @@
 package server
 
 import (
-	"time"
-	"log"
 	"context"
 	"fmt"
+	"log"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -36,12 +36,16 @@ func notifyOrderEvent(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UU
 	}
 	xmr := formatPiconero(pico)
 	short := uuidString(orderID)
-	if len(short) > 8 { short = short[:8] }
+	if len(short) > 8 {
+		short = short[:8]
+	}
 	ins := func(sender pgtype.UUID, body string, aud pgtype.UUID) error {
 		_ = sender // system notifications are from the platform, not a party
 		var n int
 		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM messages WHERE thread_id=$1 AND body LIKE $2`, threadID, body[:40]+"%").Scan(&n)
-		if n > 0 { return nil }
+		if n > 0 {
+			return nil
+		}
 		_, err := pool.Exec(ctx, `INSERT INTO messages (thread_id,sender_id,body,audience) VALUES ($1,NULL,$2,$3)`,
 			threadID, body, aud)
 		return err
@@ -50,16 +54,22 @@ func notifyOrderEvent(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UU
 	case "created":
 		return ins(vendor, fmt.Sprintf("Thanks — order #%s is reserved for you. Send %s XMR to the address on the order page within 12 hours; we hold it in escrow until you are happy.", short, xmr), customer)
 	case "paid":
-		if err := ins(vendor, fmt.Sprintf("Your %s XMR for order #%s is confirmed and sitting in escrow. The vendor is preparing it now; we will ping you when it ships.", xmr, short), customer); err != nil { return err }
+		if err := ins(vendor, fmt.Sprintf("Your %s XMR for order #%s is confirmed and sitting in escrow. The vendor is preparing it now; we will ping you when it ships.", xmr, short), customer); err != nil {
+			return err
+		}
 		return ins(customer, fmt.Sprintf("Order #%s is paid — %s XMR is in escrow. Please pack it and mark it shipped once it is on its way.", short, xmr), vendor)
 	case "shipped":
 		body := fmt.Sprintf("Order #%s is on its way. When it arrives and looks right, release payment from the order page; if anything is wrong, open a dispute and we will step in.", short)
-		if extra != "" { body += " Note from the vendor: " + extra }
+		if extra != "" {
+			body += " Note from the vendor: " + extra
+		}
 		return ins(vendor, body, customer)
 	case "extended":
 		return ins(customer, fmt.Sprintf("The buyer gave order #%s seven more days in escrow. %s", short, extra), vendor)
 	case "released":
-		if err := ins(vendor, fmt.Sprintf("Order #%s is complete — payment released to the vendor. Thanks for a smooth trade; a quick review helps the next buyer.", short), customer); err != nil { return err }
+		if err := ins(vendor, fmt.Sprintf("Order #%s is complete — payment released to the vendor. Thanks for a smooth trade; a quick review helps the next buyer.", short), customer); err != nil {
+			return err
+		}
 		return ins(customer, fmt.Sprintf("Order #%s is complete and %s XMR is yours after fees. It is in your wallet balance, ready to withdraw. %s", short, xmr, extra), vendor)
 	case "refunded":
 		return ins(vendor, fmt.Sprintf("Order #%s was refunded — %s XMR is on its way back to your refund address. Give it a few confirmations to show up.", short, xmr), customer)
@@ -69,10 +79,14 @@ func notifyOrderEvent(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UU
 		var st string
 		_ = pool.QueryRow(ctx, `SELECT status FROM overpay_refunds WHERE kind='order' AND ref_id=$1 ORDER BY created_at DESC LIMIT 1`, orderID).Scan(&st)
 		if st == "settled" {
-			if err := ins(vendor, fmt.Sprintf("We received more than order #%s needed. The extra has been returned to your refund address automatically — nothing for you to do.", short), customer); err != nil { return err }
+			if err := ins(vendor, fmt.Sprintf("We received more than order #%s needed. The extra has been returned to your refund address automatically — nothing for you to do.", short), customer); err != nil {
+				return err
+			}
 			return ins(customer, fmt.Sprintf("Order #%s arrived overpaid; the excess was returned to the buyer automatically. The base payment is in escrow — ship as normal.", short), vendor)
 		}
-		if err := ins(vendor, fmt.Sprintf("We received more than order #%s needed. The extra is held safely while an operator approves the return; your order continues as normal.", short), customer); err != nil { return err }
+		if err := ins(vendor, fmt.Sprintf("We received more than order #%s needed. The extra is held safely while an operator approves the return; your order continues as normal.", short), customer); err != nil {
+			return err
+		}
 		return ins(customer, fmt.Sprintf("Order #%s arrived overpaid. Hold shipping until the excess is resolved; the buyer has been reassured.", short), vendor)
 	case "underpaid":
 		return ins(vendor, fmt.Sprintf("Order #%s is a little short — we received less than the total. Send the remainder to the same address and it will pick up automatically.", short), customer)

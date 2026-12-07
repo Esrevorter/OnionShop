@@ -41,8 +41,12 @@ func tierFor(total int64) TierInfo {
 				ti.NextName, ti.NextAtPico, ti.HasNext = nx.Name, nx.Pico, true
 				if span := nx.Pico - s.Pico; span > 0 {
 					pct := (total - s.Pico) * 100 / span
-					if pct < 0 { pct = 0 }
-					if pct > 100 { pct = 100 }
+					if pct < 0 {
+						pct = 0
+					}
+					if pct > 100 {
+						pct = 100
+					}
 					ti.ProgressPct = pct
 				}
 			}
@@ -73,17 +77,27 @@ func VendorRating(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID)
 		JOIN order_items oi ON oi.id = r.order_item_id
 		JOIN orders o       ON o.id = oi.order_id
 		WHERE o.vendor_id = $1 AND o.status = 'released'`, vendorID).Scan(&avg, &n)
-	if err != nil { return 0, 0 }
+	if err != nil {
+		return 0, 0
+	}
 	return avg, n
 }
 
 func fmtStars(avg float64) string {
 	full := int(avg + 0.5)
-	if full < 0 { full = 0 }
-	if full > 5 { full = 5 }
+	if full < 0 {
+		full = 0
+	}
+	if full > 5 {
+		full = 5
+	}
 	out := ""
 	for i := 0; i < 5; i++ {
-		if i < full { out += "★" } else { out += "☆" }
+		if i < full {
+			out += "★"
+		} else {
+			out += "☆"
+		}
 	}
 	return out
 }
@@ -91,7 +105,9 @@ func fmtStars(avg float64) string {
 // DecorateProducts fills vendor reputation on a product slice, caching per
 // vendor so a 24-card grid costs at most one rating+tier query per shop.
 func DecorateProducts(ctx context.Context, pool *pgxpool.Pool, prods []StorefrontProduct) {
-	if pool == nil { return }
+	if pool == nil {
+		return
+	}
 	type rep struct {
 		avg   float64
 		n     int64

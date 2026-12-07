@@ -10,25 +10,25 @@ import (
 )
 
 type VendorStats struct {
-	OrdersByStatus       map[string]int64
-	TotalOrders          int64
-	GrossSalesUSDCents   int64
-	UnitsSold            int64
-	DistinctCustomers    int64
-	RepeatCustomers      int64
-	AverageOrderUSDCents int64
-	ReleasedUSDCents     int64
-	InEscrowUSDCents     int64
+	OrdersByStatus         map[string]int64
+	TotalOrders            int64
+	GrossSalesUSDCents     int64
+	UnitsSold              int64
+	DistinctCustomers      int64
+	RepeatCustomers        int64
+	AverageOrderUSDCents   int64
+	ReleasedUSDCents       int64
+	InEscrowUSDCents       int64
 	CommissionPaidPiconero int64
 	NetEarningsPiconero    int64
-	AvgRating            float64
-	ReviewCount          int64
-	ActiveListings       int64
-	LowStockListings     int64
-	TopProducts          []VendorTopProduct
-	RecentOrders         []VendorRecentOrder
-	DailyViews           []VendorDailyView
-	MaxDailyViews        int64 // tallest single-day count; scales the CSS bar chart
+	AvgRating              float64
+	ReviewCount            int64
+	ActiveListings         int64
+	LowStockListings       int64
+	TopProducts            []VendorTopProduct
+	RecentOrders           []VendorRecentOrder
+	DailyViews             []VendorDailyView
+	MaxDailyViews          int64 // tallest single-day count; scales the CSS bar chart
 }
 
 type VendorTopProduct struct {

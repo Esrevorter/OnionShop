@@ -91,7 +91,9 @@ func PostEscrowRelease(ctx context.Context, pool *pgxpool.Pool, vendorID, orderI
 }
 
 func PostEscrowRefund(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UUID, piconero int64) error {
-	if piconero <= 0 { return nil }
+	if piconero <= 0 {
+		return nil
+	}
 	var escrowID, refundID int
 	if err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE name='escrow'`).Scan(&escrowID); err != nil {
 		return err
@@ -194,10 +196,10 @@ func (a *App) renderWalletPage(w http.ResponseWriter, r *http.Request, code int,
 				if err := pool.QueryRow(r.Context(), `SELECT id FROM vendors WHERE user_id=$1 AND approved`, u).Scan(&vid); err == nil {
 					data.IsVendor = true
 					data.BalancePiconero = VendorBalancePiconero(r.Context(), pool, vid)
-				// Fee disclosure: show the current rate and the commission actually taken,
-				// so the net wallet balance reconciles against gross sales.
-				_ = pool.QueryRow(r.Context(), `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&data.PlatformFeeBps)
-				_ = pool.QueryRow(r.Context(), `
+					// Fee disclosure: show the current rate and the commission actually taken,
+					// so the net wallet balance reconciles against gross sales.
+					_ = pool.QueryRow(r.Context(), `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&data.PlatformFeeBps)
+					_ = pool.QueryRow(r.Context(), `
 					SELECT COALESCE(SUM(l.amount_piconero),0)
 					FROM ledger_entries l
 					JOIN accounts a ON a.id=l.account_id

@@ -4,13 +4,13 @@
 
 {{define "body"}}
 <section class="auth-layout">
-  <div class="auth-intro"><p class="eyebrow">Welcome back</p><h1>Sign in securely.</h1><p class="lede">Check the onion address and your personal phrase before entering credentials.</p></div>
+  <div class="auth-intro"><p class="eyebrow">Back for more?</p><h1>Prove it's you. Prove it's us.</h1><p class="lede">Tor Browser only. Check the onion address, check your personal phrase, then type the password — in that order.</p></div>
   <form method="post" action="/login" autocomplete="off" class="auth-card">
     <h2>Account access</h2>
     {{template "friction" .}}
     <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
     {{if .LoginUsername}}
-    {{if .PersonalPhrase}}<div class="notice"><strong>Your personal phrase</strong><br>{{.PersonalPhrase}}<br>If this is not your phrase, do not enter your password — leave and report the address.</div>{{else}}{{end}}
+    {{if .PersonalPhrase}}<div class="notice"><strong>Your personal phrase</strong><br>{{.PersonalPhrase}}<br>If this is not your phrase, do not enter your password — leave and report the address. Seeing your phrase means you're at the real OnionShop — fakes can't know it.</div>{{else}}{{end}}
     <label for="login-username-step2">Username</label><input id="login-username-step2" type="text" name="username" maxlength="32" autocomplete="username" value="{{.LoginUsername}}" readonly>
     <label for="login-password">Password</label><input id="login-password" type="password" name="password" maxlength="128" autocomplete="current-password" required autofocus>
     <div class="form-actions"><button type="submit">Sign in</button><a href="/login" class="btn-secondary">Start over</a></div>

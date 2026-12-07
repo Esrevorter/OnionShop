@@ -141,9 +141,9 @@ func OverpayNetAfterFee(gross, feeEstimate, marginBps int64) int64 {
 }
 
 type OverpayDecision struct {
-	Action        string // accumulate | auto | proposal | hold
-	SendPiconero  int64
-	Reason        string
+	Action       string // accumulate | auto | proposal | hold
+	SendPiconero int64
+	Reason       string
 }
 
 // DecideOverpayRefund is the Option C policy gate. dustBalance is the beneficiary's

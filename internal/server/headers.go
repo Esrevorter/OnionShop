@@ -41,6 +41,8 @@ func SecurityHeaders() func(http.Handler) http.Handler {
 			h.Set("X-Frame-Options", "DENY")
 			h.Set("Referrer-Policy", "no-referrer")
 			h.Set("Permissions-Policy", PermissionsPolicy)
+			h.Set("Cross-Origin-Opener-Policy", "same-origin")
+			h.Set("Cross-Origin-Embedder-Policy", "require-corp")
 			// The onion serves one user-visible page set; nothing here is safe
 			// to cache in a shared context, and Tor Browser must not blend
 			// responses across sessions.

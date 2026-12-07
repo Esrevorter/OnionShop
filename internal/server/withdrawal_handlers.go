@@ -1,9 +1,9 @@
 package server
 
 import (
-	"log"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"context"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -14,12 +14,12 @@ import (
 
 // WithdrawalRecord represents a row from the withdrawals table.
 type WithdrawalRecord struct {
-	ID         pgtype.UUID
-	VendorID   pgtype.UUID
-	AmountPiconero  int64
-	XmrAddress string
-	Status     string
-	CreatedAt  time.Time
+	ID             pgtype.UUID
+	VendorID       pgtype.UUID
+	AmountPiconero int64
+	XmrAddress     string
+	Status         string
+	CreatedAt      time.Time
 }
 
 // WithdrawalStore defines database operations for withdrawals and wallet balances.
@@ -59,7 +59,9 @@ func (a *App) handleWallet(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-		if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil { return }
+	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
+		return
+	}
 	a.render(w, "wallet", http.StatusOK, data)
 }
 
@@ -67,33 +69,54 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	_ = r.ParseForm()
 	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil { writeGenericError(w); return }
+	if uid == nil {
+		writeGenericError(w)
+		return
+	}
 	fail := func(msg string) { a.renderWalletPage(w, r, http.StatusUnprocessableEntity, msg, "") }
 	if honeypotTriggered(r) || !a.requireFriction(w, r, "withdraw") {
 		fail("Human verification failed, please try again.")
 		return
 	}
-	if a.auth == nil { fail("service unavailable"); return }
+	if a.auth == nil {
+		fail("service unavailable")
+		return
+	}
 	v, err := a.auth.VendorGetByUser(ctx, *uid)
-	if err != nil || v == nil || !v.Approved { fail("only approved vendors can request withdrawals"); return }
+	if err != nil || v == nil || !v.Approved {
+		fail("only approved vendors can request withdrawals")
+		return
+	}
 	// The wallet form posts amount_xmr (decimal XMR). Reading amount_piconero
 	// meant the value was always empty and every request failed validation.
 	amountStr := strings.TrimSpace(r.FormValue("amount_xmr"))
-	if amountStr == "" { amountStr = strings.TrimSpace(r.FormValue("amount_piconero")) }
+	if amountStr == "" {
+		amountStr = strings.TrimSpace(r.FormValue("amount_piconero"))
+	}
 	amountPiconero, err := parseDecimalUnits(amountStr, 12)
-	if err != nil { fail("invalid withdrawal amount: " + err.Error()); return }
-	if amountPiconero <= 0 { fail("withdrawal amount must be greater than zero"); return }
+	if err != nil {
+		fail("invalid withdrawal amount: " + err.Error())
+		return
+	}
+	if amountPiconero <= 0 {
+		fail("withdrawal amount must be greater than zero")
+		return
+	}
 	// Money integrity: never accept a request beyond available balance
 	// (ledger credits minus debits, less withdrawals still pending/approved).
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		var reserved int64
 		_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('requested','approved')`, v.ID).Scan(&reserved)
 		if available := VendorBalancePiconero(ctx, pool, v.ID) - reserved; amountPiconero > available {
-			fail("amount exceeds your available balance"); return
+			fail("amount exceeds your available balance")
+			return
 		}
 	}
 	xmrAddress := strings.TrimSpace(r.FormValue("xmr_address"))
-	if xmrAddress == "" { fail("monero address is required"); return }
+	if xmrAddress == "" {
+		fail("monero address is required")
+		return
+	}
 	// Validate against the RPC that must actually send, and refuse a foreign-network
 	// address here rather than at payout. A mainnet address on a testnet stack
 	// previously reached the admin as an opaque 502.
@@ -108,7 +131,10 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws, ok := a.vendor.(WithdrawalStore)
-	if !ok { fail("withdrawal service unavailable"); return }
+	if !ok {
+		fail("withdrawal service unavailable")
+		return
+	}
 	if err := ws.CreateWithdrawalRequest(ctx, v.ID, amountPiconero, xmrAddress); err != nil {
 		log.Printf("server: create withdrawal failed: %v", sanitizedErr(err))
 		fail("could not create withdrawal request; please try again")
@@ -139,7 +165,7 @@ func (a *App) handleAdminWithdrawals(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := AdminWithdrawalsData{AuthData: a.baseData(r)}
-	
+
 	rows, err := pool.Query(r.Context(), `
 		SELECT w.id, u.username, w.amount_piconero, w.xmr_address, w.status, w.created_at
 		FROM withdrawals w 
@@ -169,11 +195,20 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 	_ = r.ParseForm()
 	status := r.FormValue("status")
 	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil || (status != "approved" && status != "paid" && status != "rejected") { w.WriteHeader(http.StatusBadRequest); return }
+	if uid == nil || (status != "approved" && status != "paid" && status != "rejected") {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 	wid, ok := parseUUID(chi.URLParam(r, "id"))
-	if !ok { w.WriteHeader(http.StatusBadRequest); return }
+	if !ok {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 	ws, ok := a.vendor.(WithdrawalStore)
-	if !ok { writeGenericError(w); return }
+	if !ok {
+		writeGenericError(w)
+		return
+	}
 	// CLAIM FIRST. ReviewWithdrawal is serialised and rejects terminal states, so
 	// two concurrent/duplicate POSTs cannot both reach SendTransaction. Paying
 	// before this guard is what allowed a double payout.
@@ -190,9 +225,15 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 		defer moneyCancel()
 
 		wr, err := ws.GetWithdrawal(ctx, wid)
-		if err != nil || wr == nil { writeGenericError(w); return }
+		if err != nil || wr == nil {
+			writeGenericError(w)
+			return
+		}
 		pool, ok := a.deps.Pool.(*pgxpool.Pool)
-		if !ok { writeGenericError(w); return }
+		if !ok {
+			writeGenericError(w)
+			return
+		}
 		txh, serr := NewMoneroProvider().SendTransaction(ctx, wr.XmrAddress, wr.AmountPiconero)
 		if serr != nil {
 			// Nothing left the wallet: release the claim so it can be retried.

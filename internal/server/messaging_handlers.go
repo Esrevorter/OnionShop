@@ -174,25 +174,67 @@ func (a *App) handleMessageReply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleThreadHide(w http.ResponseWriter, r *http.Request) {
-	pool, ok := a.msgPool(); if !ok { writeGenericError(w); return }
-	uid, ok := a.currentUUID(r); if !ok { http.Redirect(w, r, "/login", http.StatusSeeOther); return }
-	tid, err := parseUUIDParam(r, "id"); if err != nil { http.NotFound(w, r); return }
-	if mine, err := ThreadParticipant(r.Context(), pool, tid, uid); err != nil || !mine { http.NotFound(w, r); return }
+	pool, ok := a.msgPool()
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	uid, ok := a.currentUUID(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	tid, err := parseUUIDParam(r, "id")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if mine, err := ThreadParticipant(r.Context(), pool, tid, uid); err != nil || !mine {
+		http.NotFound(w, r)
+		return
+	}
 	_ = HideThread(r.Context(), pool, tid, uid)
 	http.Redirect(w, r, "/messages", http.StatusSeeOther)
 }
 func (a *App) handleThreadUnhide(w http.ResponseWriter, r *http.Request) {
-	pool, ok := a.msgPool(); if !ok { writeGenericError(w); return }
-	uid, ok := a.currentUUID(r); if !ok { http.Redirect(w, r, "/login", http.StatusSeeOther); return }
-	tid, err := parseUUIDParam(r, "id"); if err != nil { http.NotFound(w, r); return }
-	if mine, err := ThreadParticipant(r.Context(), pool, tid, uid); err != nil || !mine { http.NotFound(w, r); return }
+	pool, ok := a.msgPool()
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	uid, ok := a.currentUUID(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	tid, err := parseUUIDParam(r, "id")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if mine, err := ThreadParticipant(r.Context(), pool, tid, uid); err != nil || !mine {
+		http.NotFound(w, r)
+		return
+	}
 	_ = UnhideThread(r.Context(), pool, tid, uid)
 	http.Redirect(w, r, "/messages/"+uuidString(tid), http.StatusSeeOther)
 }
 func (a *App) handleMessageDelete(w http.ResponseWriter, r *http.Request) {
-	pool, ok := a.msgPool(); if !ok { writeGenericError(w); return }
-	uid, ok := a.currentUUID(r); if !ok { http.Redirect(w, r, "/login", http.StatusSeeOther); return }
-	mid, err := parseUUIDParam(r, "mid"); if err != nil { http.NotFound(w, r); return }
+	pool, ok := a.msgPool()
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	uid, ok := a.currentUUID(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	mid, err := parseUUIDParam(r, "mid")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
 	var tid pgtype.UUID
 	_ = pool.QueryRow(r.Context(), `SELECT thread_id FROM messages WHERE id=$1`, mid).Scan(&tid)
 	_ = DeleteOwnMessage(r.Context(), pool, mid, uid)
@@ -202,15 +244,32 @@ func (a *App) handleMessageDelete(w http.ResponseWriter, r *http.Request) {
 func (a *App) handleClearInbox(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	_ = r.ParseForm()
-	if honeypotTriggered(r) { http.Redirect(w, r, "/messages", http.StatusSeeOther); return }
+	if honeypotTriggered(r) {
+		http.Redirect(w, r, "/messages", http.StatusSeeOther)
+		return
+	}
 	uid, ok := a.currentUUID(r)
-	if !ok { writeGenericError(w); return }
+	if !ok {
+		writeGenericError(w)
+		return
+	}
 	pool, okp := a.deps.Pool.(*pgxpool.Pool)
-	if !okp { writeGenericError(w); return }
+	if !okp {
+		writeGenericError(w)
+		return
+	}
 	rows, err := pool.Query(ctx, `SELECT id FROM threads WHERE participant_a=$1 OR participant_b=$1`, uid)
-	if err != nil { writeGenericError(w); return }
+	if err != nil {
+		writeGenericError(w)
+		return
+	}
 	var ids []pgtype.UUID
-	for rows.Next() { var id pgtype.UUID; if rows.Scan(&id)==nil { ids=append(ids,id) } }
+	for rows.Next() {
+		var id pgtype.UUID
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
 	rows.Close()
 	for _, id := range ids {
 		_, _ = pool.Exec(ctx, `INSERT INTO thread_hidden (user_id, thread_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, uid, id)

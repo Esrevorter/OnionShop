@@ -23,6 +23,11 @@
 {{end}}
 </ul>
 {{else}}
-<div class="empty-state"><h3>No listings found</h3><p class="muted">Try a different search or browse another category.</p><a class="button secondary" href="/">Browse marketplace</a><div class="category-list u-mt-1">{{range .Categories}}<a class="chip" href="/category/{{.Slug}}">{{.Name}}</a>{{end}}</div></div>
+<div class="empty-state">
+  {{if .Categories}}<h3>Nothing in this basket</h3><p class="muted">Try fewer words, a different spelling, or wander a category — half the fun is browsing.</p>
+  {{else}}<h3>The marketplace is brand new</h3><p class="muted">No shops have listed yet. Be the first: apply to become a vendor, or check back soon.</p>{{end}}
+  <div class="form-actions"><a class="button secondary" href="/">Browse marketplace</a>{{if not .IsVendor}}<a class="button" href="/vendor/apply">Apply to become a vendor</a>{{end}}</div>
+  {{if .Categories}}<div class="category-list u-mt-1">{{range .Categories}}<a class="chip" href="/category/{{.Slug}}">{{.Name}}</a>{{end}}</div>{{end}}
+</div>
 {{end}}
 {{end}}

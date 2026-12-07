@@ -38,10 +38,17 @@ func moneyPool(t *testing.T) (*pgxpool.Pool, context.Context) {
 func cols(ctx context.Context, pool *pgxpool.Pool, table string) []string {
 	rows, err := pool.Query(ctx, `SELECT column_name FROM information_schema.columns
 		WHERE table_name=$1 AND is_generated='NEVER' ORDER BY ordinal_position`, table)
-	if err != nil { return nil }
+	if err != nil {
+		return nil
+	}
 	defer rows.Close()
 	var out []string
-	for rows.Next() { var c string; if rows.Scan(&c)==nil { out=append(out,c) } }
+	for rows.Next() {
+		var c string
+		if rows.Scan(&c) == nil {
+			out = append(out, c)
+		}
+	}
 	return out
 }
 
@@ -64,8 +71,12 @@ func cloneOrder(t *testing.T, ctx context.Context, pool *pgxpool.Pool, status st
 	if err == nil {
 		for ur.Next() {
 			var cn, ct string
-			if ur.Scan(&cn, &ct) != nil { continue }
-			if _, done := ov[cn]; done { continue }
+			if ur.Scan(&cn, &ct) != nil {
+				continue
+			}
+			if _, done := ov[cn]; done {
+				continue
+			}
 			switch {
 			case strings.Contains(ct, "uuid"):
 				ov[cn] = "gen_random_uuid()"
@@ -79,7 +90,11 @@ func cloneOrder(t *testing.T, ctx context.Context, pool *pgxpool.Pool, status st
 	}
 	sel := make([]string, 0, len(c))
 	for _, name := range c {
-		if e, ok := ov[name]; ok { sel = append(sel, e) } else { sel = append(sel, `"`+name+`"`) }
+		if e, ok := ov[name]; ok {
+			sel = append(sel, e)
+		} else {
+			sel = append(sel, `"`+name+`"`)
+		}
 	}
 	sql := fmt.Sprintf(`INSERT INTO orders (%s) SELECT %s FROM orders WHERE id=$1 RETURNING id, vendor_id, xmr_amount_piconero`,
 		strings.Join(c, ","), strings.Join(sel, ","))
@@ -92,7 +107,9 @@ func cloneOrder(t *testing.T, ctx context.Context, pool *pgxpool.Pool, status st
 	ic := cols(ctx, pool, "order_items")
 	names, exprs := []string{}, []string{}
 	for _, name := range ic {
-		if name == "id" { continue }
+		if name == "id" {
+			continue
+		}
 		names = append(names, name)
 		if name == "order_id" {
 			exprs = append(exprs, fmt.Sprintf("'%s'::uuid", uuidString(id)))
@@ -129,7 +146,9 @@ func TestMoneyReleaseIsIdempotent(t *testing.T) {
 	}
 	var n int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM ledger_entries WHERE idempotency_key LIKE '%vendor-credit:'||$1::text`, uuidString(oid)).Scan(&n)
-	if n != 1 { t.Fatalf("vendor credit legs = %d, want 1", n) }
+	if n != 1 {
+		t.Fatalf("vendor credit legs = %d, want 1", n)
+	}
 	if got := balance(ctx, pool, acct) - before; got != pico {
 		t.Fatalf("vendor balance delta = %d, want %d", got, pico)
 	}
@@ -145,7 +164,9 @@ func TestMoneyRefundIsIdempotent(t *testing.T) {
 	}
 	var n int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM ledger_entries WHERE order_id=$1`, oid).Scan(&n)
-	if n != 2 { t.Fatalf("refund legs = %d, want exactly 2 (one debit, one credit)", n) }
+	if n != 2 {
+		t.Fatalf("refund legs = %d, want exactly 2 (one debit, one credit)", n)
+	}
 }
 
 func TestMoneyWithdrawalLegsReplaySafe(t *testing.T) {
@@ -171,7 +192,9 @@ func TestMoneyWithdrawalLegsReplaySafe(t *testing.T) {
 	}
 	var n int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM ledger_entries WHERE idempotency_key LIKE $1`, key+"%").Scan(&n)
-	if n != 2 { t.Fatalf("payout legs = %d, want 2 after replay", n) }
+	if n != 2 {
+		t.Fatalf("payout legs = %d, want 2 after replay", n)
+	}
 	if got := before - balance(ctx, pool, acct); got != 1000 {
 		t.Fatalf("vendor debit = %d, want 1000", got)
 	}
@@ -191,7 +214,9 @@ func TestMoneyUnbalancedAndAppendOnly(t *testing.T) {
 		{AccountName: "escrow", AmountPiconero: 10, Direction: "debit"},
 		{AccountName: "refund", AmountPiconero: 11, Direction: "credit"},
 	})
-	if err == nil { t.Fatal("unbalanced transaction accepted") }
+	if err == nil {
+		t.Fatal("unbalanced transaction accepted")
+	}
 	if _, err := pool.Exec(ctx, `UPDATE ledger_entries SET memo='tamper' WHERE id=(SELECT id FROM ledger_entries LIMIT 1)`); err == nil {
 		t.Fatal("append-only ledger allowed an UPDATE")
 	}

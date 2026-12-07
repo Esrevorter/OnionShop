@@ -17,12 +17,18 @@ var liveRatesStore atomic.Value
 
 func liveRate(currency string) (float64, bool) {
 	v := liveRatesStore.Load()
-	if v == nil { return 0, false }
+	if v == nil {
+		return 0, false
+	}
 	lr, ok := v.(*liveRates)
-	if !ok || time.Since(lr.at) > 60*time.Minute { return 0, false }
+	if !ok || time.Since(lr.at) > 60*time.Minute {
+		return 0, false
+	}
 	switch currency {
-	case "EUR": return lr.EUR, lr.EUR > 0
-	case "AUD": return lr.AUD, lr.AUD > 0
+	case "EUR":
+		return lr.EUR, lr.EUR > 0
+	case "AUD":
+		return lr.AUD, lr.AUD > 0
 	}
 	return 0, false
 }
@@ -30,24 +36,35 @@ func liveRate(currency string) (float64, bool) {
 func formatFiatWith(cents int64, mult float64, currency string) string {
 	target := int64(math.Round(float64(cents) * mult))
 	sign := ""
-	if target < 0 { sign, target = "-", -target }
+	if target < 0 {
+		sign, target = "-", -target
+	}
 	sym := "$"
 	switch currency {
-	case "EUR": sym = "€"
-	case "AUD": sym = "A$"
+	case "EUR":
+		sym = "€"
+	case "AUD":
+		sym = "A$"
 	}
 	return sign + sym + itoa(target/100) + "." + pad2(target%100)
 }
 
 func itoa(v int64) string {
-	if v == 0 { return "0" }
+	if v == 0 {
+		return "0"
+	}
 	out := ""
-	for v > 0 { out = string(rune('0'+v%10)) + out; v /= 10 }
+	for v > 0 {
+		out = string(rune('0'+v%10)) + out
+		v /= 10
+	}
 	return out
 }
 
 func pad2(v int64) string {
-	if v < 10 { return "0" + itoa(v) }
+	if v < 10 {
+		return "0" + itoa(v)
+	}
 	return itoa(v)
 }
 

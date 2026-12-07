@@ -6,7 +6,7 @@
     <h1>Help Center</h1>
     <a href="/" class="btn-secondary">← Marketplace</a>
   </div>
-  <p class="lede">How this marketplace works, end to end. Pick the guide that matches what you are doing.</p>
+  <p class="lede">Everything about how this place works, end to end. Pick the guide for what you're doing — each takes about five minutes.</p>
 
   <div class="help-grid">
     <a class="auth-card help-card" href="/help/buyers">
@@ -29,7 +29,7 @@
   </div>
 
   <div class="auth-card u-mt-1-5">
-    <h2>The short version</h2>
+    <h2>Five things to know</h2>
     <ol class="help-steps">
       <li><strong>Prices are shown in your currency</strong> (USD / EUR / AUD), but <strong>payment is always in Monero (XMR)</strong>.</li>
       <li><strong>Funds are held in escrow</strong> until you confirm receipt, or the inspection window ends.</li>
@@ -44,13 +44,13 @@
     <table class="data-table">
       <thead><tr><th>Status</th><th>Meaning</th><th>What happens next</th></tr></thead>
       <tbody>
-        <tr><td><span class="badge badge-warning">awaiting_payment</span></td><td>Order created, not yet paid</td><td>Pay the exact amount within 12 hours, or it is cancelled</td></tr>
-        <tr><td><span class="badge badge-success">in_escrow</span></td><td>Payment confirmed, funds held</td><td>Vendor ships; buyer may cancel for a refund before shipment</td></tr>
-        <tr><td><span class="badge badge-warning">shipped</span></td><td>Vendor marked it sent</td><td>Buyer confirms receipt (release) or opens a dispute</td></tr>
-        <tr><td><span class="badge badge-danger">disputed</span></td><td>A moderator is reviewing</td><td>Resolution releases to vendor or refunds the buyer</td></tr>
-        <tr><td><span class="badge badge-success">released</span></td><td>Completed</td><td>Funds credited to the vendor; buyer can leave a review</td></tr>
-        <tr><td><span class="badge badge-muted">refunded</span></td><td>Money returned</td><td>Sent on-chain to the buyer's refund address</td></tr>
-        <tr><td><span class="badge badge-muted">cancelled</span></td><td>Unpaid / expired</td><td>Nothing was charged</td></tr>
+        <tr><td><span class="badge badge-warning">awaiting_payment</span></td><td>Created, unpaid — 12-hour fuse lit</td><td>Pay the exact amount within 12 hours, or it is cancelled</td></tr>
+        <tr><td><span class="badge badge-success">in_escrow</span></td><td>Paid. Money sits in escrow, not the vendor's pocket</td><td>Vendor ships; buyer may cancel for a refund before shipment</td></tr>
+        <tr><td><span class="badge badge-warning">shipped</span></td><td>On its way. Inspect, release, or dispute</td><td>Buyer confirms receipt (release) or opens a dispute</td></tr>
+        <tr><td><span class="badge badge-danger">disputed</span></td><td>A moderator has eyes on it</td><td>Resolution releases to vendor or refunds the buyer</td></tr>
+        <tr><td><span class="badge badge-success">released</span></td><td>Done and dusted — vendor paid, review unlocked</td><td>Funds credited to the vendor; buyer can leave a review</td></tr>
+        <tr><td><span class="badge badge-muted">refunded</span></td><td>Coins returned to your refund address</td><td>Sent on-chain to the buyer's refund address</td></tr>
+        <tr><td><span class="badge badge-muted">cancelled</span></td><td>Expired unpaid. Nothing left your wallet</td><td>Nothing was charged</td></tr>
       </tbody>
     </table>
   </div>

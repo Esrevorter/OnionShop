@@ -5,26 +5,37 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
-// Monero wallet/daemon RPC uses HTTP Digest (RFC 2617, MD5, qop=auth), NOT Basic.
+// Monero RPC digest nonces are bound to the TCP connection, so the challenge and the
+// authenticated retry MUST share one connection: dedicated transport, MaxConnsPerHost=1,
+// and the 401 body is drained so the connection returns to the idle pool for reuse.
 func walletTransport() http.RoundTripper {
 	u := os.Getenv("XMR_WALLET_RPC_USER")
 	if u == "" {
 		return nil
 	}
-	return &digestTransport{user: u, pass: os.Getenv("XMR_WALLET_RPC_PASSWORD")}
+	return &digestTransport{
+		user: u,
+		pass: os.Getenv("XMR_WALLET_RPC_PASSWORD"),
+		tr:   &http.Transport{MaxConnsPerHost: 1, MaxIdleConnsPerHost: 1, IdleConnTimeout: 90 * time.Second},
+	}
 }
 
-type digestTransport struct{ user, pass string }
+type digestTransport struct {
+	user, pass string
+	tr         *http.Transport
+}
 
 func md5hex(s string) string { h := md5.Sum([]byte(s)); return hex.EncodeToString(h[:]) }
 
 func (d *digestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	res, err := http.DefaultTransport.RoundTrip(req)
+	res, err := d.tr.RoundTrip(req)
 	if err != nil || res.StatusCode != http.StatusUnauthorized {
 		return res, err
 	}
@@ -32,6 +43,7 @@ func (d *digestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !strings.HasPrefix(strings.ToLower(ch), "digest") {
 		return res, nil
 	}
+	_, _ = io.Copy(io.Discard, res.Body)
 	_ = res.Body.Close()
 	p := map[string]string{}
 	for _, part := range strings.Split(ch[len("Digest"):], ",") {
@@ -66,5 +78,5 @@ func (d *digestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		req2.Body = b
 	}
 	req2.Header.Set("Authorization", auth)
-	return http.DefaultTransport.RoundTrip(req2)
+	return d.tr.RoundTrip(req2)
 }
