@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -46,19 +45,6 @@ func NewExchangeRates() *ExchangeRates {
 
 // FetchRates updates the cache from CoinGecko (or similar).
 // Runs in a background goroutine.
-func (e *ExchangeRates) FetchRates(ctx context.Context) {
-	// In production, use a reliable API. CoinGecko free tier is fine for this.
-	// URL: https://api.coingecko.com/api/v3/simple/price?ids=monero&vs_currencies=usd,eur,aud
-	// For now, we'll just refresh the timestamp to prove the mechanism works.
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.lastFetch = time.Now()
-
-	// TODO: Implement actual HTTP fetch here.
-	// Example: resp, err := e.client.Get("https://api.coingecko.com/...")
-	// Parse JSON and update e.rates["XMR_USD"], etc.
-	fmt.Println("fx: no live feed configured; settlement uses operator/default rate")
-}
 
 // GetRate returns the multiplier to convert a foreign currency to USD.
 // e.g., GetRate("EUR") returns 1.08 (1 EUR = 1.08 USD).

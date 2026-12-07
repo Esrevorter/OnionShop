@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"math"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -53,6 +54,13 @@ func itoa(v int64) string {
 	if v == 0 {
 		return "0"
 	}
+	if v < 0 {
+		v = absPiconero(v)
+	}
+
+	if v == 0 {
+		return "0"
+	}
 	out := ""
 	for v > 0 {
 		out = string(rune('0'+v%10)) + out
@@ -62,10 +70,20 @@ func itoa(v int64) string {
 }
 
 func pad2(v int64) string {
+	if v < 0 {
+		v = absPiconero(v)
+	}
+
 	if v < 10 {
 		return "0" + itoa(v)
 	}
 	return itoa(v)
 }
 
-func StartLiveRates(ctx context.Context) { startRatesFeed(ctx) }
+var liveRatesOnce sync.Once
+
+func StartLiveRates(ctx context.Context) {
+	liveRatesOnce.Do(func() {
+		startRatesFeed(ctx)
+	})
+}

@@ -327,6 +327,8 @@ func decodeCaptchaState(s string) (captchaState, bool) {
 }
 
 // captchaOperands draws two addends in [3,19] from crypto/rand.
+// Operands derive from cryptographically random bytes; v%17 carries negligible
+// modulo bias — documented and acceptable for arithmetic challenge operands.
 func captchaOperands() (int, int) {
 	return 3 + randInt(17), 3 + randInt(17)
 }
@@ -406,6 +408,9 @@ func renderCaptchaPNG(a, b int) ([]byte, error) {
 	// Fixed pseudo-noise derived from the operands: adds visual texture while
 	// staying deterministic (both render paths must produce identical bytes).
 	seed := uint32(a)*2654435761 + uint32(b)*40503
+	if seed == 0 {
+		seed = 1
+	}
 	for i := uint32(0); i < uint32(w*h)/90; i++ {
 		seed ^= seed << 13
 		seed ^= seed >> 17

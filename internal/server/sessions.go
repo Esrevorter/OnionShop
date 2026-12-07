@@ -74,12 +74,18 @@ func AbsoluteExpiry(sm *scs.SessionManager, timeout time.Duration) func(http.Han
 			case created == 0:
 				sm.Put(ctx, createdKey, time.Now().UTC().Unix())
 			case time.Since(time.Unix(created, 0)) > timeout:
-				// Lazy renewal: destroy only. The next handler that writes creates a fresh
-				// session; createdKey is stamped on first sight, so no per-request row churn.
+				// Destroy + renew + restamp. Restamping createdKey is what prevents
+				// per-request row churn: the next request is no longer "expired", so
+				// anonymous visitors do not churn sessions until this window elapses again.
 				if err := sm.Destroy(ctx); err != nil {
 					writeGenericError(w)
 					return
 				}
+				if err := sm.RenewToken(ctx); err != nil {
+					writeGenericError(w)
+					return
+				}
+				sm.Put(ctx, createdKey, time.Now().UTC().Unix())
 			}
 			next.ServeHTTP(w, r)
 		})

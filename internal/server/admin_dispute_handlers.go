@@ -1,10 +1,11 @@
 package server
 
 import (
-	"github.com/jackc/pgx/v5/pgtype"
 	"log"
 	"net/http"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/go-chi/chi/v5"
 )

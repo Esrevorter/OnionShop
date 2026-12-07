@@ -221,7 +221,7 @@ func main() {
 	// shutdown ctx as the listener.
 	board := cron.NewLeaderboard(catalogStore, cron.DefaultInterval, 0)
 	go board.Run(ctx)
-	
+
 	// Bind policy was already vetted by resolveAddr above: loopback, or a
 	// contained-namespace bind under ONIONSHOP_NET_NEVER=1. Log the actual
 	// listener bound (UNIX socket if configured, otherwise TCP target) so

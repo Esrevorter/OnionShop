@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -57,7 +58,15 @@ func overpaySetting(ctx context.Context, pool *pgxpool.Pool, key string) (string
 func LoadOverpayConfig(ctx context.Context, pool *pgxpool.Pool) OverpayConfig {
 	cfg := DefaultOverpayConfig()
 	if v, ok := overpaySetting(ctx, pool, "overpay_refund_enabled"); ok {
-		cfg.Enabled = v == "1" || strings.EqualFold(v, "true")
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "1", "true", "yes", "on":
+			cfg.Enabled = true
+		case "", "0", "false", "no", "off":
+			cfg.Enabled = false
+		default:
+			log.Printf("overpay: unknown OVERPAY_REFUND_ENABLED value %q; treating as disabled", v)
+			cfg.Enabled = false
+		}
 	}
 	if v, ok := overpaySetting(ctx, pool, "overpay_refund_auto_cap_piconero"); ok {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {

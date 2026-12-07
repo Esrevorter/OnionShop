@@ -20,17 +20,24 @@ func main() {
 		"statusBadge": func(string) string { return "" },
 	}
 	all, err := filepath.Glob(filepath.Join(dir, "*.html"))
-	if err != nil { fmt.Println("glob:", err); os.Exit(1) }
+	if err != nil {
+		fmt.Println("glob:", err)
+		os.Exit(1)
+	}
 	var extras []string
 	for _, p := range all {
 		b := filepath.Base(p)
-		if b == "layout.html" || strings.HasPrefix(b, "page_") { continue }
+		if b == "layout.html" || strings.HasPrefix(b, "page_") {
+			continue
+		}
 		extras = append(extras, p)
 	}
 	bad := 0
 	for _, p := range all {
 		b := filepath.Base(p)
-		if !strings.HasPrefix(b, "page_") { continue }
+		if !strings.HasPrefix(b, "page_") {
+			continue
+		}
 		files := append([]string{filepath.Join(dir, "layout.html")}, extras...)
 		files = append(files, p)
 		name := strings.TrimSuffix(b, ".html")
@@ -39,6 +46,8 @@ func main() {
 			bad++
 		}
 	}
-	if bad > 0 { os.Exit(1) }
+	if bad > 0 {
+		os.Exit(1)
+	}
 	fmt.Println("all page templates parse cleanly")
 }

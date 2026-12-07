@@ -25,6 +25,9 @@ func restoreOrderStock(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.U
 		UPDATE orders SET stock_restored=true
 		WHERE id=$1 AND stock_restored=false
 		RETURNING true`, orderID).Scan(&claimed); err != nil || !claimed {
+		if err != nil {
+			log.Printf("server: stock restore claim scan failed (DB down?): %v", sanitizedErr(err))
+		}
 		return // already restored (or unknown order)
 	}
 	if _, err := tx.Exec(ctx, `

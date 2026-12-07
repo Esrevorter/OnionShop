@@ -17,7 +17,6 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
-
 )
 
 // MaxInputBytes bounds the raw upload we are willing to look at. The handler
