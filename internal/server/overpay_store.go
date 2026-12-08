@@ -36,13 +36,6 @@ func overpayDailySpent(ctx context.Context, pool *pgxpool.Pool) int64 {
 	return n
 }
 
-func overpayDustBalance(ctx context.Context, pool *pgxpool.Pool, kind string, beneficiary pgtype.UUID, address string) int64 {
-	var n int64
-	_ = pool.QueryRow(ctx, `SELECT balance_piconero FROM overpay_dust
-		WHERE beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, kind, beneficiary, address).Scan(&n)
-	return n
-}
-
 func overpayAccountID(ctx context.Context, pool *pgxpool.Pool, name string) (int, error) {
 	var id int
 	err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE name=$1`, name).Scan(&id)

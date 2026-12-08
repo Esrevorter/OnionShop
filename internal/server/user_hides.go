@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -64,9 +65,11 @@ func (a *App) handleClearResolvedDisputes(w http.ResponseWriter, r *http.Request
 		writeGenericError(w)
 		return
 	}
-	_, _ = pool.Exec(ctx, `INSERT INTO dispute_hides (user_id, dispute_id)
+	if _, serr := pool.Exec(ctx, `INSERT INTO dispute_hides (user_id, dispute_id)
 		SELECT $1, d.id FROM disputes d JOIN orders o ON o.id=d.order_id
 		WHERE d.resolution IS NOT NULL AND (d.opened_by=$1 OR o.customer_id=$1 OR o.vendor_id IN (SELECT id FROM vendors WHERE user_id=$1))
-		ON CONFLICT DO NOTHING`, uid)
+		ON CONFLICT DO NOTHING`, uid); serr != nil {
+		log.Printf("server: fail-soft write failed: %v", sanitizedErr(serr))
+	}
 	http.Redirect(w, r, "/disputes", http.StatusSeeOther)
 }

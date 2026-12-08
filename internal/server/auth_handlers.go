@@ -809,13 +809,6 @@ func (a *App) handleRegisterSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, "login", http.StatusOK, data)
 }
-func isUniqueViolation(err error) bool {
-	var pe interface{ SQLState() string }
-	if errors.As(err, &pe) {
-		return strings.HasPrefix(pe.SQLState(), "23")
-	}
-	return false
-}
 
 func (a *App) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 	_ = a.sm.RenewToken(r.Context()) // rotate immediately at step 1 (fixation window)

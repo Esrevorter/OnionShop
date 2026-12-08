@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 	"strings"
 
@@ -127,10 +128,12 @@ func (a *App) handleMessageThread(w http.ResponseWriter, r *http.Request) {
 	MarkThreadRead(r.Context(), pool, tid, uid)
 	var otherName string
 	var hasOrder bool
-	_ = pool.QueryRow(r.Context(), `
+	if serr := pool.QueryRow(r.Context(), `
 		SELECT o.username, t.order_ref IS NOT NULL
 		FROM threads t JOIN users o ON o.id = (CASE WHEN t.participant_a=$2 THEN t.participant_b ELSE t.participant_a END)
-		WHERE t.id=$1`, tid, uid).Scan(&otherName, &hasOrder)
+		WHERE t.id=$1`, tid, uid).Scan(&otherName, &hasOrder); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	a.renderAs(w, "message_thread", http.StatusOK, ThreadData{
 		AuthData: a.baseData(r), ThreadID: uuidString(tid), OtherName: otherName, HasOrder: hasOrder, Messages: msgs,
 	})
@@ -236,7 +239,9 @@ func (a *App) handleMessageDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var tid pgtype.UUID
-	_ = pool.QueryRow(r.Context(), `SELECT thread_id FROM messages WHERE id=$1`, mid).Scan(&tid)
+	if serr := pool.QueryRow(r.Context(), `SELECT thread_id FROM messages WHERE id=$1`, mid).Scan(&tid); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	_ = DeleteOwnMessage(r.Context(), pool, mid, uid)
 	http.Redirect(w, r, "/messages/"+uuidString(tid), http.StatusSeeOther)
 }
@@ -272,7 +277,9 @@ func (a *App) handleClearInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 	for _, id := range ids {
-		_, _ = pool.Exec(ctx, `INSERT INTO thread_hidden (user_id, thread_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, uid, id)
+		if _, serr := pool.Exec(ctx, `INSERT INTO thread_hidden (user_id, thread_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, uid, id); serr != nil {
+			log.Printf("server: fail-soft write failed: %v", sanitizedErr(serr))
+		}
 	}
 	http.Redirect(w, r, "/messages", http.StatusSeeOther)
 }

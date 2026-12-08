@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"log"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -57,13 +58,17 @@ func tierFor(total int64) TierInfo {
 
 func BuyerTierForUser(ctx context.Context, pool *pgxpool.Pool, userID pgtype.UUID) TierInfo {
 	var total int64
-	_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(xmr_amount_piconero),0) FROM orders WHERE customer_id=$1 AND status='released'`, userID).Scan(&total)
+	if serr := pool.QueryRow(ctx, `SELECT COALESCE(SUM(xmr_amount_piconero),0) FROM orders WHERE customer_id=$1 AND status='released'`, userID).Scan(&total); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	return tierFor(total)
 }
 
 func VendorTierForVendor(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID) TierInfo {
 	var total int64
-	_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(xmr_amount_piconero),0) FROM orders WHERE vendor_id=$1 AND status='released'`, vendorID).Scan(&total)
+	if serr := pool.QueryRow(ctx, `SELECT COALESCE(SUM(xmr_amount_piconero),0) FROM orders WHERE vendor_id=$1 AND status='released'`, vendorID).Scan(&total); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	return tierFor(total)
 }
 

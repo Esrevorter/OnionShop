@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -121,20 +122,24 @@ func PostEscrowRefund(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UU
 
 func VendorBalancePiconero(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID) int64 {
 	var bal int64
-	_ = pool.QueryRow(ctx, `
+	if serr := pool.QueryRow(ctx, `
 		SELECT COALESCE(SUM(amount_piconero) FILTER (WHERE direction='credit'),0)
 		     - COALESCE(SUM(amount_piconero) FILTER (WHERE direction='debit'),0)
 		FROM ledger_entries
 		WHERE account_id = (SELECT id FROM accounts WHERE name=$1)`,
-		vendorAccountName(vendorID)).Scan(&bal)
+		vendorAccountName(vendorID)).Scan(&bal); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	return bal
 }
 
 func VendorPendingPiconero(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID) int64 {
 	var v int64
-	_ = pool.QueryRow(ctx, `
+	if serr := pool.QueryRow(ctx, `
 		SELECT COALESCE(SUM(xmr_amount_piconero),0) FROM orders
-		WHERE vendor_id=$1 AND status IN ('in_escrow','shipped','disputed')`, vendorID).Scan(&v)
+		WHERE vendor_id=$1 AND status IN ('in_escrow','shipped','disputed')`, vendorID).Scan(&v); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	return v
 }
 
@@ -200,13 +205,17 @@ func (a *App) renderWalletPage(w http.ResponseWriter, r *http.Request, code int,
 					data.BalancePiconero = VendorBalancePiconero(r.Context(), pool, vid)
 					// Fee disclosure: show the current rate and the commission actually taken,
 					// so the net wallet balance reconciles against gross sales.
-					_ = pool.QueryRow(r.Context(), `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&data.PlatformFeeBps)
-					_ = pool.QueryRow(r.Context(), `
+					if serr := pool.QueryRow(r.Context(), `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&data.PlatformFeeBps); serr != nil {
+						log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+					}
+					if serr := pool.QueryRow(r.Context(), `
 					SELECT COALESCE(SUM(l.amount_piconero),0)
 					FROM ledger_entries l
 					JOIN accounts a ON a.id=l.account_id
 					JOIN orders o ON o.id=l.order_id
-					WHERE a.name='platform_fee' AND o.vendor_id=$1`, vid).Scan(&data.CommissionPaidPiconero)
+					WHERE a.name='platform_fee' AND o.vendor_id=$1`, vid).Scan(&data.CommissionPaidPiconero); serr != nil {
+						log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+					}
 					data.PendingPiconero = VendorPendingPiconero(r.Context(), pool, vid)
 					data.History = VendorLedgerHistory(r.Context(), pool, vid, 20)
 				}

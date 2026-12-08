@@ -242,10 +242,14 @@ func (a *App) handleProductPage(w http.ResponseWriter, r *http.Request) {
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		IncrementSiteStat(r.Context(), pool, p.VendorID, "product_views")
 		var sf string
-		_ = pool.QueryRow(r.Context(), `SELECT ships_from FROM vendors WHERE id=$1`, p.VendorID).Scan(&sf)
+		if serr := pool.QueryRow(r.Context(), `SELECT ships_from FROM vendors WHERE id=$1`, p.VendorID).Scan(&sf); serr != nil {
+			log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+		}
 		data.ShipsFrom = sf
 		var mc int64
-		_ = pool.QueryRow(r.Context(), `SELECT COALESCE(MIN(price_usd_cents),0) FROM shipping_options WHERE vendor_id=$1 AND active`, p.VendorID).Scan(&mc)
+		if serr := pool.QueryRow(r.Context(), `SELECT COALESCE(MIN(price_usd_cents),0) FROM shipping_options WHERE vendor_id=$1 AND active`, p.VendorID).Scan(&mc); serr != nil {
+			log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+		}
 		data.ShippingFromCents = mc
 	}
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
@@ -300,10 +304,14 @@ func (a *App) handleShopPage(w http.ResponseWriter, r *http.Request) {
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		IncrementSiteStat(r.Context(), pool, v.ID, "shop_views")
 		var sf string
-		_ = pool.QueryRow(r.Context(), `SELECT ships_from FROM vendors WHERE id=$1`, v.ID).Scan(&sf)
+		if serr := pool.QueryRow(r.Context(), `SELECT ships_from FROM vendors WHERE id=$1`, v.ID).Scan(&sf); serr != nil {
+			log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+		}
 		data.ShipsFrom = sf
 		var mc int64
-		_ = pool.QueryRow(r.Context(), `SELECT COALESCE(MIN(price_usd_cents),0) FROM shipping_options WHERE vendor_id=$1 AND active`, v.ID).Scan(&mc)
+		if serr := pool.QueryRow(r.Context(), `SELECT COALESCE(MIN(price_usd_cents),0) FROM shipping_options WHERE vendor_id=$1 AND active`, v.ID).Scan(&mc); serr != nil {
+			log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+		}
 		data.ShippingFromCents = mc
 	}
 	data.ShopHandle = handle

@@ -110,13 +110,13 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
 
 ## P3 — hygiene
 
-- [ ] F-20 Remove dead code (staticcheck U1000 on origin): `rotateToFreshToken`,
+- [x] F-20 Remove dead code (staticcheck U1000 on origin): `rotateToFreshToken`,
       `isUniqueViolation`, `handleWallet`, `overpayDustBalance`, `decodeImageSized`,
       `paginationData`, `exchange_rates.lastFetch`, `cron/leaderboard.mu`/`closed`.
       Exception: keep `consumeBackupCode`/`hashBackupCodes` (wired by F-14).
-- [ ] F-21 Log ignored cosmetic scans (wallet fee disclosure, unread badge, tiers, ships-from,
+- [x] F-21 Log ignored cosmetic scans (wallet fee disclosure, unread badge, tiers, ships-from,
       hides, fee-expiry) at debug/warn; keep fail-soft behaviour.
-- [ ] F-22 `router.go`: duplicate `r.NotFound` registration — remove the second.
+- [x] F-22 `router.go`: duplicate `r.NotFound` registration — remove the second.
 
 ## Verification tasks (no claims until fetched)
 
@@ -153,3 +153,7 @@ F-05/07/09/11 were already implemented by the temp-fixer commit; earlier pending
 ## Batch 2 (F-12/16/17/19)
 
 Lifecycle ctx for pollers; baseData single round trip; production gate key/RDB requirements; saturating mul. Pinned by TestFixmeBatch2Pins; fresh-clone gate + rehearsal green.
+
+## Hygiene batch (F-20/21/22)
+
+Removed isUniqueViolation/lastFetch/overpayDustBalance (zero refs); 19 cosmetic scans/writes log fail-soft (chain-aware rewrite); single NotFound. Pinned; fresh-clone gate + rehearsal green.

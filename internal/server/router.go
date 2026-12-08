@@ -212,8 +212,6 @@ func newApp(cfg Config, deps Deps, sessionStore scs.Store, withRateLimit bool) (
 	a.registerOrderActionRoutes(r)
 	a.registerTicketRoutes(r)
 
-	r.NotFound(a.handleNotFound)
-
 	a.router = r
 	a.srv = &http.Server{
 		Addr:         cfg.Addr,

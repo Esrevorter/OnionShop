@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 	"strings"
 
@@ -72,6 +73,8 @@ func (a *App) handleShipsFromSet(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/account", http.StatusSeeOther)
 		return
 	}
-	_, _ = pool.Exec(r.Context(), `UPDATE vendors SET ships_from=$1 WHERE user_id=$2`, country, u)
+	if _, serr := pool.Exec(r.Context(), `UPDATE vendors SET ships_from=$1 WHERE user_id=$2`, country, u); serr != nil {
+		log.Printf("server: fail-soft write failed: %v", sanitizedErr(serr))
+	}
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }

@@ -14,13 +14,12 @@ import (
 var ratesOracle = NewExchangeRates()
 
 type ExchangeRates struct {
-	mu        sync.RWMutex
-	rates     map[string]float64 // e.g., "EUR_USD": 1.08, "XMR_USD": 150.0
-	lastFetch time.Time
-	client    *http.Client
-	source    string
-	override  bool
-	feedAt    time.Time
+	mu       sync.RWMutex
+	rates    map[string]float64 // e.g., "EUR_USD": 1.08, "XMR_USD": 150.0
+	client   *http.Client
+	source   string
+	override bool
+	feedAt   time.Time
 }
 
 // NewExchangeRates initializes the oracle.

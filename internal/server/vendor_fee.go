@@ -412,8 +412,10 @@ func StartVendorFeePoller(ctx context.Context, pool *pgxpool.Pool, provider Mone
 }
 
 func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) {
-	_, _ = pool.Exec(ctx, `UPDATE vendor_fee_payments SET status='expired'
-	                       WHERE status='awaiting_payment' AND created_at < now() - interval '12 hours'`)
+	if _, serr := pool.Exec(ctx, `UPDATE vendor_fee_payments SET status='expired'
+	                       WHERE status='awaiting_payment' AND created_at < now() - interval '12 hours'`); serr != nil {
+		log.Printf("server: fail-soft write failed: %v", sanitizedErr(serr))
+	}
 	rows, err := pool.Query(ctx, `SELECT id, amount_piconero, xmr_address FROM vendor_fee_payments
 	                              WHERE status='awaiting_payment' AND created_at > now() - interval '12 hours'
 	                              AND xmr_address IS NOT NULL AND amount_piconero > 0`)

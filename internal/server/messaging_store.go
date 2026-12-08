@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -57,7 +58,9 @@ func EnsureThread(ctx context.Context, pool *pgxpool.Pool, a, b, orderRef pgtype
 		return pgtype.UUID{}, fmt.Errorf("server: load thread: %w", err)
 	}
 	if orderRef.Valid {
-		_, _ = pool.Exec(ctx, `UPDATE threads SET order_ref=$1 WHERE id=$2 AND order_ref IS NULL`, orderRef, id)
+		if _, serr := pool.Exec(ctx, `UPDATE threads SET order_ref=$1 WHERE id=$2 AND order_ref IS NULL`, orderRef, id); serr != nil {
+			log.Printf("server: fail-soft write failed: %v", sanitizedErr(serr))
+		}
 	}
 	return id, nil
 }
@@ -132,16 +135,20 @@ func ListThreadMessages(ctx context.Context, pool *pgxpool.Pool, threadID, viewe
 }
 
 func MarkThreadRead(ctx context.Context, pool *pgxpool.Pool, threadID, reader pgtype.UUID) {
-	_, _ = pool.Exec(ctx, `UPDATE messages SET read_at = now() WHERE thread_id=$1 AND sender_id <> $2 AND read_at IS NULL AND (audience IS NULL OR audience=$2)`, threadID, reader)
+	if _, serr := pool.Exec(ctx, `UPDATE messages SET read_at = now() WHERE thread_id=$1 AND sender_id <> $2 AND read_at IS NULL AND (audience IS NULL OR audience=$2)`, threadID, reader); serr != nil {
+		log.Printf("server: fail-soft write failed: %v", sanitizedErr(serr))
+	}
 }
 
 func CountUnreadForUser(ctx context.Context, pool *pgxpool.Pool, uid pgtype.UUID) int64 {
 	var n int64
-	_ = pool.QueryRow(ctx, `
+	if serr := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM messages m JOIN threads t ON t.id = m.thread_id
 		WHERE (t.participant_a=$1 OR t.participant_b=$1) AND m.sender_id IS DISTINCT FROM $1 AND m.read_at IS NULL
 		  AND (m.audience IS NULL OR m.audience=$1)
-		  AND NOT EXISTS (SELECT 1 FROM thread_hidden h WHERE h.thread_id=t.id AND h.user_id=$1)`, uid).Scan(&n)
+		  AND NOT EXISTS (SELECT 1 FROM thread_hidden h WHERE h.thread_id=t.id AND h.user_id=$1)`, uid).Scan(&n); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	return n
 }
 
