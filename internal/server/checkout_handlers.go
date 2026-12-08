@@ -355,6 +355,15 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// F-10: in production the settlement rate MUST come from the live oracle.
+	// A nil oracle previously fell through to a built-in static default that
+	// prices invoices at a hardcoded $150/XMR — fail closed instead.
+	if os.Getenv("APP_ENV") == "production" && ratesOracle == nil {
+		log.Printf("ALERT server: checkout refused, exchange-rate oracle not wired in production")
+		fail("Checkout is temporarily unavailable: rate service not ready.")
+		return
+	}
+
 	// Fail closed on price: never create an invoice from a guessed rate.
 	if os.Getenv("APP_ENV") == "production" && ratesOracle != nil {
 		if ready, why := ratesOracle.SettlementReady(); !ready {
@@ -362,6 +371,15 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 			fail("Checkout is temporarily unavailable: " + why)
 			return
 		}
+	}
+	// F-06: read the commission BEFORE any order rows exist so a settings-read
+	// failure cannot leave committed orders without locked terms. Missing row
+	// defaults to 0; a genuine error refuses checkout outright.
+	var bps int64
+	if err := pool.QueryRow(ctx, `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&bps); err != nil {
+		log.Printf("ALERT checkout: platform_fee_bps read failed: %v", sanitizedErr(err))
+		fail("service unavailable, please try again")
+		return
 	}
 	checkoutRef, orderIDs, err := SplitCartIntoVendorOrders(ctx, pool, customerUUID, cart)
 	if err != nil {
@@ -377,7 +395,13 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	for _, oid := range orderIDs {
 		irows, qerr := pool.Query(ctx, `SELECT product_id, qty FROM order_items WHERE order_id=$1`, oid)
 		if qerr != nil {
-			continue
+			// F-05: fail closed. Skipping the decrement on a query error would
+			// leave an order with no stock reservation — oversell. Roll back what
+			// we already decremented and refuse the checkout.
+			log.Printf("ALERT checkout: order_items query failed for order %s: %v", uuidString(oid), sanitizedErr(qerr))
+			rollbackCheckout(ctx, pool, checkoutRef, decremented)
+			fail("service unavailable, please try again")
+			return
 		}
 		type line struct {
 			pid pgtype.UUID
@@ -464,16 +488,12 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	// Lock the commission on these orders NOW: the admin may change the rate
 	// later, and an in-flight order must keep the terms the vendor agreed to.
-	var bps int64
-	if err := pool.QueryRow(ctx, `SELECT COALESCE((SELECT value FROM site_settings WHERE key='platform_fee_bps'),'0')::bigint`).Scan(&bps); err != nil {
-		fail("service unavailable, please try again")
-		return
-	}
-	if bps > 0 {
-		for _, oid := range orderIDs {
-			if _, err := pool.Exec(ctx, `UPDATE orders SET platform_fee_bps=$1 WHERE id=$2 AND status='awaiting_payment'`, bps, oid); err != nil {
-				log.Printf("server: lock commission failed: %v", sanitizedErr(err))
-			}
+	// F-06: bps was read BEFORE SplitCartIntoVendorOrders (fail closed there),
+	// so no order can exist without locked terms; lock unconditionally, even
+	// when 0, so a mid-flight default-rate change cannot leak into these rows.
+	for _, oid := range orderIDs {
+		if _, err := pool.Exec(ctx, `UPDATE orders SET platform_fee_bps=$1 WHERE id=$2 AND status='awaiting_payment'`, bps, oid); err != nil {
+			log.Printf("server: lock commission failed: %v", sanitizedErr(err))
 		}
 	}
 	http.Redirect(w, r, checkoutLandingPath(orderIDs, checkoutRef), http.StatusSeeOther)

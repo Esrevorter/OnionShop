@@ -107,7 +107,14 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	// (ledger credits minus debits, less withdrawals still pending/approved).
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
 		var reserved int64
-		_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('requested','approved')`, v.ID).Scan(&reserved)
+		// F-07: fail closed. If the reserved-withdrawals read errors, we cannot
+		// prove the request fits within available balance — reject rather than
+		// treating reserved as 0 and allowing an over-withdrawal.
+		if rerr := pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('requested','approved')`, v.ID).Scan(&reserved); rerr != nil {
+			log.Printf("ALERT withdrawal: reserved-balance query failed for vendor %s: %v", uuidString(v.ID), sanitizedErr(rerr))
+			fail("service unavailable, please try again")
+			return
+		}
 		if available := VendorBalancePiconero(ctx, pool, v.ID) - reserved; amountPiconero > available {
 			fail("amount exceeds your available balance")
 			return
@@ -225,7 +232,7 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 		moneyCtx, moneyCancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer moneyCancel()
 
-		wr, err := ws.GetWithdrawal(ctx, wid)
+		wr, err := ws.GetWithdrawal(moneyCtx, wid)
 		if err != nil || wr == nil {
 			writeGenericError(w)
 			return
@@ -235,7 +242,12 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 			writeGenericError(w)
 			return
 		}
-		txh, serr := NewMoneroProvider().SendTransaction(ctx, wr.XmrAddress, wr.AmountPiconero)
+		// F-08: the payout must run on moneyCtx. With the request ctx, a client
+		// disconnect could cancel the RPC *after* Monero accepted it; the error
+		// branch then reverts the claim to 'approved' and a second review would
+		// broadcast a duplicate payout. Post-send failure handling (never revert)
+		// stays exactly as before.
+		txh, serr := NewMoneroProvider().SendTransaction(moneyCtx, wr.XmrAddress, wr.AmountPiconero)
 		if serr != nil {
 			// Nothing left the wallet: release the claim so it can be retried.
 			if _, rerr := pool.Exec(moneyCtx, `UPDATE withdrawals SET status='approved', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 AND status='paid'`, wid); rerr != nil {

@@ -7,9 +7,12 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"log"
+	"math/big"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -140,7 +143,47 @@ func (a *App) handlePGP2FAEnrolSubmit(w http.ResponseWriter, r *http.Request) {
 		fail("could not enable the second factor")
 		return
 	}
+	// F-14 (part 1): issue single-use backup codes at enrolment so PGP-key loss
+	// does not lock the user out. Only generated when none exist yet; the raw
+	// codes are shown exactly once (session), the SHA-256 hashes are stored.
+	var existing string
+	if err := pg.pool.QueryRow(ctx, `SELECT COALESCE(backup_codes,'') FROM users WHERE id=$1`, *uid).Scan(&existing); err == nil && existing == "" {
+		if codes, gerr := generateBackupCodes(8); gerr == nil {
+			hashed := strings.Join(hashBackupCodes(codes), ",")
+			if _, werr := pg.pool.Exec(ctx, `UPDATE users SET backup_codes=$2, updated_at=now() WHERE id=$1 AND COALESCE(backup_codes,'')=''`, *uid, hashed); werr == nil {
+				a.sm.Put(ctx, "backup_codes_show", codes) // rendered once on /account, then cleared
+			} else {
+				log.Printf("server: backup code store write failed: %v", sanitizedErr(werr))
+			}
+		} else {
+			log.Printf("server: backup code generation failed: %v", sanitizedErr(gerr))
+		}
+	}
 	a.sm.Remove(ctx, pgp2faEnrolChallengeKey)
 	a.sm.Remove(ctx, pgp2faEnrolIssuedKey)
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
+
+// generateBackupCodes returns n CSPRNG codes formatted XXXX-XXXX from a 32-char
+// unambiguous alphabet (40 bits per character, 160 bits per code). Fail-closed:
+// any CSPRNG error aborts generation entirely.
+func generateBackupCodes(n int) ([]string, error) {
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	max := big.NewInt(int64(len(alphabet)))
+	out := make([]string, 0, n)
+	for i := 0; i < n; i++ {
+		c := make([]byte, 0, 9)
+		for j := 0; j < 8; j++ {
+			if j == 4 {
+				c = append(c, '-')
+			}
+			v, err := rand.Int(rand.Reader, max)
+			if err != nil {
+				return nil, err
+			}
+			c = append(c, alphabet[v.Int64()])
+		}
+		out = append(out, string(c))
+	}
+	return out, nil
 }

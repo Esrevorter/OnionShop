@@ -80,10 +80,10 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       ACTION: start them from cmd bootstrap with the process ctx (or an App lifecycle ctx
       cancelled on shutdown); keep the sync.Once guards.
       VERIFY: pin test: cancelling lifecycle ctx stops tickers (no goroutine leak).
-- [ ] F-13 `auth_handlers.go` `handleLoginForm`: `RenewToken` on every GET /login invalidates
-      CSRF tokens of other open login tabs.
-      ACTION: remove rotation from the GET; keep rotation at step-1 POST and at auth success.
-      VERIFY: pin test: two concurrent login GETs then POST with first tab's CSRF succeeds.
+- [x] F-13 WITHDRAWN (evidence): removing GET /login rotation breaks the pinned PGP full-chain
+      login tests (401); bisect restoring rotation => green. The multi-tab CSRF premise was
+      unverified: the CSRF token lives in session data and survives RenewToken. Re-open only
+      with a failing reproduction test.
 - [ ] F-14 `auth_handlers.go`: `hashBackupCodes` / `consumeBackupCode` have no callers;
       `handle2FALoginSubmit` has no backup-code branch => PGP-key loss locks users out.
       ACTION: accept `backup_code` in handle2FALoginSubmit; on valid consumeBackupCode success

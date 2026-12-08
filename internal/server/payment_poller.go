@@ -60,6 +60,12 @@ func payable(addr pgtype.Text, pico int64) bool {
 
 func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) error {
 	log.Printf("xmr: poll tick")
+	// F-02/F-03: reconcile obligations whose coins moved but whose settle legs
+	// did not commit. Settle-only (never sends), so it runs BEFORE any sweep or
+	// approved-broadcast pass to shrink the unreconciled window.
+	if err := SettleBroadcastOverpays(ctx, pool); err != nil {
+		log.Printf("xmr: broadcast settle reconciliation failed: %v", err)
+	}
 	if err := SweepOverpayDust(ctx, pool, provider); err != nil {
 		log.Printf("xmr: dust sweep failed: %v", err)
 	}
@@ -150,10 +156,14 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 			continue
 		}
 
-		// Update order status atomically
+		// Update order status atomically. F-11: stamp paid_at on confirmation so
+		// the cron's COALESCE(paid_at, created_at) measures the no-ship window
+		// from actual payment, not order creation (a buyer who pays at hour 11
+		// previously entered the 3-day refund clock almost immediately).
 		_, err = pool.Exec(ctx, `
 			UPDATE orders 
-			SET status = $1, observed_piconero = $3, payment_flag = NULL, updated_at = now()
+			SET status = $1, observed_piconero = $3, payment_flag = NULL, updated_at = now(),
+			    paid_at = CASE WHEN $1 = 'in_escrow' THEN COALESCE(paid_at, now()) ELSE paid_at END
 			WHERE id = $2 AND status = 'awaiting_payment'`, string(next), order.id, amt)
 		if err != nil {
 			log.Printf("xmr: update order failed: %v", err)

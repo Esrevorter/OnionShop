@@ -112,6 +112,10 @@ func accumulateOverpayDust(ctx context.Context, pool *pgxpool.Pool, kind string,
 }
 
 // broadcastOverpay sends net to the pre-committed address and settles the payable.
+// F-02: a successful SendTransaction is recorded as status='broadcast' with the
+// tx_hash BEFORE any settle attempt. If settling then fails the obligation stays
+// 'broadcast' — coins already moved — and only SettleBroadcastOverpays (settle-only
+// retry) may touch it. It must never return to a send-retryable state.
 func broadcastOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider, obID pgtype.UUID) error {
 	var address string
 	var net int64
@@ -125,10 +129,53 @@ func broadcastOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 	}
 	txh, err := provider.SendTransaction(ctx, address, net)
 	if err != nil {
-		_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason=$2, updated_at=now() WHERE id=$1`, obID, "broadcast_error")
+		_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason=$2, updated_at=now() WHERE id=$1 AND status NOT IN ('settled','broadcast')`, obID, "broadcast_error")
 		return fmt.Errorf("server: overpay broadcast: %w", err)
 	}
+	// Money has left the wallet: pin the broadcast state first so a crash or a
+	// failing ledger post can never rewind this row into a re-sendable status.
+	if _, err := pool.Exec(ctx, `UPDATE overpay_refunds SET status='broadcast', tx_hash=$2, updated_at=now() WHERE id=$1`, obID, txh); err != nil {
+		log.Printf("ALERT server: overpay obligation %s sent tx %s but the broadcast state write failed — RECONCILE MANUALLY: %v", uuidString(obID), txh, err)
+	}
 	return settleOverpayWithTx(ctx, pool, obID, txh)
+}
+
+// SettleBroadcastOverpays is the settle-only retry path for obligations whose
+// coins moved (status='broadcast', tx_hash stored) but whose ledger legs or
+// settled flag did not commit. It NEVER calls SendTransaction.
+func SettleBroadcastOverpays(ctx context.Context, pool *pgxpool.Pool) error {
+	rows, err := pool.Query(ctx, `SELECT id, tx_hash FROM overpay_refunds WHERE status='broadcast' ORDER BY updated_at`)
+	if err != nil {
+		return err
+	}
+	type ob struct {
+		id  pgtype.UUID
+		txh string
+	}
+	var list []ob
+	for rows.Next() {
+		var o ob
+		if rows.Scan(&o.id, &o.txh) == nil {
+			list = append(list, o)
+		}
+	}
+	rows.Close()
+	for _, o := range list {
+		if o.txh == "" {
+			log.Printf("ALERT server: overpay obligation %s is 'broadcast' without a tx_hash — RECONCILE MANUALLY", uuidString(o.id))
+			continue
+		}
+		if err := settleOverpayWithTx(ctx, pool, o.id, o.txh); err != nil {
+			log.Printf("server: overpay settle-only retry failed for %s: %v", uuidString(o.id), sanitizedErr(err))
+			continue
+		}
+		var kind string
+		var ref pgtype.UUID
+		if pool.QueryRow(ctx, `SELECT kind, ref_id FROM overpay_refunds WHERE id=$1`, o.id).Scan(&kind, &ref) == nil && kind == "order" {
+			_ = notifyOrderEvent(ctx, pool, ref, "overpay_refunded", "")
+		}
+	}
+	return nil
 }
 
 // settleOverpayWithTx posts the settle legs and marks the obligation settled.
@@ -210,13 +257,18 @@ func SweepOverpayDust(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 			log.Printf("ALERT: overpay dust broadcast failed for %s: %v", g.addr, err)
 			continue
 		}
+		// F-03: coins have moved. Pin every contributing obligation to
+		// 'broadcast' + tx_hash BEFORE any settle attempt, so a failing ledger
+		// post or member query can never leave a row in a re-sendable state;
+		// SettleBroadcastOverpays reconciles them (settle-only, no second send).
 		members, err := pool.Query(ctx, `SELECT id FROM overpay_refunds
 			WHERE status='accumulated' AND beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr)
 		if err != nil {
-			// Coins already moved: never re-add dust. Surface for manual reconcile.
-			_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason='member_query_failed', updated_at=now()
-				WHERE status='accumulated' AND beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr)
-			log.Printf("ALERT: dust tx %s sent but member query failed: %v; obligations flagged for reconcile", txh, err)
+			// Coins already moved: never re-add dust. Move obligations to 'broadcast'
+			// with the tx hash so the settle-only retry reconciles them (no re-send).
+			_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='broadcast', tx_hash=$4, updated_at=now()
+				WHERE status='accumulated' AND beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr, txh)
+			log.Printf("ALERT: dust tx %s sent but member query failed: %v; obligations left broadcast for settle-only reconcile", txh, err)
 			daily += net + fee
 			continue
 		}
@@ -229,11 +281,13 @@ func SweepOverpayDust(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 		}
 		members.Close()
 		for _, id := range ids {
-			if serr := settleOverpayWithTx(ctx, pool, id, txh); serr != nil {
-				if serr2 := settleOverpayWithTx(ctx, pool, id, txh); serr2 != nil {
-					_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason='ledger_post_failed', updated_at=now() WHERE id=$1`, id)
-					log.Printf("ALERT: dust tx %s sent but ledger post failed for obligation %s: %v", txh, uuidString(id), serr2)
-				}
+			if _, err := pool.Exec(ctx, `UPDATE overpay_refunds SET status='broadcast', tx_hash=$2, updated_at=now() WHERE id=$1 AND status NOT IN ('settled','broadcast')`, id, txh); err != nil {
+				log.Printf("ALERT server: overpay obligation %s sent tx %s but the broadcast state write failed — RECONCILE MANUALLY: %v", uuidString(id), txh, sanitizedErr(err))
+			}
+		}
+		for _, id := range ids {
+			if err := settleOverpayWithTx(ctx, pool, id, txh); err != nil {
+				log.Printf("server: overpay sweep settle failed for %s (stays broadcast, settle-only retry will fix): %v", uuidString(id), sanitizedErr(err))
 			}
 		}
 		daily += net + fee
@@ -332,8 +386,15 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 
 // BroadcastApprovedOverpays settles obligations an admin approved (semi-auto path).
 // Called from the poller, which holds the provider; admin handlers never spend.
+// F-01: only rows that are genuinely re-sendable may reach SendTransaction.
+// 'failed' with reason='broadcast_error' means nothing left the wallet, so a
+// retry is safe; ledger/member failures after a send now live in 'broadcast'
+// (F-02/F-03) and are reconciled by SettleBroadcastOverpays, never re-sent here.
 func BroadcastApprovedOverpays(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) error {
-	rows, err := pool.Query(ctx, `SELECT id FROM overpay_refunds WHERE status IN ('approved','failed') ORDER BY created_at`)
+	rows, err := pool.Query(ctx, `SELECT id FROM overpay_refunds
+		WHERE (status='approved' AND address <> '')
+		   OR (status='failed' AND reason='broadcast_error')
+		ORDER BY created_at`)
 	if err != nil {
 		return err
 	}

@@ -87,7 +87,13 @@ func RunOrderCron(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	for _, rel := range toRelease {
 		var disputeCount int
-		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM disputes WHERE order_id=$1 AND resolution IS NULL`, rel.id).Scan(&disputeCount)
+		// F-09: fail closed. If the dispute-count read errors we cannot prove no
+		// dispute is open — skip this order this pass rather than auto-releasing
+		// funds a customer may be disputing.
+		if derr := pool.QueryRow(ctx, `SELECT COUNT(*) FROM disputes WHERE order_id=$1 AND resolution IS NULL`, rel.id).Scan(&disputeCount); derr != nil {
+			log.Printf("ALERT server: dispute-count query failed for order %s, skipping auto-release: %v", uuidString(rel.id), sanitizedErr(derr))
+			continue
+		}
 		if disputeCount > 0 {
 			log.Printf("server: skipping auto-release for order %s (open dispute)", uuidString(rel.id))
 			continue

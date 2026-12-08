@@ -12,6 +12,7 @@ import (
 	"html/template"
 	"log"
 	"math"
+	"math/big"
 	"net/http"
 	"net/url"
 	"os"
@@ -1335,8 +1336,16 @@ var templateFuncs = template.FuncMap{
 		if piconero < 0 {
 			neg, piconero = "-", absPiconero(piconero)
 		}
-		micro := (piconero + 500000) / 1000000 // round to 6 decimals
-		s := fmt.Sprintf("%s%d.%06d", neg, micro/1000000, micro%1000000)
+		// F-18: saturating round. absPiconero(MinInt64) clamps to MaxInt64, and
+		// MaxInt64+500000 wraps negative — the old plain add rendered absurd
+		// values for extreme inputs. big.Int cannot wrap; clamp back into int64.
+		sum := new(big.Int).Add(new(big.Int).SetInt64(piconero), big.NewInt(500000))
+		micro := sum.Div(sum, big.NewInt(1000000)) // round to 6 decimals
+		if micro.Cmp(big.NewInt(math.MaxInt64)) > 0 {
+			micro = big.NewInt(math.MaxInt64)
+		}
+		m := micro.Int64()
+		s := fmt.Sprintf("%s%d.%06d", neg, m/1000000, m%1000000)
 		s = strings.TrimRight(s, "0")
 		s = strings.TrimSuffix(s, ".")
 		if s == "" || s == "-" {
