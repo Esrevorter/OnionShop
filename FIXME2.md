@@ -115,7 +115,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       VERIFY: `go build ./...` (toolchain >=1.25; local go here rejects go.mod
       version string) + integration test opening/resolving a dispute end-to-end.
 
-- [ ] N-10 internal/server/admin_user_admin.go handleAdminCreateUser (lines 40-88):
+- [x] N-10 internal/server/admin_user_admin.go handleAdminCreateUser (lines 40-88):
       password floor is len>=8 while ValidatePasswordStrength (password.go:155-160)
       requires 10-128 — policy divergence for admin-minted accounts; vendor bootstrap
       INSERT…SELECT id FROM users WHERE username=$1 races a concurrent rename and
@@ -124,13 +124,13 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       use it for the vendors row; check errors; requireFriction like public register.
       VERIFY: short password refused; vendor row bound to exact new user id.
 
-- [ ] N-11 internal/server/auth_handlers.go lines 965/1200 persist raw r.Host into
+- [x] N-11 internal/server/auth_handlers.go lines 965/1200 persist raw r.Host into
       login history (AuthRecordLogin) — host-header poisoning sink visible to admins;
       length/format unbounded.
       ACTION: validate/normalize Host (allowlist or onion literal), cap length.
       VERIFY: odd Host truncated/normalized in stored row.
 
-- [ ] N-12 Session invalidation is optional-by-design: auth_handlers.go:555-560 sets
+- [x] N-12 Session invalidation is optional-by-design: auth_handlers.go:555-560 sets
       a.invalid only if the sessions object implements SessionInvalidator; role/status
       changes then call `_ = a.InvalidateUserSessions(...)` (account_security.go:66/108)
       swallowing errors => stale privileged sessions fail open. (admin handlers do
@@ -141,7 +141,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
 
 ## P2 — Input validation / resource abuse
 
-- [ ] N-13 checkout_handlers.go line 276-277 accepts refund_address with only
+- [x] N-13 checkout_handlers.go line 276-277 accepts refund_address with only
       len>=10 — no CheckXMRAddress/DaemonNettype validation, unlike withdrawals
       (withdrawal_handlers.go:131-137). Invalid/wrong-network address poisons
       refundOrder and overpay sweeps (permanent fund loss or exception queue).
@@ -188,13 +188,13 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       maintenance.go:84, money_invariants.go:98) => a second App in-process silently
       lacks workers, and a worker stopped by ctx cancel can never restart within the
       process lifetime. ACTION: move startup to cmd bootstrap with supervised loops.
-- [ ] O-02 overpay_store.go:250 logs full XMR address (`ALERT ... %s, g.addr`) —
+- [x] O-02 overpay_store.go:250 logs full XMR address (`ALERT ... %s, g.addr`) —
       OPSEC data-minimisation violation vs SECURITY_AND_OPSEC.md. Truncate/hash.
 - [x] O-03 ratelimit.go collapses empty identity to shared bucket "anon"
       (lines 114/154) mitigated by GlobalBucketName (line 34); confirm anon routes
       ride session token (SessionID, line 230) not the shared bucket, else anonymous
       self-DoS. Document precedence.
-- [ ] O-04 maintenance.go:109 exempts CurrentRole=="admin" from the gate using the
+- [x] O-04 maintenance.go:109 exempts CurrentRole=="admin" from the gate using the
       session-cached role — ties to N-12 stale-role risk.
 - [x] O-05 Environment: local Go toolchain too old for go.mod (`invalid go version
       '1.25.0': must match format 1.23`) — install Go >=1.25 before running the
@@ -213,3 +213,7 @@ are hardening against future edits, not confirmed live exploits.
 ## Closure
 
 All N-01..N-18 and O-01..O-05 addressed. O-05 verified: local go1.25.12, CI pins 1.25.x. Pins: fixme2_n01/n02/n09/n10/n14 tests.
+
+## Tick correction
+
+N-10/11/12/13/O-02/O-04 code landed in a7a6264 (drift staging); their checkboxes were missed because the applying batch aborted at the gate before ticking. Verified by anchor on origin/main and ticked: N-10, N-11, N-12, N-13, O-02, O-04.
