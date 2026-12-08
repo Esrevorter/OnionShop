@@ -480,6 +480,10 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 			}
 			continue
 		}
+		if tx == "" {
+			log.Printf("server: vendor fee CheckPayment reported paid with empty tx hash for %s; skipping", uuidString(p.id))
+			continue
+		}
 		if _, err := pool.Exec(ctx, `UPDATE vendor_fee_payments
 		                             SET status='paid', tx_hash=$1, paid_at=now()
 		                             WHERE id=$2 AND status='awaiting_payment'`, tx, p.id); err != nil {

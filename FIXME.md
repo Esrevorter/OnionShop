@@ -43,7 +43,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       ACTION: return (int64, error); on error `vendorFeeSettled` returns false (fail closed) and
       callers refuse pricing; log ALERT.
       VERIFY: pin test with cancelled ctx / bad pool: gate must refuse, not pass.
-- [ ] F-05 `checkout_handlers.go` oversell loop: `irows, qerr := pool.Query(order_items...);
+- [x] F-05 `checkout_handlers.go` oversell loop: `irows, qerr := pool.Query(order_items...);
       if qerr != nil { continue }` creates the order with NO stock decrement.
       ACTION: on qerr -> `rollbackCheckout(ctx, pool, checkoutRef, decremented)` + fail + return.
       VERIFY: pin test forcing query error => no order rows, stock unchanged.
@@ -52,7 +52,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       ACTION: move the bps read BEFORE `SplitCartIntoVendorOrders` (lock terms pre-creation) and
       fail closed there; keep the per-order lock write afterwards.
       VERIFY: pin test: fee lookup error => zero orders, stock unchanged, cart intact.
-- [ ] F-07 `withdrawal_handlers.go` `handleWithdrawSubmit`: `_ = ...Scan(&reserved)` -> 0 on DB
+- [x] F-07 `withdrawal_handlers.go` `handleWithdrawSubmit`: `_ = ...Scan(&reserved)` -> 0 on DB
       error => over-withdrawal beyond available balance.
       ACTION: check the error; on error fail("service unavailable") and return.
       VERIFY: pin test: reserved-query error must reject the request.
@@ -60,7 +60,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       uses the request ctx although money must survive client disconnect.
       ACTION: use `moneyCtx` for SendTransaction (and keep post-send never-revert).
       VERIFY: pin test: cancelled request ctx after claim => send still attempted with moneyCtx.
-- [ ] F-09 `order_cron.go` §3: `_ = ...COUNT(*)...Scan(&disputeCount)` -> 0 on DB error =>
+- [x] F-09 `order_cron.go` §3: `_ = ...COUNT(*)...Scan(&disputeCount)` -> 0 on DB error =>
       auto-release despite open dispute.
       ACTION: on scan error log + `continue` (skip release this pass).
       VERIFY: pin test: dispute-count query error => no release, no ledger legs.
@@ -71,7 +71,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
 
 ## P2 — logical / operational
 
-- [ ] F-11 `payment_poller.go` confirmed-payment UPDATE omits `paid_at`; only the overpay CASE
+- [x] F-11 `payment_poller.go` confirmed-payment UPDATE omits `paid_at`; only the overpay CASE
       writes it, so `COALESCE(paid_at, created_at)` measures no-ship from creation.
       ACTION: add `paid_at=now()` to the confirmed-payment UPDATE.
       VERIFY: pin test: paid order has paid_at set; cron window uses it.
@@ -89,7 +89,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       ACTION: accept `backup_code` in handle2FALoginSubmit; on valid consumeBackupCode success
       complete login (same session writes as PGP path); keep single-use CAS update.
       VERIFY: pin test: backup code logs in once, second use rejected.
-- [ ] F-15 `vendor_fee.go` `pollVendorFees` paid-branch accepts empty tx hash (only the
+- [x] F-15 `vendor_fee.go` `pollVendorFees` paid-branch accepts empty tx hash (only the
       ObservedAmount branch guards `tx2 == ""`).
       ACTION: guard `tx == ""` in the CheckPayment-paid branch too (skip + log).
       VERIFY: pin test: paid-with-empty-tx never marks paid.
@@ -145,3 +145,7 @@ non-fatal commit/delete, ordered invalidation; middleware order; gate HMAC sessi
 Verified done by anchor grep: F-01, F-02, F-03, F-04, F-06, F-08, F-10, F-14, F-18.
 Still pending: F-05, F-07, F-09, F-11, F-12, F-15, F-16, F-17, F-19.
 F-13 withdrawn with bisect evidence; F-20/21/22 hygiene not started.
+
+## Batch 1 correction
+
+F-05/07/09/11 were already implemented by the temp-fixer commit; earlier pending marks used wrong anchor names (rerr/derr, CASE paid_at). F-15 guard verified/added. Pinned by TestFixmeBatch1Pins (regex anchors). Full suite green on fresh clone.
