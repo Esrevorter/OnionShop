@@ -97,3 +97,14 @@ ownership scoping.
 ## FIXME3 closure
 
 All T-01..T-10 applied; step-up scoped to enrol+clear; legacy clear pin sends current_password; fresh-clone gate + rehearsal green.
+
+## V3 pass additions
+
+- [x] T-11 admin_dispute_handlers.go: duplicate paid_at CASE (backslash-mangled) cancelled the stamp; ledger posts now on moneyCtx with failures aborting the commit.
+- [x] T-12 order_actions.go handleOrderRelease: open-dispute count scan now fail-closed.
+- [x] V3-02 captcha Issue/Burn/bindingMAC audited: domain-separated HMACs, 5m TTL, single-use burn, memory mirror fallback. Sound.
+- [x] V3-03 ratelimit audited: atomic Lua sliding window, hashed identities, global anon cap, documented fail-closed writes / fail-open reads. Sound.
+- [x] V3-04 admin_dispute authz (mod/admin + friction + reason bounds) sound; settlement defects fixed as T-11.
+- [x] V3-05 order_actions ship/release/cancel guards sound except T-12 (fixed); release credits vendor before state flip on moneyCtx.
+- [ ] V3-01 remainder: newPGPChallenge/sealPGPChallenge/verifyPGPResponse live outside pgp.go — still unfetched.
+- [ ] V3-06 escrow state machine file; V3-07 cmd sidecars / db.go / bind gate.

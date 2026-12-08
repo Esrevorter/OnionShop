@@ -160,7 +160,11 @@ func (a *App) handleOrderRelease(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var disputeCount int
-	_ = pool.QueryRow(r.Context(), `SELECT COUNT(*) FROM disputes WHERE order_id=$1 AND resolution IS NULL`, id).Scan(&disputeCount)
+	if err := pool.QueryRow(r.Context(), `SELECT COUNT(*) FROM disputes WHERE order_id=$1 AND resolution IS NULL`, id).Scan(&disputeCount); err != nil {
+		log.Printf("ALERT: dispute-count lookup failed for order %s; refusing release: %v", uuidString(id), sanitizedErr(err))
+		writeGenericError(w)
+		return
+	}
 	if disputeCount > 0 {
 		http.Error(w, "cannot release (open dispute)", http.StatusBadRequest)
 		return

@@ -1,9 +1,11 @@
 package server
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -178,7 +180,7 @@ func (a *App) adminDisputeResolve(w http.ResponseWriter, r *http.Request, event 
 		writeGenericError(w)
 		return
 	}
-	if _, err := tx.Exec(r.Context(), `UPDATE orders SET status=$1, updated_at=now() , paid_at=CASE WHEN $1='in_escrow' THEN COALESCE(paid_at, now()) ELSE paid_at END, paid_at=CASE WHEN $1=\'in_escrow\' THEN COALESCE(paid_at, now()) ELSE paid_at END WHERE id=$2`, string(next), orderID); err != nil {
+	if _, err := tx.Exec(r.Context(), `UPDATE orders SET status=$1, updated_at=now(), paid_at=CASE WHEN $1='in_escrow' THEN COALESCE(paid_at, now()) ELSE paid_at END WHERE id=$2`, string(next), orderID); err != nil {
 		writeGenericError(w)
 		return
 	}
@@ -190,18 +192,29 @@ func (a *App) adminDisputeResolve(w http.ResponseWriter, r *http.Request, event 
 	_, _ = tx.Exec(r.Context(), `
 		INSERT INTO audit_log (actor_id, actor_kind, action, target, details)
 		VALUES ($1,'user',$2,$3,$4)`, uid, "dispute.resolve."+resolution, "disputes:"+id.String(), reason)
-	if err == nil {
-		var vid pgtype.UUID
-		var pico int64
-		if err := tx.QueryRow(r.Context(), `SELECT vendor_id, xmr_amount_piconero FROM orders WHERE id=$1`, orderID).Scan(&vid, &pico); err == nil {
-			if resolution == "released" {
-				_ = PostEscrowRelease(r.Context(), pool, vid, pgtypeUUIDFromIface(orderID), pico)
-			} else {
-				_ = PostEscrowRefund(r.Context(), pool, pgtypeUUIDFromIface(orderID), pico)
-			}
+	// T-11: money effects survive client disconnect and failures abort the commit.
+	moneyCtx, moneyCancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer moneyCancel()
+	var vid pgtype.UUID
+	var pico int64
+	if err := tx.QueryRow(moneyCtx, `SELECT vendor_id, xmr_amount_piconero FROM orders WHERE id=$1`, orderID).Scan(&vid, &pico); err != nil {
+		writeGenericError(w)
+		return
+	}
+	if resolution == "released" {
+		if err := PostEscrowRelease(moneyCtx, pool, vid, pgtypeUUIDFromIface(orderID), pico); err != nil {
+			log.Printf("ALERT: dispute release ledger post failed for order %s: %v", id.String(), sanitizedErr(err))
+			writeGenericError(w)
+			return
+		}
+	} else {
+		if err := PostEscrowRefund(moneyCtx, pool, pgtypeUUIDFromIface(orderID), pico); err != nil {
+			log.Printf("ALERT: dispute refund ledger post failed for order %s: %v", id.String(), sanitizedErr(err))
+			writeGenericError(w)
+			return
 		}
 	}
-	if err := tx.Commit(r.Context()); err != nil {
+	if err := tx.Commit(moneyCtx); err != nil {
 		writeGenericError(w)
 		return
 	}
