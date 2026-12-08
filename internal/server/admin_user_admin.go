@@ -1,6 +1,8 @@
 package server
 
 import (
+	"github.com/jackc/pgx/v5/pgtype"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -56,8 +58,8 @@ func (a *App) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		a.adminUsersFail(w, r, "Username must be 3-32 chars: lowercase letters, numbers, underscore.")
 		return
 	}
-	if len(password) < 8 {
-		a.adminUsersFail(w, r, "Initial password must be at least 8 characters.")
+	if err := ValidatePasswordStrength(password); err != nil {
+		a.adminUsersFail(w, r, "Initial password must be a passphrase of 10-128 characters.")
 		return
 	}
 	if !adminAssignableRoles[role] {
@@ -69,9 +71,10 @@ func (a *App) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
-	if _, err := pool.Exec(ctx, `
+	var newUID pgtype.UUID
+	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (username, password_hash, role, status)
-		VALUES ($1,$2,$3,'active')`, username, hash, role); err != nil {
+		VALUES ($1,$2,$3,'active') RETURNING id`, username, hash, role).Scan(&newUID); err != nil {
 		a.adminUsersFail(w, r, "Could not create user (username may already exist).")
 		return
 	}
@@ -79,10 +82,12 @@ func (a *App) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		if shop == "" {
 			shop = username
 		}
-		_, _ = pool.Exec(ctx, `
+		if _, verr := pool.Exec(ctx, `
 			INSERT INTO vendors (user_id, shop_name, approved)
-			SELECT id, $2, TRUE FROM users WHERE username = $1
-			ON CONFLICT DO NOTHING`, username, shop)
+			VALUES ($1,$2,TRUE)
+			ON CONFLICT DO NOTHING`, newUID, shop); verr != nil {
+			log.Printf("ALERT: vendor bootstrap row failed for new user %s: %v", uuidString(newUID), sanitizedErr(verr))
+		}
 	}
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
 }

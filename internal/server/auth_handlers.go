@@ -242,6 +242,7 @@ func (s *PGAuthStore) AuthPhraseByUsername(ctx context.Context, username string)
 }
 
 func (s *PGAuthStore) AuthRecordLogin(ctx context.Context, userID pgtype.UUID, at time.Time, host string) error {
+	host = sanitizeHostHeader(host)
 	if _, err := s.pool.Exec(ctx, qAuthRecordLogin, userID, at.UTC(), host); err != nil {
 		return fmt.Errorf("store: record login: %w", err)
 	}
@@ -539,14 +540,8 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 	if err := a.buildTemplates(templateDir); err != nil {
 		return err
 	}
-	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
-		go StartOrderCron(appLifecycleCtx, pool)
-		go StartPaymentPoller(appLifecycleCtx, pool, NewMoneroProvider())
-		AssertStartupSafety()
-		go StartIntegrityMonitor(appLifecycleCtx, pool)
-		go StartVendorFeePoller(appLifecycleCtx, pool, NewMoneroProvider())
-	}
-	go StartLiveRates(appLifecycleCtx)
+	// O-01: background workers are started by cmd bootstrap (StartBackgroundWorkers),
+	// not as a side effect of route registration.
 	installGenericErrorRenderer(func(w http.ResponseWriter) {
 		a.renderStaticError(w, http.StatusInternalServerError, "Something went wrong on our side. Please try again.")
 	})
@@ -559,6 +554,9 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 		}
 	}
 	a.invalid = invalid
+	if os.Getenv("APP_ENV") == "production" && a.invalid == nil {
+		return errors.New("server: production requires a SessionInvalidator (stale privileged sessions would fail open)")
+	}
 	a.vendor = catalog
 	if auth == nil || captcha == nil {
 		log.Print("server: auth routes not registered (missing store or captcha service)")
@@ -1622,4 +1620,32 @@ func inertURL(s string) template.HTML {
 	}
 	return template.HTML(strings.Join(out, " "))
 
+}
+
+// N-11: the Host header is attacker-controllable; store a bounded, character-safe form.
+func sanitizeHostHeader(h string) string {
+	h = strings.ToLower(strings.TrimSpace(h))
+	var b strings.Builder
+	for _, r := range h {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '-' || r == ':' || r == '[' || r == ']' {
+			b.WriteRune(r)
+		}
+	}
+	out := b.String()
+	if len(out) > 253 {
+		out = out[:253]
+	}
+	return out
+}
+
+// StartBackgroundWorkers launches the supervised background loops once per process.
+func StartBackgroundWorkers(ctx context.Context, pool *pgxpool.Pool) {
+	if pool != nil {
+		go StartOrderCron(ctx, pool)
+		go StartPaymentPoller(ctx, pool, NewMoneroProvider())
+		AssertStartupSafety()
+		go StartIntegrityMonitor(ctx, pool)
+		go StartVendorFeePoller(ctx, pool, NewMoneroProvider())
+	}
+	go StartLiveRates(ctx)
 }

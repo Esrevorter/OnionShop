@@ -106,7 +106,7 @@ func (a *App) maintenanceLoop() {
 func (a *App) maintenanceGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		m := maintenanceCurrent()
-		if !m.On || maintenanceExempt(r.URL.Path) || CurrentRole(r.Context(), a.sm) == "admin" {
+		if !m.On || maintenanceExempt(r.URL.Path) || a.maintenanceAdminVerified(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -390,3 +390,17 @@ footer span{color:var(--leaf)}
 </main>
 </body>
 </html>`
+
+// O-04: maintenance exemption must not trust a stale session-cached role.
+func (a *App) maintenanceAdminVerified(r *http.Request) bool {
+	uid := CurrentUserID(r.Context(), a.sm)
+	if uid == "" || a.auth == nil {
+		return false
+	}
+	u, ok := parseUUID(uid)
+	if !ok {
+		return false
+	}
+	user, err := a.auth.AuthUserByID(r.Context(), u)
+	return err == nil && user != nil && user.Status == "active" && user.Role == "admin"
+}

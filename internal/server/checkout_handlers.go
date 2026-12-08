@@ -132,6 +132,9 @@ func (a *App) handleCartAction(w http.ResponseWriter, r *http.Request) {
 	} else if action == "update" {
 		qtyStr := r.FormValue("qty")
 		qty, err := strconv.Atoi(qtyStr)
+		if qty > 999 {
+			qty = 999 // N-16: bounded cart arithmetic
+		}
 		if err != nil || qty <= 0 {
 			delete(cart, productID)
 		} else if item, ok := cart[productID]; ok {
@@ -276,6 +279,16 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	refundAddr := strings.TrimSpace(r.FormValue("refund_address"))
 	if len(refundAddr) < 10 {
 		fail("Please provide a refund XMR address (used if the order is refunded).")
+		return
+	}
+	if vok, vnet, verr := CheckXMRAddress(ctx, refundAddr); verr != nil {
+		fail("could not verify that refund address right now; please try again")
+		return
+	} else if !vok {
+		fail("that does not look like a valid Monero refund address")
+		return
+	} else if want, nerr := DaemonNettype(ctx); nerr == nil && want != "" && vnet != "" && vnet != want {
+		fail("that refund address is on " + vnet + "; this market runs on " + want)
 		return
 	}
 	pool, ok := a.deps.Pool.(*pgxpool.Pool)

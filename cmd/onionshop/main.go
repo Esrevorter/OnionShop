@@ -219,6 +219,7 @@ func main() {
 	// rewrite into top_vendors_snapshot so the homepage widget renders a
 	// cheap read instead of an aggregate per request. Runs on the same
 	// shutdown ctx as the listener.
+	server.StartBackgroundWorkers(ctx, pool)
 	board := cron.NewLeaderboard(catalogStore, cron.DefaultInterval, 0)
 	go board.Run(ctx)
 

@@ -160,7 +160,7 @@ func (a *App) handleAddDisputeMessage(w http.ResponseWriter, r *http.Request) {
 	disputeIDStr := chi.URLParam(r, "id")
 	body := strings.TrimSpace(r.FormValue("body"))
 	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil || body == "" {
+	if uid == nil || body == "" || len(body) > 8000 {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -171,11 +171,14 @@ func (a *App) handleAddDisputeMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if ds, ok := a.vendor.(DisputeStore); ok {
-		if err := ds.AddDisputeMessage(ctx, did, *uid, body); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
+	ds, ok := a.vendor.(DisputeStore)
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	if err := ds.AddDisputeMessage(ctx, did, *uid, body); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
 	}
 
 	http.Redirect(w, r, "/disputes/"+disputeIDStr, http.StatusSeeOther)

@@ -107,6 +107,9 @@ type Decision struct {
 
 // Allow records one event for identity if the window has room. identity MUST be
 // a user id or session token — never an IP address (AGENTS.md §1).
+// O-03: identity precedence is userID > session token > "anon". The middleware supplies
+// the session token for anonymous visitors, so "anon" is only reached when no session cookie
+// exists yet (first touch); the global bucket still bounds that case.
 func (l *RateLimiter) Allow(ctx context.Context, identity string) (Decision, error) {
 	if l.rdb == nil {
 		return Decision{}, ErrRedisUnavailable

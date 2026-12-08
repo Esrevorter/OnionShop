@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,7 +64,11 @@ func (a *App) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
-	_ = a.InvalidateUserSessions(r.Context(), uid.String())
+	if ierr := a.InvalidateUserSessions(r.Context(), uid.String()); ierr != nil {
+		log.Printf("ALERT: session invalidation failed for %s: %v", uid.String(), sanitizedErr(ierr))
+		writeGenericError(w)
+		return
+	}
 	_ = a.sm.RenewToken(r.Context())
 	data.Flash = "Password changed. Other sessions were signed out."
 	a.render(w, "account_password", http.StatusOK, data)
@@ -105,6 +110,10 @@ func (a *App) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
-	_ = a.InvalidateUserSessions(r.Context(), uid.String())
+	if ierr := a.InvalidateUserSessions(r.Context(), uid.String()); ierr != nil {
+		log.Printf("ALERT: session invalidation failed for %s: %v", uid.String(), sanitizedErr(ierr))
+		writeGenericError(w)
+		return
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

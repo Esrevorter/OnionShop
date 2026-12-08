@@ -45,6 +45,10 @@ func GetCart(ctx context.Context, rdb *redis.Client, identity string) (Cart, err
 
 // SaveCart persists the cart to Redis with an idle TTL (7 days).
 func SaveCart(ctx context.Context, rdb *redis.Client, identity string, cart Cart) error {
+	// N-16: distinct-item cap keeps the Redis cart JSON and total arithmetic bounded.
+	if len(cart) > 64 {
+		return fmt.Errorf("server: cart exceeds 64 distinct items")
+	}
 	if rdb == nil || identity == "" {
 		return nil
 	}

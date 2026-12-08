@@ -21,7 +21,7 @@ const (
 	// image to prevent decompression-bomb style memory exhaustion. A
 	// 4096x4096 RGBA image is ~67MB; anything larger is rejected before
 	// full decode.
-	maxDecodePixels = 4096 * 4096
+	maxDecodePixels = 2048 * 2048 // N-15: ~16MB RGBA worst case per decode, not ~67MB
 )
 
 // decodeImageSized decodes an image only if its declared dimensions are within

@@ -43,18 +43,10 @@ func (a *App) registerPageRoutes(r chi.Router) {
 			if !a.requireFriction(w, r, purpose) {
 				// On friction failure, redirect back to the referring page.
 				// The page will mint a fresh CAPTCHA on the next GET.
-				ref := r.Referer()
-				if ref == "" {
-					ref = "/"
-				}
-				http.Redirect(w, r, ref, http.StatusSeeOther)
+				http.Redirect(w, r, safeLocalReferrer(r), http.StatusSeeOther)
 				return
 			}
-			ref := r.Referer()
-			if ref == "" {
-				ref = "/"
-			}
-			http.Redirect(w, r, ref, http.StatusSeeOther)
+			http.Redirect(w, r, safeLocalReferrer(r), http.StatusSeeOther)
 		}
 	}
 

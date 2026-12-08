@@ -170,7 +170,9 @@ const maxUploadBytes = 10 << 20 // 10 MiB per uploaded image file
 
 func generateRandomFilename(ext string) string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		return "" // N-14: never fall back to a deterministic zero-hex name
+	}
 	return hex.EncodeToString(b) + ext
 }
 
@@ -251,6 +253,10 @@ func handleImageUploads(r *http.Request, existingPaths string) (string, error) {
 			outExt = ".png"
 		}
 		safeName := generateRandomFilename(outExt)
+		if safeName == "" {
+			// N-14: CSPRNG failure must abort the upload, not write a predictable name.
+			return "", fmt.Errorf("could not generate a storage name")
+		}
 		destPath := filepath.Join(uploadDir, safeName)
 		dst, err := os.Create(destPath)
 		if err != nil {

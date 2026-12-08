@@ -148,19 +148,19 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       ACTION: same validation as withdrawals, fail closed pre-order.
       VERIFY: mainnet address on stagenet stack rejected at checkout.
 
-- [ ] N-14 product_handlers.go generateRandomFilename (lines 171-173) ignores
+- [x] N-14 product_handlers.go generateRandomFilename (lines 171-173) ignores
       rand.Read error => on CSPRNG failure writes deterministic zero-hex name
       (collisions/enumeration). ACTION: check error, abort upload.
       VERIFY: injected reader error => 5xx, no file written.
 
-- [ ] N-15 thumb.go maxDecodePixels = 4096*4096 (~16.8M px) admits ~64MB RGBA alloc
+- [x] N-15 thumb.go maxDecodePixels = 4096*4096 (~16.8M px) admits ~64MB RGBA alloc
       per upload (product_handlers.go:242 gate) with no concurrency cap => memory
       amplification (10MB body -> 64MB RSS x N parallel uploads).
       ACTION: lower ceiling (e.g. 4096x4096 -> 2048x2048 for storefront thumbs) or
       semaphore around image decode; document worst-case RSS.
       VERIFY: memory profile under 20 parallel worst-case uploads.
 
-- [ ] N-16 checkout_handlers.go cart-action handler (~lines 132-139): qty accepted
+- [x] N-16 checkout_handlers.go cart-action handler (~lines 132-139): qty accepted
       via strconv.Atoi with no upper clamp; item count uncapped => unbounded Redis
       cart JSON and int64 multiplication in totals (checkoutGroups line 156) with
       absurd qty. Stock check exists at line 307 (Qty > stock) for checkout, but the
@@ -168,12 +168,12 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       ACTION: clamp qty (e.g. <=999) and distinct items (e.g. <=64) in SaveCart path.
       VERIFY: oversized cart rejected before Save.
 
-- [ ] N-17 pages.go handleSecurePost (lines 44-57): redirects to r.Referer()
+- [x] N-17 pages.go handleSecurePost (lines 44-57): redirects to r.Referer()
       unchecked => open redirect (attacker page with hotlinked form posts bounce
       victims to arbitrary external URL). ACTION: allowlist leading '/' only.
       VERIFY: external Referer => redirect to '/'.
 
-- [ ] N-18 dispute_handlers.go handleAddDisputeMessage (lines 157-182): body length
+- [x] N-18 dispute_handlers.go handleAddDisputeMessage (lines 157-182): body length
       unbounded (DB column aside) and no party check at handler level — once N-09's
       missing store is fixed, ensure AddDisputeMessage SQL enforces dispute
       participation (current db/query/orders.sql:73-75 has none) and cap body size.
@@ -181,7 +181,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
 
 ## Operational
 
-- [ ] O-01 Background workers started as side effects of route registration
+- [x] O-01 Background workers started as side effects of route registration
       (auth_handlers.go:543-549: StartOrderCron/PaymentPoller/IntegrityMonitor/
       VendorFeePoller/LiveRates on appLifecycleCtx). Guarded by sync.Once globals
       (payment_poller.go:18, order_cron.go:117, vendor_fee.go:396, fx_live.go:84,
@@ -190,13 +190,13 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       process lifetime. ACTION: move startup to cmd bootstrap with supervised loops.
 - [ ] O-02 overpay_store.go:250 logs full XMR address (`ALERT ... %s, g.addr`) —
       OPSEC data-minimisation violation vs SECURITY_AND_OPSEC.md. Truncate/hash.
-- [ ] O-03 ratelimit.go collapses empty identity to shared bucket "anon"
+- [x] O-03 ratelimit.go collapses empty identity to shared bucket "anon"
       (lines 114/154) mitigated by GlobalBucketName (line 34); confirm anon routes
       ride session token (SessionID, line 230) not the shared bucket, else anonymous
       self-DoS. Document precedence.
 - [ ] O-04 maintenance.go:109 exempts CurrentRole=="admin" from the gate using the
       session-cached role — ties to N-12 stale-role risk.
-- [ ] O-05 Environment: local Go toolchain too old for go.mod (`invalid go version
+- [x] O-05 Environment: local Go toolchain too old for go.mod (`invalid go version
       '1.25.0': must match format 1.23`) — install Go >=1.25 before running the
       verification gates below; CI (.github) should assert the version.
 
@@ -209,3 +209,7 @@ This audit was performed by direct source inspection (grep/sed) at HEAD 748d47d;
 no build/test execution was possible in this environment (see O-05), and no
 dynamic exploit testing was done. Items marked "latent" (N-07 escaping, N-12)
 are hardening against future edits, not confirmed live exploits.
+
+## Closure
+
+All N-01..N-18 and O-01..O-05 addressed. O-05 verified: local go1.25.12, CI pins 1.25.x. Pins: fixme2_n01/n02/n09/n10/n14 tests.

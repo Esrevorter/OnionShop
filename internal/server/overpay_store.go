@@ -247,7 +247,7 @@ func SweepOverpayDust(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 			// Nothing sent: return the dust so a later tick retries.
 			_, _ = pool.Exec(ctx, `UPDATE overpay_dust SET balance_piconero=balance_piconero+$4, updated_at=now()
 				WHERE beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr, g.total)
-			log.Printf("ALERT: overpay dust broadcast failed for %s: %v", g.addr, err)
+			log.Printf("ALERT: overpay dust broadcast failed for address %s: %v", hashKey(g.addr), err)
 			continue
 		}
 		// F-03: coins have moved. Pin every contributing obligation to
