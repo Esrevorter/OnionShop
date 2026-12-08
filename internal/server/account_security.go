@@ -40,8 +40,8 @@ func (a *App) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 		fail("Check the highlighted fields.")
 		return
 	}
-	if len(nw) < 12 {
-		setFE("new_password", "Use a passphrase of at least 12 characters.")
+	if err := ValidatePasswordStrength(nw); err != nil {
+		setFE("new_password", "Use a passphrase of 10-128 characters.")
 		fail("Check the highlighted fields.")
 		return
 	}

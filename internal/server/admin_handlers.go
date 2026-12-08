@@ -134,8 +134,15 @@ func (a *App) handleAdminBanUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if action == "ban" {
-		if err := a.InvalidateUserSessions(ctx, targetID); err != nil {
-			log.Printf("server: admin ban session kill failed (non-fatal): %v", err)
+		// T-06: retry once; baseData re-checks status live so stale sessions stay fail-closed.
+		var kerr error
+		for attempt := 0; attempt < 2; attempt++ {
+			if kerr = a.InvalidateUserSessions(ctx, targetID); kerr == nil {
+				break
+			}
+		}
+		if kerr != nil {
+			log.Printf("ALERT: admin ban session kill failed for %s (live status check still denies): %v", targetID, kerr)
 		}
 	}
 

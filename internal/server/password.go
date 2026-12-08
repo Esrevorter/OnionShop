@@ -85,7 +85,7 @@ func decodeArgon(encoded string) (p ArgonParams, hash []byte, err error) {
 	if err != nil {
 		return ArgonParams{}, nil, errors.New("server: malformed argon2 hash field")
 	}
-	if len(salt) < 8 || len(hash) < 16 || t == 0 || m == 0 || th == 0 || k == 0 || t > 10 || m > 1<<20 || th > 16 || k > 64 {
+	if len(salt) < 8 || len(hash) < 16 || t == 0 || m == 0 || th == 0 || k == 0 || t > 10 || m > 1<<20 || th < 1 || th > 16 || k > 64 {
 		return ArgonParams{}, nil, errors.New("server: out-of-range argon2 parameters")
 	}
 	return ArgonParams{Time: uint32(t), Memory: uint32(m), Threads: uint8(th), KeyLen: uint32(k), SaltB64: parts[3]}, hash, nil

@@ -128,6 +128,14 @@ func (a *App) handlePGP2FAEnrolSubmit(w http.ResponseWriter, r *http.Request) {
 		fail("challenge failed, please try again")
 		return
 	}
+	// T-02: step-up re-authentication; a hijacked session must not enrol a factor.
+	if u, uerr := a.auth.AuthUserByID(ctx, *uid); uerr != nil || u == nil {
+		writeGenericError(w)
+		return
+	} else if okv, verr := VerifyPassword(r.FormValue("current_password"), u.PasswordHash); verr != nil || !okv {
+		fail("current password is incorrect")
+		return
+	}
 	ch := a.sm.GetString(ctx, pgp2faEnrolChallengeKey)
 	issued, _ := strconv.ParseInt(a.sm.GetString(ctx, pgp2faEnrolIssuedKey), 10, 64)
 	if ch == "" || !pgp2faChallengeFresh(issued, time.Now().Unix()) {
@@ -159,6 +167,9 @@ func (a *App) handlePGP2FAEnrolSubmit(w http.ResponseWriter, r *http.Request) {
 			log.Printf("server: backup code generation failed: %v", sanitizedErr(gerr))
 		}
 	}
+	if a.auth != nil {
+		_ = a.auth.AuditAppend(ctx, *uid, "user", "pgp2fa.enrol", "users:"+uuidString(*uid), "{}")
+	}
 	a.sm.Remove(ctx, pgp2faEnrolChallengeKey)
 	a.sm.Remove(ctx, pgp2faEnrolIssuedKey)
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
@@ -186,4 +197,49 @@ func generateBackupCodes(n int) ([]string, error) {
 		out = append(out, string(c))
 	}
 	return out, nil
+}
+
+// handleBackupCodesRegenerate replaces the backup-code set after step-up password + friction.
+// Raw codes are shown exactly once via the session; only hashes are stored (T-01).
+func (a *App) handleBackupCodesRegenerate(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	_ = r.ParseForm()
+	uid := currentUserUUID(ctx, a.sm)
+	if uid == nil {
+		writeGenericError(w)
+		return
+	}
+	if honeypotTriggered(r) || !a.requireFriction(w, r, "account") {
+		http.Redirect(w, r, "/account", http.StatusSeeOther)
+		return
+	}
+	u, err := a.auth.AuthUserByID(ctx, *uid)
+	if err != nil || u == nil {
+		writeGenericError(w)
+		return
+	}
+	if okv, verr := VerifyPassword(r.FormValue("current_password"), u.PasswordHash); verr != nil || !okv {
+		http.Error(w, "current password is incorrect", http.StatusUnauthorized)
+		return
+	}
+	codes, gerr := generateBackupCodes(8)
+	if gerr != nil {
+		writeGenericError(w)
+		return
+	}
+	pg, okp := a.auth.(*PGAuthStore)
+	if !okp {
+		writeGenericError(w)
+		return
+	}
+	if _, werr := pg.pool.Exec(ctx, `UPDATE users SET backup_codes=$2, updated_at=now() WHERE id=$1`, *uid, strings.Join(hashBackupCodes(codes), ",")); werr != nil {
+		log.Printf("ALERT: backup code regenerate write failed: %v", sanitizedErr(werr))
+		writeGenericError(w)
+		return
+	}
+	a.sm.Put(ctx, "backup_codes_show", codes)
+	if a.auth != nil {
+		_ = a.auth.AuditAppend(ctx, *uid, "user", "backup_codes.regenerate", "users:"+uuidString(*uid), "{}")
+	}
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }

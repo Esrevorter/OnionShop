@@ -71,5 +71,8 @@ func (a *App) handleAdminKillSessions(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
+	if actor := currentUserUUID(r.Context(), a.sm); actor != nil && a.auth != nil {
+		_ = a.auth.AuditAppend(r.Context(), *actor, "user", "sessions.kill", "users:"+id.String(), "{}")
+	}
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
 }

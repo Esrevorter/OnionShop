@@ -583,6 +583,7 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 	r.Method(http.MethodPost, "/account/phrase", accountMW(http.HandlerFunc(a.handlePhraseSubmit)))
 	r.Method(http.MethodPost, "/account/pgp", accountMW(http.HandlerFunc(a.handlePGPUpload)))
 	r.Method(http.MethodPost, "/account/pgp/clear", accountMW(http.HandlerFunc(a.handlePGPClear)))
+	r.Method(http.MethodPost, "/account/2fa/backup-codes/regenerate", accountMW(http.HandlerFunc(a.handleBackupCodesRegenerate)))
 
 	r.Get("/pgp", a.handlePGPToolPage)
 	a.registerVendorRoutes(r)
@@ -1023,8 +1024,12 @@ func (a *App) handleAccount(w http.ResponseWriter, r *http.Request) {
 		if u, uerr := a.auth.AuthUserByID(r.Context(), *uid); uerr == nil && u != nil {
 			data.TOTPEnabled = u.TOTPEnabled
 			data.PGP2FAEnabled = u.PGP2FAEnabled
-			if u.BackupCodes != "" {
-				data.BackupCodes = strings.Split(u.BackupCodes, ",")
+			// T-01: raw codes shown exactly once (Pop clears the session copy); the stored column
+			// holds hashes and must never be rendered as usable codes.
+			if raw, okc := a.sm.Pop(r.Context(), "backup_codes_show").([]string); okc && len(raw) > 0 {
+				data.BackupCodes = raw
+			} else if u.BackupCodes != "" {
+				data.BackupCodes = []string{fmt.Sprintf("%d backup codes outstanding (displayed once at enrolment)", len(strings.Split(u.BackupCodes, ",")))}
 			}
 		}
 	}

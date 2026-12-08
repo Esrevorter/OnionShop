@@ -8,7 +8,7 @@ origin/main before ticking; push only on green.
 
 ## P0 — secrets / account takeover
 
-- [ ] T-01 internal/server/auth_handlers.go handleAccount + pgp_2fa_handlers.go
+- [x] T-01 internal/server/auth_handlers.go handleAccount + pgp_2fa_handlers.go
       handlePGP2FAEnrolSubmit: handleAccount renders `strings.Split(u.BackupCodes, ",")` — the
       column stores SHA-256 HASHES, so users see unusable hashes as "backup codes". The RAW codes
       are put in session key "backup_codes_show" at enrolment and NO code reads or clears that
@@ -20,7 +20,7 @@ origin/main before ticking; push only on green.
       VERIFY: fixme3_t01_test.go — enrol => account shows raw codes once; second GET shows none;
       session blob no longer contains the key; redemption with a shown code succeeds once.
 
-- [ ] T-02 internal/server/pgp_2fa_handlers.go handlePGP2FAEnrolSubmit (and /account/pgp/clear,
+- [x] T-02 internal/server/pgp_2fa_handlers.go handlePGP2FAEnrolSubmit (and /account/pgp/clear,
       implementation pending fetch): enrolment requires only live session + friction; no
       current-password step-up (contrast handlePasswordChange / handleAccountDelete). A hijacked
       session can upload a key and enable 2FA, locking the owner out.
@@ -31,25 +31,25 @@ origin/main before ticking; push only on green.
 
 ## P1 — hardening / consistency
 
-- [ ] T-03 internal/server/account_security.go handlePasswordChange: only `len(nw) < 12` checked;
+- [x] T-03 internal/server/account_security.go handlePasswordChange: only `len(nw) < 12` checked;
       register enforces 10-128 via ValidatePasswordStrength. Unbounded new_password feeds
       argon2id (64MiB, t=3) per request => CPU/memory amplification on a session-held endpoint.
       ACTION: reuse ValidatePasswordStrength(nw); keep confirm equality check.
       VERIFY: fixme3_t03_test.go — 1MB password rejected before hashing (MemStats delta bounded).
 
-- [ ] T-04 internal/server/admin_session_handlers.go handleAdminKillSessions: UUID + honeypot
+- [x] T-04 internal/server/admin_session_handlers.go handleAdminKillSessions: UUID + honeypot
       only; no AuditAppend and no friction, unlike ban/role paths. Privileged destructive action
       without an audit trail.
       ACTION: AuditAppend(actor, "user", "sessions.kill", "users:"+id, "{}") after success;
       add requireFriction(w, r, "admin") or at least honeypot+CSRF (already global) consistently.
       VERIFY: fixme3_t04_test.go — kill writes an audit row; failure path writes none.
 
-- [ ] T-05 internal/server/password.go decodeArgon: `th` scanned as int; negative values pass
+- [x] T-05 internal/server/password.go decodeArgon: `th` scanned as int; negative values pass
       `th == 0` / `th > 16` and uint8(th) wraps (-1 -> 255 threads) from a mutated record.
       ACTION: reject th < 1 in the bounds condition.
       VERIFY: fixme3_t05_test.go — record with t=3,m=65536,p=-1,k=32 fails closed.
 
-- [ ] T-06 internal/server/admin_handlers.go handleAdminBanUser: session-kill failure logged
+- [x] T-06 internal/server/admin_handlers.go handleAdminBanUser: session-kill failure logged
       non-fatal. Mitigated: baseData re-checks status live, so stale sessions are fail-closed.
       ACTION: retry invalidation once and log ALERT (keep non-fatal); document the mitigation.
       VERIFY: fixme3_t06_test.go — ban with failing invalidator still denies privileged requests.
@@ -64,7 +64,7 @@ origin/main before ticking; push only on green.
       this largely theoretical on a single onion origin.
       ACTION: rotate CSRFKey inside RotateOnAuth; re-mint on next GET.
       VERIFY: pin test — post-login CSRF token differs from pre-login.
-- [ ] T-09 Password-change floor 12 vs register floor 10: divergent policy strings.
+- [x] T-09 Password-change floor 12 vs register floor 10: divergent policy strings.
       ACTION: single source of truth (ValidatePasswordStrength) with per-context message.
       VERIFY: pin test — both paths call the same validator.
 - [ ] T-10 internal/server/account_security.go handleAccountDelete: username rewrite
