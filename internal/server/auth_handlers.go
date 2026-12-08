@@ -1171,13 +1171,21 @@ func (a *App) handle2FALoginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	backupOK := false
+	if bc := strings.TrimSpace(r.FormValue("backup_code")); bc != "" {
+		if !consumeBackupCode(ctx, a.auth, user, bc) {
+			fail("that backup code is not valid or was already used")
+			return
+		}
+		backupOK = true
+	}
 	ch := a.sm.GetString(ctx, pgp2faLoginChallengeKey)
 	issued, _ := strconv.ParseInt(a.sm.GetString(ctx, pgp2faLoginIssuedKey), 10, 64)
-	if ch == "" || !pgp2faChallengeFresh(issued, time.Now().Unix()) {
+	if !backupOK && (ch == "" || !pgp2faChallengeFresh(issued, time.Now().Unix())) {
 		fail("this challenge expired; load the page again for a fresh one")
 		return
 	}
-	if !verifyPGPResponse(ch, r.FormValue("pgp_response")) {
+	if !backupOK && !verifyPGPResponse(ch, r.FormValue("pgp_response")) {
 		fail("that is not the decrypted challenge; decrypt the block with your private key and paste the whole line")
 		return
 	}

@@ -775,3 +775,85 @@ func (s *PGCatalogStore) VendorGetByUser(ctx context.Context, userID pgtype.UUID
 	}
 	return &v, nil
 }
+
+// N-09: PGCatalogStore is the concrete store wired in cmd/onionshop; without these methods the
+// DisputeStore type assertions in the dispute handlers fail and disputes can never be settled.
+var _ DisputeStore = (*PGCatalogStore)(nil)
+
+const disputeCols = `id, order_id, opened_by, reason, resolution, resolved_by, resolved_at, created_at`
+
+func scanDispute(row pgx.Row) (*DisputeRecord, error) {
+	var d DisputeRecord
+	if err := row.Scan(&d.ID, &d.OrderID, &d.OpenedBy, &d.Reason, &d.Resolution, &d.ResolvedBy, &d.ResolvedAt, &d.CreatedAt); err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+func (s *PGCatalogStore) CreateDispute(ctx context.Context, orderID, openedBy pgtype.UUID, reason string) (*DisputeRecord, error) {
+	return scanDispute(s.pool.QueryRow(ctx, `INSERT INTO disputes (order_id, opened_by, reason) VALUES ($1,$2,$3) RETURNING `+disputeCols, orderID, openedBy, reason))
+}
+
+func (s *PGCatalogStore) GetDispute(ctx context.Context, disputeID pgtype.UUID) (*DisputeRecord, error) {
+	return scanDispute(s.pool.QueryRow(ctx, `SELECT `+disputeCols+` FROM disputes WHERE id=$1`, disputeID))
+}
+
+func (s *PGCatalogStore) ListDisputesByOrder(ctx context.Context, orderID pgtype.UUID) ([]DisputeRecord, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+disputeCols+` FROM disputes WHERE order_id=$1 ORDER BY created_at`, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DisputeRecord
+	for rows.Next() {
+		var d DisputeRecord
+		if err := rows.Scan(&d.ID, &d.OrderID, &d.OpenedBy, &d.Reason, &d.Resolution, &d.ResolvedBy, &d.ResolvedAt, &d.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// N-18: participation enforced in SQL, not just the handler.
+func (s *PGCatalogStore) AddDisputeMessage(ctx context.Context, disputeID, authorID pgtype.UUID, body string) error {
+	tag, err := s.pool.Exec(ctx, `INSERT INTO dispute_messages (dispute_id, author_id, body)
+		SELECT $1,$2,$3 WHERE EXISTS (
+			SELECT 1 FROM disputes d JOIN orders o ON o.id=d.order_id JOIN vendors v ON v.id=o.vendor_id
+			WHERE d.id=$1 AND (d.opened_by=$2 OR o.customer_id=$2 OR v.user_id=$2))`, disputeID, authorID, body)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("server: not a party to this dispute")
+	}
+	return nil
+}
+
+func (s *PGCatalogStore) ListDisputeMessages(ctx context.Context, disputeID pgtype.UUID) ([]DisputeMessageRecord, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, dispute_id, author_id, body, created_at FROM dispute_messages WHERE dispute_id=$1 ORDER BY created_at`, disputeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DisputeMessageRecord
+	for rows.Next() {
+		var m DisputeMessageRecord
+		if err := rows.Scan(&m.ID, &m.DisputeID, &m.AuthorID, &m.Body, &m.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func (s *PGCatalogStore) ResolveDispute(ctx context.Context, disputeID, resolvedBy pgtype.UUID, resolution string) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE disputes SET resolution=$2, resolved_by=$3, resolved_at=now() WHERE id=$1 AND resolved_at IS NULL`, disputeID, resolution, resolvedBy)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("server: dispute already resolved")
+	}
+	return nil
+}

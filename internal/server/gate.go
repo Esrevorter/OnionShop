@@ -5,10 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"html/template"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,12 +27,17 @@ const (
 	gateSessionKey = "gate_ok"
 )
 
+var gateDevKeyWarn sync.Once
+
 func gateEnabled() bool { return os.Getenv("ONION_GATE") == "1" }
 
 func gateKey() []byte {
 	if k := os.Getenv("SESSION_HASH_KEY"); k != "" {
 		return []byte(k)
 	}
+	gateDevKeyWarn.Do(func() {
+		log.Printf("ALERT: SESSION_HASH_KEY unset; gate passes use the development key and are forgeable")
+	})
 	return []byte("onionshop-gate-development-key")
 }
 
@@ -126,7 +134,7 @@ func (a *App) renderGate(w http.ResponseWriter, r *http.Request, notice string) 
 	}
 	noticeHTML := ""
 	if notice != "" {
-		noticeHTML = `<p class="gate-notice" role="status">` + notice + `</p>`
+		noticeHTML = `<p class="gate-notice" role="status">` + template.HTMLEscapeString(notice) + `</p>`
 	}
 	page := gatePage
 	page = strings.ReplaceAll(page, "__TOKEN__", tok)

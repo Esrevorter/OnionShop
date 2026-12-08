@@ -69,7 +69,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
 
 ## P1 — Auth surface / fail-open
 
-- [ ] N-06 internal/server/auth_handlers.go consumeBackupCode (line 1219) has ZERO
+- [x] N-06 internal/server/auth_handlers.go consumeBackupCode (line 1219) has ZERO
       production callers (grep across repo: definition + comment only). Backup codes
       are enrolled/hashed but never accepted at login => PGP-key loss = permanent
       lockout, contradicting the F-14 recovery claim in comments/SECURITY_AND_OPSEC.
@@ -77,7 +77,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       single-use consumption + audit event.
       VERIFY: enrol => redeem => session minted; reuse rejected.
 
-- [ ] N-07 internal/server/gate.go gateKey() (lines 29-33) falls back to hardcoded
+- [x] N-07 internal/server/gate.go gateKey() (lines 29-33) falls back to hardcoded
       "onionshop-gate-development-key". Mitigated for production by router.go:141-142
       (boot refuses APP_ENV=production without SESSION_HASH_KEY) — but non-production
       internet-exposed instances still forge passes. renderGate (lines 119-135)
@@ -87,7 +87,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       loudly whenever env key absent regardless of APP_ENV.
       VERIFY: unit test asserts escaping; boot matrix test.
 
-- [ ] N-08 internal/server/password.go decodeArgon (lines 70-91): bounds check is
+- [x] N-08 internal/server/password.go decodeArgon (lines 70-91): bounds check is
       only `t==0||m==0||th==0||k==0` plus salt/hash lengths. VerifyPassword then runs
       argon2.IDKey with DB-supplied p.Memory/p.Time verbatim => a compromised/mutated
       hash record (e.g. m=100_000_000 KiB) causes memory-exhaustion DoS on every login
@@ -97,7 +97,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       VERIFY: oversized-param record fails closed without large allocation
       (runtime.MemStats assertion).
 
-- [ ] N-09 CRITICAL WIRING BUG (also operational): internal/server/dispute_handlers.go
+- [x] N-09 CRITICAL WIRING BUG (also operational): internal/server/dispute_handlers.go
       type-asserts a.vendor.(DisputeStore) (lines 77/109/174/198), but the concrete
       store wired in cmd/onionshop/main.go:184/209 is server.NewPGCatalogStore(pool),
       whose method set (catalog_store.go:241+) contains NO AddDisputeMessage /
