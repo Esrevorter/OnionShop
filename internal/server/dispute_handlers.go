@@ -207,8 +207,18 @@ func (a *App) handleResolveDispute(w http.ResponseWriter, r *http.Request) {
 	}
 	var oid, vid pgtype.UUID
 	var pico int64
-	if err := pool.QueryRow(ctx, `SELECT o.id, o.vendor_id, o.xmr_amount_piconero FROM disputes d JOIN orders o ON o.id=d.order_id WHERE d.id=$1`, did).Scan(&oid, &vid, &pico); err != nil {
+	var ostatus, ores string
+	if err := pool.QueryRow(ctx, `SELECT o.id, o.vendor_id, o.xmr_amount_piconero, o.status, COALESCE(d.resolution,'') FROM disputes d JOIN orders o ON o.id=d.order_id WHERE d.id=$1`, did).Scan(&oid, &vid, &pico, &ostatus, &ores); err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	// N-03: refuse duplicate resolution and terminal orders BEFORE any money moves.
+	if ores != "" {
+		http.Error(w, "dispute already resolved", http.StatusConflict)
+		return
+	}
+	if ostatus != "in_escrow" && ostatus != "shipped" && ostatus != "disputed" {
+		http.Error(w, "order is not in a settleable state", http.StatusConflict)
 		return
 	}
 	// Settle the money BEFORE recording the resolution: notifyOrderEvent only
@@ -219,9 +229,11 @@ func (a *App) handleResolveDispute(w http.ResponseWriter, r *http.Request) {
 			writeGenericError(w)
 			return
 		}
-		if _, err := pool.Exec(ctx, `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1`, oid); err != nil {
+		if tag, err := pool.Exec(ctx, `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1 AND status IN ('in_escrow','shipped','disputed')`, oid); err != nil {
 			writeGenericError(w)
 			return
+		} else if tag.RowsAffected() != 1 {
+			log.Printf("ALERT: dispute refund settled but order %s state changed concurrently; RECONCILE", uuidString(oid))
 		}
 	} else {
 		if err := PostEscrowRelease(ctx, pool, vid, oid, pico); err != nil {
@@ -229,13 +241,22 @@ func (a *App) handleResolveDispute(w http.ResponseWriter, r *http.Request) {
 			writeGenericError(w)
 			return
 		}
-		if _, err := pool.Exec(ctx, `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1`, oid); err != nil {
+		if tag, err := pool.Exec(ctx, `UPDATE orders SET status='released', released_at=now(), updated_at=now() WHERE id=$1 AND status IN ('in_escrow','shipped','disputed')`, oid); err != nil {
 			writeGenericError(w)
 			return
+		} else if tag.RowsAffected() != 1 {
+			log.Printf("ALERT: dispute release settled but order %s state changed concurrently; RECONCILE", uuidString(oid))
 		}
 		_ = notifyOrderEvent(ctx, pool, oid, "released", "Dispute resolved in the vendor's favour.")
 	}
-	if err := ds.ResolveDispute(ctx, did, *uid, resolution); err != nil {
+	var rerr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if rerr = ds.ResolveDispute(ctx, did, *uid, resolution); rerr == nil {
+			break
+		}
+	}
+	if rerr != nil {
+		log.Printf("ALERT: dispute %s money settled but resolution record failed; RECONCILE: %v", uuidString(did), rerr)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

@@ -226,7 +226,9 @@ func (a *App) handleOrderCancel(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
-	if _, err := pool.Exec(r.Context(), `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1 AND status='in_escrow'`, id); err != nil {
+	moneyCtx, moneyCancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer moneyCancel()
+	if _, err := pool.Exec(moneyCtx, `UPDATE orders SET status='refunded', updated_at=now() WHERE id=$1 AND status='in_escrow'`, id); err != nil {
 		writeGenericError(w)
 		return
 	}

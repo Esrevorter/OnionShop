@@ -17,7 +17,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       VERIFY: fixme2_n01_test.go — inject CreatePaymentAddress failure => zero live
       orders, stock unchanged.
 
-- [ ] N-02 internal/server/order_actions.go handleOrderCancel (~lines 223-231):
+- [x] N-02 internal/server/order_actions.go handleOrderCancel (~lines 223-231):
       refundOrder internally uses moneyCtx (order_notifications.go:112-121) but the
       follow-up `UPDATE orders SET status='refunded' ... AND status='in_escrow'` runs
       on r.Context(). Client disconnect after broadcast+ledger => money refunded,
@@ -27,7 +27,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       ACTION: use a moneyCtx (context.Background()+timeout) for the status UPDATE.
       VERIFY: cancelled request ctx after refund => order reaches 'refunded'.
 
-- [ ] N-03 internal/server/dispute_handlers.go handleResolveDispute (~lines 214-241):
+- [x] N-03 internal/server/dispute_handlers.go handleResolveDispute (~lines 214-241):
       settle-then-record is non-atomic and unguarded:
       (a) `UPDATE orders SET status='refunded'/'released' WHERE id=$1` has NO
           `AND status IN (...)` guard (contrast order_actions.go:181 which guards
