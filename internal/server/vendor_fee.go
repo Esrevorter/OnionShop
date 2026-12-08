@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -12,34 +13,70 @@ import (
 	"os"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ---- store ----
 
-// platformFeeBPS reads the per-sale commission in basis points (100 = 1%).
-func platformFeeBPS(ctx context.Context, pool *pgxpool.Pool) int64 {
-	var v string
-	_ = pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='platform_fee_bps'`).Scan(&v)
-	n, _ := strconv.ParseInt(v, 10, 64)
-	if n < 0 {
-		return 0
-	}
-	if n > 2000 {
-		return 2000
-	}
-	return n
+// settingMissingOK reports whether a Scan error is the benign "row not found"
+// case (setting never written => zero/disabled) as opposed to a real DB or
+// parse failure, which must fail closed.
+func settingMissingOK(err error) bool {
+	return errors.Is(err, pgx.ErrNoRows)
 }
 
-func vendorFeeCents(ctx context.Context, pool *pgxpool.Pool) int64 {
+// platformFeeBPS reads the per-sale commission in basis points (100 = 1%).
+// On a genuine read/parse error it returns an error; callers must fail closed.
+// A missing settings row is treated as 0 (fee disabled), matching the seeded
+// default semantics.
+func platformFeeBPS(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 	var v string
-	_ = pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='vendor_fee_usd_cents'`).Scan(&v)
-	n, _ := strconv.ParseInt(v, 10, 64)
-	if n < 0 {
-		return 0
+	err := pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='platform_fee_bps'`).Scan(&v)
+	if err != nil {
+		if settingMissingOK(err) {
+			return 0, nil
+		}
+		log.Printf("ALERT platformFeeBPS: settings read failed: %v", err)
+		return 0, err
 	}
-	return n
+	n, perr := strconv.ParseInt(v, 10, 64)
+	if perr != nil {
+		log.Printf("ALERT platformFeeBPS: unparseable value %q: %v", v, perr)
+		return 0, fmt.Errorf("platform_fee_bps: %w", perr)
+	}
+	if n < 0 {
+		return 0, nil
+	}
+	if n > 2000 {
+		return 2000, nil
+	}
+	return n, nil
+}
+
+// vendorFeeCents reads the one-time vendor listing fee in USD cents.
+// Missing row => 0 (disabled). Real read/parse errors return an error so the
+// fee gate fails closed instead of silently treating the fee as disabled.
+func vendorFeeCents(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	var v string
+	err := pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='vendor_fee_usd_cents'`).Scan(&v)
+	if err != nil {
+		if settingMissingOK(err) {
+			return 0, nil
+		}
+		log.Printf("ALERT vendorFeeCents: settings read failed: %v", err)
+		return 0, err
+	}
+	n, perr := strconv.ParseInt(v, 10, 64)
+	if perr != nil {
+		log.Printf("ALERT vendorFeeCents: unparseable value %q: %v", v, perr)
+		return 0, fmt.Errorf("vendor_fee_usd_cents: %w", perr)
+	}
+	if n < 0 {
+		return 0, nil
+	}
+	return n, nil
 }
 
 func vendorFeePaidInfo(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID) (bool, string) {
@@ -75,9 +112,16 @@ func vendorFeeActive(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UU
 	return &f
 }
 
-// vendorFeeSettled is the hard gate: fee disabled (0) or paid.
+// vendorFeeSettled is the hard gate: fee disabled (0) or paid. If the fee
+// setting itself cannot be read, the gate FAILS CLOSED (returns false): we
+// refuse listing rather than silently treating an unreadable fee as disabled.
 func vendorFeeSettled(ctx context.Context, pool *pgxpool.Pool, vendorID pgtype.UUID) bool {
-	if vendorFeeCents(ctx, pool) <= 0 {
+	cents, err := vendorFeeCents(ctx, pool)
+	if err != nil {
+		log.Printf("ALERT vendorFeeSettled: fee setting unreadable, refusing: %v", err)
+		return false
+	}
+	if cents <= 0 {
 		return true
 	}
 	paid, _ := vendorFeePaidInfo(ctx, pool, vendorID)
@@ -140,7 +184,17 @@ func (a *App) handleVendorFeeGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := VendorFeeData{AuthData: a.baseData(r)}
-	data.FeeCents = vendorFeeCents(ctx, pool)
+	feeCents, ferr := vendorFeeCents(ctx, pool)
+	if ferr != nil {
+		// Fee setting unreadable: render with the error state rather than
+		// claiming "fee disabled" (fail closed on truthfulness; the listing
+		// gate in vendorRow independently refuses while this persists).
+		log.Printf("WARN handleVendorFeeGet: fee setting unreadable: %v", ferr)
+		data.FeeCents = -1
+		a.renderAs(w, "vendor_fee", http.StatusOK, data)
+		return
+	}
+	data.FeeCents = feeCents
 	if data.FeeCents <= 0 {
 		data.FeeZero = true
 	} else if paid, tx := vendorFeePaidInfo(ctx, pool, vid); paid {
@@ -172,7 +226,13 @@ func (a *App) handleVendorFeePost(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/vendor/apply", http.StatusSeeOther)
 		return
 	}
-	cents := vendorFeeCents(ctx, pool)
+	cents, cerr := vendorFeeCents(ctx, pool)
+	if cerr != nil {
+		// Fail closed: cannot invoice when the fee setting is unreadable.
+		log.Printf("ALERT handleVendorFeePost: fee setting unreadable: %v", cerr)
+		writeGenericError(w)
+		return
+	}
 	if cents <= 0 {
 		http.Redirect(w, r, "/vendor/fee", http.StatusSeeOther)
 		return
@@ -183,6 +243,13 @@ func (a *App) handleVendorFeePost(w http.ResponseWriter, r *http.Request) {
 	}
 	if vendorFeeActive(ctx, pool, vid) != nil {
 		http.Redirect(w, r, "/vendor/fee", http.StatusSeeOther)
+		return
+	}
+	// F-10: in production the fee invoice must be priced from the live oracle;
+	// nil oracle would fall back to the static $150 default — refuse instead.
+	if os.Getenv("APP_ENV") == "production" && ratesOracle == nil {
+		log.Printf("ALERT server: vendor fee invoice refused, exchange-rate oracle not wired in production")
+		writeGenericError(w)
 		return
 	}
 	if os.Getenv("APP_ENV") == "production" && ratesOracle != nil {
@@ -248,11 +315,18 @@ func (a *App) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
-	cents := vendorFeeCents(ctx, pool)
+	cents, cerr := vendorFeeCents(ctx, pool)
+	bps, berr := platformFeeBPS(ctx, pool)
+	if cerr != nil {
+		log.Printf("WARN handleAdminSettings: fee setting unreadable: %v", cerr)
+	}
+	if berr != nil {
+		log.Printf("WARN handleAdminSettings: bps setting unreadable: %v", berr)
+	}
 	data := AdminSettingsData{
 		AuthData:   a.baseData(r),
 		FeeUSD:     fmt.Sprintf("%d.%02d", cents/100, cents%100),
-		FeePercent: fmt.Sprintf("%d.%02d", platformFeeBPS(ctx, pool)/100, platformFeeBPS(ctx, pool)%100),
+		FeePercent: fmt.Sprintf("%d.%02d", bps/100, bps%100),
 	}
 	if r.URL.Query().Get("saved") == "1" {
 		data.Flash = "Vendor fee updated."
@@ -376,6 +450,12 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 	}
 	for _, p := range pending {
 		paid, tx, err := provider.CheckPayment(ctx, p.id, p.addr, p.pico)
+		if err == nil && paid && tx == "" {
+			// F-15: never mark paid without a verifiable tx hash; fall through to
+			// the ObservedAmount path (which guards on tx2 != "") and log.
+			log.Printf("WARN server: vendor fee CheckPayment paid with empty tx for payment %s; ignoring", uuidString(p.id))
+			continue
+		}
 		if err != nil || !paid {
 			amt, tx2, conf, found, oerr := provider.ObservedAmount(ctx, p.id, p.addr)
 			if oerr != nil || !found || amt < p.pico || conf < confReq {
