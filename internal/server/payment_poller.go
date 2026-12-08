@@ -129,6 +129,10 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 			continue
 		}
 		if amt > order.pico {
+			// N-05: no flag/notification about coins that may never confirm.
+			if conf < confReq {
+				continue
+			}
 			if _, err := pool.Exec(ctx, `UPDATE orders SET payment_flag='over', observed_piconero=$1 WHERE id=$2`, amt, order.id); err != nil {
 				log.Printf("server: order state write failed: %v", err)
 			}
@@ -139,6 +143,10 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 			continue
 		}
 		if amt < order.pico {
+			// N-05: no flag/notification about coins that may never confirm.
+			if conf < confReq {
+				continue
+			}
 			if _, err := pool.Exec(ctx, `UPDATE orders SET payment_flag='under', observed_piconero=$1 WHERE id=$2`, amt, order.id); err != nil {
 				log.Printf("server: order state write failed: %v", err)
 			}

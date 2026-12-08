@@ -247,6 +247,25 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 		// branch then reverts the claim to 'approved' and a second review would
 		// broadcast a duplicate payout. Post-send failure handling (never revert)
 		// stays exactly as before.
+		// N-04: re-check availability UNDER the serialised claim; a dispute refund or fee
+		// debit between approval and payout must refuse the send, not overdraw the ledger.
+		var reservedNow int64
+		if rerr := pool.QueryRow(moneyCtx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals WHERE vendor_id=$1 AND status IN ('requested','approved') AND id <> $2`, wr.VendorID, wid).Scan(&reservedNow); rerr != nil {
+			log.Printf("ALERT withdrawal: availability re-check failed for %s: %v", uuidString(wid), sanitizedErr(rerr))
+			if _, rerr2 := pool.Exec(moneyCtx, `UPDATE withdrawals SET status='approved', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 AND status='paid'`, wid); rerr2 != nil {
+				log.Printf("server: withdrawal claim revert failed for %s: %v", uuidString(wid), rerr2)
+			}
+			writeGenericError(w)
+			return
+		}
+		if avail := VendorBalancePiconero(moneyCtx, pool, wr.VendorID) - reservedNow; wr.AmountPiconero > avail {
+			log.Printf("ALERT withdrawal: payout refused for %s, amount %d exceeds available %d", uuidString(wid), wr.AmountPiconero, avail)
+			if _, rerr2 := pool.Exec(moneyCtx, `UPDATE withdrawals SET status='approved', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 AND status='paid'`, wid); rerr2 != nil {
+				log.Printf("server: withdrawal claim revert failed for %s: %v", uuidString(wid), rerr2)
+			}
+			http.Error(w, "vendor balance no longer covers this payout", http.StatusConflict)
+			return
+		}
 		txh, serr := NewMoneroProvider().SendTransaction(moneyCtx, wr.XmrAddress, wr.AmountPiconero)
 		if serr != nil {
 			// Nothing left the wallet: release the claim so it can be retried.

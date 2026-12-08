@@ -5,7 +5,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
 
 ## P0 — Money integrity / state machine
 
-- [ ] N-01 internal/server/checkout_handlers.go handleCheckoutSubmit (~lines 384-490):
+- [x] N-01 internal/server/checkout_handlers.go handleCheckoutSubmit (~lines 384-490):
       three failure paths return WITHOUT rollbackCheckout after stock was decremented:
       (a) order-total lookup error (~line 442), (b) provider.CreatePaymentAddress error
       (~line 466), (c) final UPDATE orders SET ... status='awaiting_payment' error
@@ -45,7 +45,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       VERIFY: fixme2_n03_test.go — resolve on 'released' order refused; forced
       ResolveDispute error => no ledger legs; duplicate POST => single payout.
 
-- [ ] N-04 internal/server/withdrawal_handlers.go handleAdminReviewWithdrawal
+- [x] N-04 internal/server/withdrawal_handlers.go handleAdminReviewWithdrawal
       (~lines 228-245): balance available-check happens only at submit (line 118).
       At claim ('paid') time there is NO re-check of VendorBalancePiconero minus
       reserved vs wr.AmountPiconero before SendTransaction. A dispute refund or fee
@@ -56,7 +56,7 @@ Format per FIXME.md: FINDING -> ACTION -> VERIFY.
       (revert claim to 'approved') with ALERT log on shortfall.
       VERIFY: drain vendor balance post-approval => payout refused, status 'approved'.
 
-- [ ] N-05 internal/server/payment_poller.go pollPayments (~lines 131-146):
+- [x] N-05 internal/server/payment_poller.go pollPayments (~lines 131-146):
       the amt>expected and amt<expected branches write payment_flag and notify BEFORE
       the `if conf < confReq { continue }` gate (line 148) — buyer/vendor get
       overpaid/underpaid messages about 0-confirmation coins that may never confirm;

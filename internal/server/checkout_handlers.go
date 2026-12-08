@@ -440,6 +440,7 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		if err := pool.QueryRow(ctx, `SELECT vendor_id, total_usd_cents FROM orders WHERE id=$1`, orderID).
 			Scan(&vendorUUID, &orderItemsTotal); err != nil {
 			log.Printf("server: order total lookup failed: %v", sanitizedErr(err))
+			rollbackCheckout(ctx, pool, checkoutRef, decremented)
 			fail("Failed to finalize order totals.")
 			return
 		}
@@ -464,6 +465,7 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		addr, pid, err := provider.CreatePaymentAddress(ctx, orderID)
 		if err != nil {
 			log.Printf("server: failed to create XMR address for order %s: %v", uuidString(orderID), err)
+			rollbackCheckout(ctx, pool, checkoutRef, decremented)
 			fail("Failed to generate payment address.")
 			return
 		}
@@ -474,6 +476,7 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 			WHERE id=$7
 		`, newTotal, choice.OptionID, choice.Cents, addr, pid, xmrAmount, orderID, refundAddr, cipher); err != nil {
 			log.Printf("server: failed to update order %s: %v", uuidString(orderID), err)
+			rollbackCheckout(ctx, pool, checkoutRef, decremented)
 			fail("Failed to save payment details.")
 			return
 		}
