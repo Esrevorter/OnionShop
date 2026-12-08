@@ -818,10 +818,7 @@ func isUniqueViolation(err error) bool {
 }
 
 func (a *App) handleLoginForm(w http.ResponseWriter, r *http.Request) {
-	// F-13: no token rotation on GET /login. Rotating here invalidated the CSRF
-	// token of every other open login tab (last page load won). Rotation still
-	// happens at step-1 POST and at auth success (RotateOnAuth), which is where
-	// fixation actually matters.
+	_ = a.sm.RenewToken(r.Context()) // rotate immediately at step 1 (fixation window)
 	ctx := r.Context()
 	if CurrentUserID(ctx, a.sm) != "" {
 		http.Redirect(w, r, "/account", http.StatusSeeOther)
