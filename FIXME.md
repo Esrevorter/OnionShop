@@ -166,3 +166,7 @@ New: F-23 accumulate gated on gross conf; F-24 admin approve cannot resurrect mo
 rows (double-pay hole); F-25 config writes logged; F-26 nonce CSPRNG fail-closed; F-27 challenge
 writes logged; F-28/29 maintenanceLoop lifecycle+once; F-30 monitor query logged. Pinned by
 TestFixmeBatch3Pins; fresh-clone gate + rehearsal green.
+
+## F-31 (final coverage gap)
+
+refundOrder: prior-refund scan fail-closed; ledger-legs fallback proves a prior send when the refund_tx write failed; refund_tx write retried with ALERT. order_splitting verified sound (single tx). Pinned by TestFixmeF31Pins; fresh-clone gate + rehearsal green. All FIXME items closed.

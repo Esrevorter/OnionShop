@@ -124,7 +124,20 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	}
 	// Already broadcast? Never pay twice; just ensure the ledger legs exist.
 	var prior string
-	_ = pool.QueryRow(ctx, `SELECT COALESCE(refund_tx,'') FROM orders WHERE id=$1`, orderID).Scan(&prior)
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(refund_tx,'') FROM orders WHERE id=$1`, orderID).Scan(&prior); err != nil {
+		return fmt.Errorf("refund idempotency lookup failed for order %s: %w", uuidString(orderID), err)
+	}
+	if prior == "" {
+		// F-31: the refund_tx write can fail after a broadcast; the ledger legs are the
+		// durable proof a refund already left the wallet. Never re-send on that hole.
+		var legs int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM ledger_entries WHERE idempotency_key='refund:'||cast($1 as text)`, orderID).Scan(&legs); err != nil {
+			return fmt.Errorf("refund ledger probe failed for order %s: %w", uuidString(orderID), err)
+		}
+		if legs > 0 {
+			prior = "ledger"
+		}
+	}
 	if prior != "" {
 		if err := PostEscrowRefund(moneyCtx, pool, orderID, pico); err != nil {
 			return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
@@ -140,8 +153,12 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	if err != nil {
 		return fmt.Errorf("refund broadcast failed for order %s: %w", uuidString(orderID), err)
 	}
-	if _, err := pool.Exec(moneyCtx, `UPDATE orders SET refund_tx=$1 WHERE id=$2`, tx, orderID); err != nil {
-		log.Printf("server: refund tx record failed for order %s: %v", uuidString(orderID), err)
+	for attempt := 0; attempt < 3; attempt++ {
+		if _, err := pool.Exec(moneyCtx, `UPDATE orders SET refund_tx=$1 WHERE id=$2`, tx, orderID); err == nil {
+			break
+		} else if attempt == 2 {
+			log.Printf("ALERT: refund tx %s broadcast for order %s but refund_tx record failed; ledger legs guard re-send: %v", tx, uuidString(orderID), err)
+		}
 	}
 	if err := PostEscrowRefund(moneyCtx, pool, orderID, pico); err != nil {
 		return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
