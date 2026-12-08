@@ -75,7 +75,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       writes it, so `COALESCE(paid_at, created_at)` measures no-ship from creation.
       ACTION: add `paid_at=now()` to the confirmed-payment UPDATE.
       VERIFY: pin test: paid order has paid_at set; cron window uses it.
-- [ ] F-12 `auth_handlers.go` (~542-548): pollers/cron start on `context.Background()` inside
+- [x] F-12 `auth_handlers.go` (~542-548): pollers/cron start on `context.Background()` inside
       route registration; not coupled to `Serve` shutdown.
       ACTION: start them from cmd bootstrap with the process ctx (or an App lifecycle ctx
       cancelled on shutdown); keep the sync.Once guards.
@@ -93,18 +93,18 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       ObservedAmount branch guards `tx2 == ""`).
       ACTION: guard `tx == ""` in the CheckPayment-paid branch too (skip + log).
       VERIFY: pin test: paid-with-empty-tx never marks paid.
-- [ ] F-16 `auth_handlers.go` `baseData`: 5-7 sequential queries per request (pool-exhaustion
+- [x] F-16 `auth_handlers.go` `baseData`: 5-7 sequential queries per request (pool-exhaustion
       latency). ACTION: print the exact queries, then batch into ONE statement (CTE/scalar
       subselects) preserving fail-closed role re-check. VERIFY: pin test asserting one round
       trip (count via pgx tracer) and identical AuthData fields.
-- [ ] F-17 `gate.go`: burn skipped when RDB nil; `gateKey()` falls back to a constant dev key.
+- [x] F-17 `gate.go`: burn skipped when RDB nil; `gateKey()` falls back to a constant dev key.
       ACTION: in production require SESSION_HASH_KEY (fail fast at boot) and require RDB for
       single-use burn (refuse gate continue without it).
       VERIFY: pin test: production without key/RDB => boot error / gate refusal.
 - [x] F-18 `auth_handlers.go` templateFuncs `fmtXMR`: after `absPiconero(MinInt64)=MaxInt64`,
       `+500000` wraps negative. ACTION: saturating add (bits.Add64 or clamp before rounding).
       VERIFY: pin test: fmtXMR(math.MinInt64) renders a positive clamped value, no wrap.
-- [ ] F-19 `auth_handlers.go` templateFuncs `mul`: unchecked int64 multiply.
+- [x] F-19 `auth_handlers.go` templateFuncs `mul`: unchecked int64 multiply.
       ACTION: saturating multiply (clamp at MaxInt64/MinInt64) or render "—".
       VERIFY: pin test: mul(MaxInt64, 2) does not wrap negative.
 
@@ -149,3 +149,7 @@ F-13 withdrawn with bisect evidence; F-20/21/22 hygiene not started.
 ## Batch 1 correction
 
 F-05/07/09/11 were already implemented by the temp-fixer commit; earlier pending marks used wrong anchor names (rerr/derr, CASE paid_at). F-15 guard verified/added. Pinned by TestFixmeBatch1Pins (regex anchors). Full suite green on fresh clone.
+
+## Batch 2 (F-12/16/17/19)
+
+Lifecycle ctx for pollers; baseData single round trip; production gate key/RDB requirements; saturating mul. Pinned by TestFixmeBatch2Pins; fresh-clone gate + rehearsal green.

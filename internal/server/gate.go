@@ -86,6 +86,14 @@ func (a *App) handleGateContinue(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
+	if os.Getenv("APP_ENV") == "production" && a.deps.RDB == nil {
+		a.renderGate(w, r, "The door is unavailable right now. Please try again shortly.")
+		return
+	}
+	if os.Getenv("APP_ENV") == "production" && a.deps.RDB == nil {
+		a.renderGate(w, r, "The door is unavailable right now. Please try again shortly.")
+		return
+	}
 	sess := a.sm.Token(r.Context())
 	issued, ok := gateVerify(r.FormValue("gate_token"), sess)
 	if !ok {
