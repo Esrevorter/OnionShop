@@ -110,6 +110,10 @@ type App struct {
 // sessionStore is the scs backend (store.FallbackStore in production: Redis
 // fast path + Postgres durable mirror; an in-memory store in dev). It is
 // required — there is no silent default, per AGENTS.md §3.
+// appLifecycleCtx bounds background workers to the process lifetime; Serve cancels it
+// on shutdown so pollers/cron stop with the listener instead of outliving the drain.
+var appLifecycleCtx, appLifecycleCancel = context.WithCancel(context.Background())
+
 func New(cfg Config, deps Deps, sessionStore scs.Store) (*App, error) {
 	return newApp(cfg, deps, sessionStore, true)
 }
@@ -133,6 +137,9 @@ func New(cfg Config, deps Deps, sessionStore scs.Store) (*App, error) {
 func newApp(cfg Config, deps Deps, sessionStore scs.Store, withRateLimit bool) (*App, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
+	}
+	if os.Getenv("APP_ENV") == "production" && os.Getenv("SESSION_HASH_KEY") == "" {
+		return nil, errors.New("server: production requires SESSION_HASH_KEY (gate/HMAC binding)")
 	}
 	if sessionStore == nil {
 		return nil, errors.New("server: missing session store")
@@ -272,6 +279,7 @@ func (a *App) Serve(ctx context.Context) error {
 		}
 		return err
 	case <-ctx.Done():
+		appLifecycleCancel()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return a.srv.Shutdown(shutdownCtx)

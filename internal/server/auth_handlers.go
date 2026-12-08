@@ -540,13 +540,13 @@ func (a *App) RegisterAuthRoutesFull(auth AuthStore, captcha *CaptchaService, se
 		return err
 	}
 	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
-		go StartOrderCron(context.Background(), pool)
-		go StartPaymentPoller(context.Background(), pool, NewMoneroProvider())
+		go StartOrderCron(appLifecycleCtx, pool)
+		go StartPaymentPoller(appLifecycleCtx, pool, NewMoneroProvider())
 		AssertStartupSafety()
-		go StartIntegrityMonitor(context.Background(), pool)
-		go StartVendorFeePoller(context.Background(), pool, NewMoneroProvider())
+		go StartIntegrityMonitor(appLifecycleCtx, pool)
+		go StartVendorFeePoller(appLifecycleCtx, pool, NewMoneroProvider())
 	}
-	go StartLiveRates(context.Background())
+	go StartLiveRates(appLifecycleCtx)
 	installGenericErrorRenderer(func(w http.ResponseWriter) {
 		a.renderStaticError(w, http.StatusInternalServerError, "Something went wrong on our side. Please try again.")
 	})
@@ -1375,7 +1375,16 @@ var templateFuncs = template.FuncMap{
 	"inertURL": inertURL,
 	"split":    strings.Split,
 	"fmtStars": fmtStars,
-	"mul":      func(a, b int64) int64 { return a * b },
+	"mul": func(a, b int64) int64 {
+		p := new(big.Int).Mul(big.NewInt(a), big.NewInt(b))
+		if p.Cmp(big.NewInt(math.MaxInt64)) > 0 {
+			return math.MaxInt64
+		}
+		if p.Cmp(big.NewInt(math.MinInt64)) < 0 {
+			return math.MinInt64
+		}
+		return p.Int64()
+	},
 	// barHeightPct scales a raw count to a 0-100 percentage for the CSS-only
 	// stats charts in web/static/shop.css (no JavaScript). max<=0 collapses bars.
 	"barHeightPct": func(v, max int64) int64 {
@@ -1484,53 +1493,44 @@ func (a *App) baseData(r *http.Request) AuthData {
 	}
 	d.PreferredCurrency = curr
 	d.ShipsFromOptions = CountryOptions()
-	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
-		if uidStr != "" {
-			if u, ok := parseUUID(uidStr); ok {
-				d.MessagesUnread = CountUnreadForUser(ctx, pool, u)
-				var dc int64
-				if pool.QueryRow(ctx, `SELECT count(*) FROM disputes d JOIN orders o ON o.id=d.order_id WHERE d.status IN ('open','pending') AND (o.customer_id=$1 OR o.vendor_id IN (SELECT id FROM vendors WHERE user_id=$1))`, u).Scan(&dc) == nil {
-					d.DisputesOpen = dc
+	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok && uidStr != "" {
+		if u, ok := parseUUID(uidStr); ok {
+			// F-16: one round trip for unread, disputes, phrase, approval, vendor id and
+			// both tier totals (was 5-7 sequential queries per render).
+			var unread, dc, buyerTotal, vendorTotal int64
+			var ph string
+			var approved bool
+			var vid pgtype.UUID
+			qerr := pool.QueryRow(ctx, `SELECT
+				(SELECT COUNT(*) FROM messages m JOIN threads t ON t.id=m.thread_id
+				  WHERE (t.participant_a=$1 OR t.participant_b=$1) AND m.sender_id IS DISTINCT FROM $1
+				    AND m.read_at IS NULL AND (m.audience IS NULL OR m.audience=$1)
+				    AND NOT EXISTS (SELECT 1 FROM thread_hidden h WHERE h.thread_id=t.id AND h.user_id=$1)),
+				(SELECT count(*) FROM disputes d JOIN orders o ON o.id=d.order_id
+				  WHERE d.status IN ('open','pending') AND (o.customer_id=$1 OR o.vendor_id IN (SELECT id FROM vendors WHERE user_id=$1))),
+				(SELECT CASE WHEN personal_phrase <> '' THEN personal_phrase ELSE anti_phishing_phrase END FROM users WHERE id=$1),
+				COALESCE((SELECT approved FROM vendors WHERE user_id=$1), false),
+				(SELECT id FROM vendors WHERE user_id=$1),
+				(SELECT COALESCE(SUM(xmr_amount_piconero),0) FROM orders WHERE customer_id=$1 AND status='released'),
+				(SELECT COALESCE(SUM(xmr_amount_piconero),0) FROM orders WHERE vendor_id=(SELECT id FROM vendors WHERE user_id=$1) AND status='released')`,
+				u).Scan(&unread, &dc, &ph, &approved, &vid, &buyerTotal, &vendorTotal)
+			if qerr == nil {
+				d.MessagesUnread = unread
+				d.DisputesOpen = dc
+				if d.PersonalPhrase == "" {
+					d.PersonalPhrase = ph
 				}
-			}
-		}
-	}
-	if d.PersonalPhrase == "" {
-		if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
-			if uid := CurrentUserID(r.Context(), a.sm); uid != "" {
-				if u, ok := parseUUID(uid); ok {
-					var ph string
-					if err := pool.QueryRow(r.Context(), `SELECT CASE WHEN personal_phrase <> '' THEN personal_phrase ELSE anti_phishing_phrase END FROM users WHERE id=$1`, u).Scan(&ph); err == nil {
-						d.PersonalPhrase = ph
-					}
+				d.VendorApplicationPending = !approved
+				d.MyTier = tierFor(buyerTotal)
+				if role == "vendor" && vid.Valid {
+					d.MyTier = tierFor(vendorTotal)
 				}
+			} else {
+				log.Printf("server: baseData batch lookup failed (fail-soft): %v", sanitizedErr(qerr))
 			}
 		}
 	}
 	d.IsSignedIn = CurrentUserID(r.Context(), a.sm) != ""
-	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok {
-		if uid := CurrentUserID(r.Context(), a.sm); uid != "" {
-			if u, ok := parseUUID(uid); ok {
-				var approved bool
-				if err := pool.QueryRow(r.Context(), `SELECT approved FROM vendors WHERE user_id=$1`, u).Scan(&approved); err == nil {
-					d.VendorApplicationPending = !approved
-				}
-			}
-		}
-	}
-
-	// Reputation tier: buyer spend, or settled sales for vendors.
-	if pool, ok := a.deps.Pool.(*pgxpool.Pool); ok && uidStr != "" {
-		if u, ok := parseUUID(uidStr); ok {
-			d.MyTier = BuyerTierForUser(ctx, pool, u)
-			if role == "vendor" {
-				var vid pgtype.UUID
-				if err := pool.QueryRow(ctx, `SELECT id FROM vendors WHERE user_id=$1`, u).Scan(&vid); err == nil {
-					d.MyTier = VendorTierForVendor(ctx, pool, vid)
-				}
-			}
-		}
-	}
 	if ratesOracle != nil {
 		d.FxNote = ratesOracle.InvoiceNote()
 	}
