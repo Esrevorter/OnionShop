@@ -16,6 +16,7 @@
       <pre class="crypto-frame"><code class="crypto">{{.Sealed}}</code></pre>
       <p class="form-help">For example: <code>gpg --decrypt challenge.asc</code>. The plaintext begins <code>ONIONSHOP-2FA:</code> — that prefix is what makes it a login proof rather than any other message.</p>
       <form method="post" action="/account/2fa/pgp" autocomplete="off">
+        <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
         {{template "friction" .}}
         <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
         <label for="pgp_response">Decrypted challenge</label>

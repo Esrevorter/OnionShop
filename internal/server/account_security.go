@@ -106,7 +106,7 @@ func (a *App) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		a.render(w, "account_delete", http.StatusUnprocessableEntity, data)
 		return
 	}
-	if _, err := pool.Exec(r.Context(), `UPDATE users SET status='deleted', username='deleted_'||left(id::text,8), updated_at=now() WHERE id=$1`, uid); err != nil {
+	if _, err := pool.Exec(r.Context(), `UPDATE users SET status='deleted', username='deleted_'||left(id::text,8)||'_'||left(replace(gen_random_uuid()::text,'-',''),4), updated_at=now() WHERE id=$1`, uid); err != nil {
 		writeGenericError(w)
 		return
 	}

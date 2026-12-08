@@ -254,7 +254,7 @@ func TestPGPUploadAndClearFullChain(t *testing.T) {
 	}
 
 	// Clear removes store + session cache.
-	rec, _ = postForm(t, app, "/account", c, "/account/pgp/clear", url.Values{})
+	rec, _ = postForm(t, app, "/account", c, "/account/pgp/clear", url.Values{"current_password": {password}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PGP clear = %d, want 200 (body %q)", rec.Code, truncate(rec.Body.String()))
 	}

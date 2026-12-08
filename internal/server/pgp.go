@@ -319,6 +319,14 @@ func (a *App) handlePGPClear(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
+	if u, uerr := a.auth.AuthUserByID(ctx, *uid); uerr != nil || u == nil {
+		writeGenericError(w)
+		return
+	} else if okv, verr := VerifyPassword(r.FormValue("current_password"), u.PasswordHash); verr != nil || !okv {
+		fail("current password is incorrect")
+		return
+	}
+
 	if err := a.auth.AuthClearPGPKey(ctx, *uid); err != nil {
 		fail("could not remove the key, please try again")
 		return

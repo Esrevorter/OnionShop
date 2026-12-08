@@ -56,18 +56,18 @@ origin/main before ticking; push only on green.
 
 ## P2 — hygiene
 
-- [ ] T-07 internal/server/product_handlers.go handleProductRemove: skips requireFriction
+- [x] T-07 internal/server/product_handlers.go handleProductRemove: skips requireFriction
       (honeypot + CSRF only), inconsistent with create/update.
       ACTION: add requireFriction(w, r, productPurpose) with a fresh challenge on the list page.
       VERIFY: pin test — remove without captcha refused.
-- [ ] T-08 CSRF token never rotated at login (session token is). SameSite=Strict + HttpOnly make
+- [x] T-08 CSRF token never rotated at login (session token is). SameSite=Strict + HttpOnly make
       this largely theoretical on a single onion origin.
       ACTION: rotate CSRFKey inside RotateOnAuth; re-mint on next GET.
       VERIFY: pin test — post-login CSRF token differs from pre-login.
 - [x] T-09 Password-change floor 12 vs register floor 10: divergent policy strings.
       ACTION: single source of truth (ValidatePasswordStrength) with per-context message.
       VERIFY: pin test — both paths call the same validator.
-- [ ] T-10 internal/server/account_security.go handleAccountDelete: username rewrite
+- [x] T-10 internal/server/account_security.go handleAccountDelete: username rewrite
       'deleted_'||left(id::text,8) can collide => 500 instead of graceful retry.
       ACTION: append full id or retry with suffix on unique violation.
       VERIFY: pin test — forced collision still deletes and invalidates.
@@ -93,3 +93,7 @@ participant checks + audience-scoped message SQL; review ownership + edit window
 request serializable tx + advisory lock + outstanding reserve; withdrawal review FOR UPDATE with
 terminal-state guard; dispute adapter party guard + execrows semantics; product edit/remove
 ownership scoping.
+
+## FIXME3 closure
+
+All T-01..T-10 applied; step-up scoped to enrol+clear; legacy clear pin sends current_password; fresh-clone gate + rehearsal green.

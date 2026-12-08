@@ -96,6 +96,8 @@ func RotateOnAuth(ctx context.Context, sm *scs.SessionManager) error {
 	if err := sm.RenewToken(ctx); err != nil {
 		return fmt.Errorf("%w: %v", ErrInternalSession, err)
 	}
+	// T-08: rotate the double-submit token with the session token.
+	sm.Remove(ctx, CSRFKey)
 	return nil
 }
 

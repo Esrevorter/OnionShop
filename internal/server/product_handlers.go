@@ -534,6 +534,10 @@ func (a *App) handleProductPublish(w http.ResponseWriter, r *http.Request) {
 		a.handleProductList(w, r)
 		return
 	}
+	if !a.requireFriction(w, r, productPurpose) {
+		a.handleProductList(w, r)
+		return
+	}
 	pid, err := parseUUIDParam(r, "id")
 	if err != nil {
 		http.NotFound(w, r)
@@ -597,6 +601,10 @@ func (a *App) handleProductRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if honeypotTriggered(r) {
+		a.handleProductList(w, r)
+		return
+	}
+	if !a.requireFriction(w, r, productPurpose) {
 		a.handleProductList(w, r)
 		return
 	}
