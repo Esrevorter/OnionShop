@@ -157,3 +157,12 @@ Lifecycle ctx for pollers; baseData single round trip; production gate key/RDB r
 ## Hygiene batch (F-20/21/22)
 
 Removed isUniqueViolation/lastFetch/overpayDustBalance (zero refs); 19 cosmetic scans/writes log fail-soft (chain-aware rewrite); single NotFound. Pinned; fresh-clone gate + rehearsal green.
+
+## V-pass findings and batch 3 (F-23..F-30)
+
+Verified sound: order_items FK CASCADE; sessionCommitSQL absolute_stop=LEAST; stock restore
+claim+increments single tx; captcha binding/burn; leaderboard ctx; dispute authz fail-closed.
+New: F-23 accumulate gated on gross conf; F-24 admin approve cannot resurrect money-sent failed
+rows (double-pay hole); F-25 config writes logged; F-26 nonce CSPRNG fail-closed; F-27 challenge
+writes logged; F-28/29 maintenanceLoop lifecycle+once; F-30 monitor query logged. Pinned by
+TestFixmeBatch3Pins; fresh-clone gate + rehearsal green.

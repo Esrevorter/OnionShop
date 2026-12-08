@@ -124,7 +124,9 @@ func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
 		SELECT count(*) FROM withdrawals w
 		WHERE w.status='paid' AND NOT EXISTS (
 			SELECT 1 FROM ledger_entries l
-			WHERE l.idempotency_key LIKE 'withdraw:'||w.id::text||':%')`).Scan(&unledgered); err == nil && unledgered > 0 {
+			WHERE l.idempotency_key LIKE 'withdraw:'||w.id::text||':%')`).Scan(&unledgered); err != nil {
+		log.Printf("server: money invariant query failed: %v", sanitizedErr(err))
+	} else if unledgered > 0 {
 		log.Printf("MONEY INVARIANT VIOLATED: %d paid withdrawal(s) have no ledger legs — RECONCILE", unledgered)
 	}
 	var owed int64

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -80,17 +81,26 @@ func (a *App) maintenanceLoad(ctx context.Context) {
 	maintenanceStore(m)
 }
 
+var onceMaintenanceLoop sync.Once
+
 func (a *App) maintenanceLoop() {
 	if _, ok := a.deps.Pool.(*pgxpool.Pool); !ok {
 		return
 	}
-	ctx := context.Background()
-	a.maintenanceLoad(ctx)
-	t := time.NewTicker(10 * time.Second)
-	defer t.Stop()
-	for range t.C {
+	onceMaintenanceLoop.Do(func() {
+		ctx := appLifecycleCtx
 		a.maintenanceLoad(ctx)
-	}
+		t := time.NewTicker(10 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				a.maintenanceLoad(ctx)
+			}
+		}
+	})
 }
 
 func (a *App) maintenanceGate(next http.Handler) http.Handler {

@@ -71,7 +71,9 @@ func (a *App) payoutData(r *http.Request, pool *pgxpool.Pool, vendorID interface
 	if err := pool.QueryRow(r.Context(), `SELECT address, plain FROM payout_challenges WHERE vendor_id=$1 AND expires_at > now()`, vendorID).Scan(&addr, &plain); err == nil {
 		data.PendingAddress = addr
 		var pub string
-		_ = pool.QueryRow(r.Context(), `SELECT COALESCE(u.pgp_public_key,'') FROM users u JOIN vendors v ON v.user_id=u.id WHERE v.id=$1`, vendorID).Scan(&pub)
+		if serr := pool.QueryRow(r.Context(), `SELECT COALESCE(u.pgp_public_key,'') FROM users u JOIN vendors v ON v.user_id=u.id WHERE v.id=$1`, vendorID).Scan(&pub); serr != nil {
+			log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+		}
 		if pub != "" {
 			if arm, err := pgpEncryptTo(pub, plain); err == nil {
 				data.Challenge = arm
@@ -130,13 +132,17 @@ func (a *App) handleVendorPayoutCommit(w http.ResponseWriter, r *http.Request) {
 			ON CONFLICT (vendor_id, address) DO UPDATE SET verified=true, revoked_at=NULL`, vrow.ID, addr); werr != nil {
 			log.Printf("ALERT: write failed: %v", werr)
 		}
-		_, _ = pool.Exec(ctx, `DELETE FROM payout_challenges WHERE vendor_id=$1`, vrow.ID)
+		if _, serr := pool.Exec(ctx, `DELETE FROM payout_challenges WHERE vendor_id=$1`, vrow.ID); serr != nil {
+			log.Printf("ALERT: overpay write failed: %v", sanitizedErr(serr))
+		}
 		http.Redirect(w, r, "/vendor/payout-address", http.StatusSeeOther)
 		return
 	}
 	address := strings.TrimSpace(r.FormValue("address"))
 	var pub string
-	_ = pool.QueryRow(ctx, `SELECT COALESCE(pgp_public_key,'') FROM users WHERE id=$1`, uid).Scan(&pub)
+	if serr := pool.QueryRow(ctx, `SELECT COALESCE(pgp_public_key,'') FROM users WHERE id=$1`, uid).Scan(&pub); serr != nil {
+		log.Printf("server: fail-soft lookup failed: %v", sanitizedErr(serr))
+	}
 	if address == "" || pub == "" {
 		data := a.payoutData(r, pool, vrow.ID)
 		data.Error = "A Monero address and an enrolled PGP key are required."
@@ -144,10 +150,17 @@ func (a *App) handleVendorPayoutCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := make([]byte, 16)
-	_, _ = rand.Read(nonce)
+	if _, nerr := rand.Read(nonce); nerr != nil {
+		data := a.payoutData(r, pool, vrow.ID)
+		data.Error = "Could not generate a challenge right now; please try again."
+		a.renderAs(w, "vendor_payout_address", http.StatusOK, data)
+		return
+	}
 	plain := "ONIONSHOP-PAYOUT:" + address + ":" + hex.EncodeToString(nonce)
-	_, _ = pool.Exec(ctx, `INSERT INTO payout_challenges (vendor_id, address, plain) VALUES ($1,$2,$3)
+	if _, serr := pool.Exec(ctx, `INSERT INTO payout_challenges (vendor_id, address, plain) VALUES ($1,$2,$3)
 		ON CONFLICT (vendor_id) DO UPDATE SET address=EXCLUDED.address, plain=EXCLUDED.plain, created_at=now(), expires_at=now() + interval '10 minutes'`,
-		vrow.ID, address, plain)
+		vrow.ID, address, plain); serr != nil {
+		log.Printf("ALERT: overpay write failed: %v", sanitizedErr(serr))
+	}
 	http.Redirect(w, r, "/vendor/payout-address", http.StatusSeeOther)
 }

@@ -334,7 +334,13 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 	daily := overpayDailySpent(ctx, pool)
 	d := DecideOverpayRefund(excess, feeEst, dust, daily, cfg)
 	// Value-scaled confirmations: wait until the incoming excess is confirmed enough.
-	if conf < cfg.ConfirmationsFor(d.SendPiconero) {
+	confNeeded := cfg.ConfirmationsFor(d.SendPiconero)
+	if d.Action == "accumulate" {
+		// F-23: SendPiconero is 0 for accumulate; gate on the GROSS excess so dust
+		// never accumulates (and later sweeps) below the value-scaled confirmation depth.
+		confNeeded = cfg.ConfirmationsFor(excess)
+	}
+	if conf < confNeeded {
 		return nil
 	}
 	switch d.Action {
@@ -445,7 +451,13 @@ func EvaluateVendorFeeOverpay(ctx context.Context, pool *pgxpool.Pool, provider 
 	feeEst := overpayFeeEstimate(ctx, pool)
 	daily := overpayDailySpent(ctx, pool)
 	d := DecideOverpayRefund(excess, feeEst, 0, daily, cfg)
-	if conf < cfg.ConfirmationsFor(d.SendPiconero) {
+	confNeeded := cfg.ConfirmationsFor(d.SendPiconero)
+	if d.Action == "accumulate" {
+		// F-23: SendPiconero is 0 for accumulate; gate on the GROSS excess so dust
+		// never accumulates (and later sweeps) below the value-scaled confirmation depth.
+		confNeeded = cfg.ConfirmationsFor(excess)
+	}
+	if conf < confNeeded {
 		return nil
 	}
 	switch d.Action {
