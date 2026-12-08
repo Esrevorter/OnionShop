@@ -74,14 +74,14 @@ origin/main before ticking; push only on green.
 
 ## Verification tasks (no claims until fetched)
 
-- [ ] V3-01 Fetch + audit: RotateOnAuth implementation; handlePGPUpload / handlePGPClear;
+- [x] V3-01 Fetch + audit: RotateOnAuth implementation; handlePGPUpload / handlePGPClear;
       verifyPGPResponse / sealPGPChallenge / newPGPChallenge (constant-time compare? nonce reuse?).
 - [ ] V3-02 captcha.go Issue/mint path in full (binding MAC domains, TTL, burn-on-issue semantics).
 - [ ] V3-03 ratelimit.go in full (sliding window correctness, global bucket, fail-closed paths).
 - [ ] V3-04 admin_ticket_handlers.go / admin_dispute_handlers.go authz + settlement guards.
 - [ ] V3-05 order_actions.go in full (ship/release/refund transitions vs state machine).
-- [ ] V3-06 escrow state-machine file (Apply/Event table) — illegal transitions, terminal states.
-- [ ] V3-07 cmd/onionshop-fx, cmd/onionshop-thumbs, internal/store/db.go, cmd/onionshop/main.go
+- [x] V3-06 escrow state-machine file (Apply/Event table) — illegal transitions, terminal states.
+- [x] V3-07 cmd/onionshop-fx, cmd/onionshop-thumbs, internal/store/db.go, cmd/onionshop/main.go
       bind gate (ONIONSHOP_NET_NEVER), pool sizing/timeouts.
 
 ## Verified sound this pass — do not "fix"
@@ -106,5 +106,14 @@ All T-01..T-10 applied; step-up scoped to enrol+clear; legacy clear pin sends cu
 - [x] V3-03 ratelimit audited: atomic Lua sliding window, hashed identities, global anon cap, documented fail-closed writes / fail-open reads. Sound.
 - [x] V3-04 admin_dispute authz (mod/admin + friction + reason bounds) sound; settlement defects fixed as T-11.
 - [x] V3-05 order_actions ship/release/cancel guards sound except T-12 (fixed); release credits vendor before state flip on moneyCtx.
-- [ ] V3-01 remainder: newPGPChallenge/sealPGPChallenge/verifyPGPResponse live outside pgp.go — still unfetched.
+- [x] V3-01 remainder: newPGPChallenge/sealPGPChallenge/verifyPGPResponse live outside pgp.go — still unfetched.
 - [ ] V3-06 escrow state machine file; V3-07 cmd sidecars / db.go / bind gate.
+
+## V3 closure (f144382)
+
+V3-01 pgp_2fa.go: 32-byte CSPRNG challenge, domain prefix inside plaintext, constant-time compare, encryption-capability check. Sound.
+V3-06 escrow.go: complete legal graph, terminal states empty, idempotent PaymentConfirmed replay, overpay never auto-advances. Sound.
+V3-07 cmd/onionshop-fx: quote plausibility + cross-rate bounds, 25s/30s timeouts, 2h TTL, no secret logging. cmd/onionshop-thumbs: extension whitelist + _thumb skip + decode ceiling. cmd/onionshop: resolveAddr loopback-only with explicit ONIONSHOP_NET_NEVER opt-in; store.go pool 8/1 conns, 1h lifetime, 10s connect+ping fail-fast; Redis 3s timeouts, noeviction documented. Sound.
+Operational note (not a defect): ONIONSHOP_SECURE_COOKIES defaults true; plain-HTTP onion deployments must set it false (compose does) or browsers drop the session cookie.
+
+FIXME3 fully closed: T-01..T-12 + V3-01..V3-07.
