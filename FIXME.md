@@ -15,20 +15,20 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
 
 ## P0 — double-pay (regressions from the retry fix; fix first)
 
-- [ ] F-01 `overpay_store.go` `BroadcastApprovedOverpays`: selects `status IN ('approved','failed')`.
+- [x] F-01 `overpay_store.go` `BroadcastApprovedOverpays`: selects `status IN ('approved','failed')`.
       `failed` also covers `ledger_post_failed` / `member_query_failed` where coins ALREADY moved;
       `broadcastOverpay` only short-circuits on `settled`/`broadcast`, so those re-send.
       ACTION: restrict send-retry to `status='failed' AND reason='broadcast_error'`.
       VERIFY: pin test with a counting fake provider: obligations in `ledger_post_failed` /
       `member_query_failed` must produce ZERO SendTransaction calls.
-- [ ] F-02 `overpay_store.go` `broadcastOverpay`: on `settleOverpayWithTx` error it returns with
+- [x] F-02 `overpay_store.go` `broadcastOverpay`: on `settleOverpayWithTx` error it returns with
       status still `approved` -> next tick re-sends (money gone, ledger missing, then paid twice).
       ACTION: introduce post-send state `broadcast`: write `status='broadcast', tx_hash=$tx`
       IMMEDIATELY after a successful SendTransaction, before settling; settle failure leaves
       `broadcast`. Add a settle-only retry path selecting `status='broadcast'` that calls
       `settleOverpayWithTx` with the stored tx_hash and NEVER SendTransaction.
       VERIFY: pin test: settle failure then two more ticks => exactly one send, eventual settled.
-- [ ] F-03 `overpay_store.go` `SweepOverpayDust` + `pollPayments` ordering: sweep settle-failure
+- [x] F-03 `overpay_store.go` `SweepOverpayDust` + `pollPayments` ordering: sweep settle-failure
       marks `failed`, then `BroadcastApprovedOverpays` (same tick) re-sends it.
       ACTION: sweep settle-failure and member-query-failure leave obligations in `broadcast`
       (tx_hash stored) with ALERT log; the settle-only retry (F-02) reconciles them.
@@ -37,7 +37,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
 
 ## P1 — fail-open guards / stranded state
 
-- [ ] F-04 `vendor_fee.go` `platformFeeBPS` / `vendorFeeCents`: `_ = ...Scan(&v)` and
+- [x] F-04 `vendor_fee.go` `platformFeeBPS` / `vendorFeeCents`: `_ = ...Scan(&v)` and
       `n, _ := strconv.ParseInt(...)` yield 0 on DB error; `vendorFeeSettled` returns true when
       cents <= 0 => fee gate fails open.
       ACTION: return (int64, error); on error `vendorFeeSettled` returns false (fail closed) and
@@ -47,7 +47,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       if qerr != nil { continue }` creates the order with NO stock decrement.
       ACTION: on qerr -> `rollbackCheckout(ctx, pool, checkoutRef, decremented)` + fail + return.
       VERIFY: pin test forcing query error => no order rows, stock unchanged.
-- [ ] F-06 `checkout_handlers.go`: `platform_fee_bps` lookup runs AFTER orders exist, addresses
+- [x] F-06 `checkout_handlers.go`: `platform_fee_bps` lookup runs AFTER orders exist, addresses
       issued and cart cleared; its `fail(...)` return does not roll back.
       ACTION: move the bps read BEFORE `SplitCartIntoVendorOrders` (lock terms pre-creation) and
       fail closed there; keep the per-order lock write afterwards.
@@ -56,7 +56,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       error => over-withdrawal beyond available balance.
       ACTION: check the error; on error fail("service unavailable") and return.
       VERIFY: pin test: reserved-query error must reject the request.
-- [ ] F-08 `withdrawal_handlers.go` `handleAdminReviewWithdrawal`: `SendTransaction(ctx, ...)`
+- [x] F-08 `withdrawal_handlers.go` `handleAdminReviewWithdrawal`: `SendTransaction(ctx, ...)`
       uses the request ctx although money must survive client disconnect.
       ACTION: use `moneyCtx` for SendTransaction (and keep post-send never-revert).
       VERIFY: pin test: cancelled request ctx after claim => send still attempted with moneyCtx.
@@ -64,7 +64,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       auto-release despite open dispute.
       ACTION: on scan error log + `continue` (skip release this pass).
       VERIFY: pin test: dispute-count query error => no release, no ledger legs.
-- [ ] F-10 `checkout_handlers.go` + `vendor_fee.go`: `SettlementReady` gate is conditional on
+- [x] F-10 `checkout_handlers.go` + `vendor_fee.go`: `SettlementReady` gate is conditional on
       `ratesOracle != nil`; if unwired in production the built-in $150 default prices invoices.
       ACTION: in production, nil oracle => refuse checkout / fee invoice (fail closed).
       VERIFY: pin test: APP_ENV=production, oracle nil => refusal, no order/invoice rows.
@@ -84,7 +84,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       login tests (401); bisect restoring rotation => green. The multi-tab CSRF premise was
       unverified: the CSRF token lives in session data and survives RenewToken. Re-open only
       with a failing reproduction test.
-- [ ] F-14 `auth_handlers.go`: `hashBackupCodes` / `consumeBackupCode` have no callers;
+- [x] F-14 `auth_handlers.go`: `hashBackupCodes` / `consumeBackupCode` have no callers;
       `handle2FALoginSubmit` has no backup-code branch => PGP-key loss locks users out.
       ACTION: accept `backup_code` in handle2FALoginSubmit; on valid consumeBackupCode success
       complete login (same session writes as PGP path); keep single-use CAS update.
@@ -101,7 +101,7 @@ stale cache). Every item below cites a function or an exact code anchor, not a g
       ACTION: in production require SESSION_HASH_KEY (fail fast at boot) and require RDB for
       single-use burn (refuse gate continue without it).
       VERIFY: pin test: production without key/RDB => boot error / gate refusal.
-- [ ] F-18 `auth_handlers.go` templateFuncs `fmtXMR`: after `absPiconero(MinInt64)=MaxInt64`,
+- [x] F-18 `auth_handlers.go` templateFuncs `fmtXMR`: after `absPiconero(MinInt64)=MaxInt64`,
       `+500000` wraps negative. ACTION: saturating add (bits.Add64 or clamp before rounding).
       VERIFY: pin test: fmtXMR(math.MinInt64) renders a positive clamped value, no wrap.
 - [ ] F-19 `auth_handlers.go` templateFuncs `mul`: unchecked int64 multiply.
@@ -139,3 +139,9 @@ withdrawal claim-first and post-send never-revert; session durable-first commit,
 non-fatal commit/delete, ordered invalidation; middleware order; gate HMAC session binding;
 `safeLocalReferrer`; `inertURL` / `qrDataURL`; production provider fail-closed;
 `SettlementReady` staleness logic; single-owner 12h expiry with per-order stock restore.
+
+## Merge verification (0df5a2c)
+
+Verified done by anchor grep: F-01, F-02, F-03, F-04, F-06, F-08, F-10, F-14, F-18.
+Still pending: F-05, F-07, F-09, F-11, F-12, F-15, F-16, F-17, F-19.
+F-13 withdrawn with bisect evidence; F-20/21/22 hygiene not started.
