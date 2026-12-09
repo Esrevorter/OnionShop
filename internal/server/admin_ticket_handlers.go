@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"log"
 	"net/http"
 	"strings"
@@ -163,6 +164,7 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 	}
 	tx, err := pool.Begin(r.Context())
 	if err != nil {
+		log.Printf("server: ticket %s begin failed: %v", ev, sanitizedErr(err))
 		writeGenericError(w)
 		return
 	}
@@ -178,15 +180,28 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 		return
 	}
 	if _, err := tx.Exec(r.Context(), `UPDATE tickets SET status=$1, updated_at=now() WHERE id=$2`, string(next), id); err != nil {
+		log.Printf("server: ticket %s update failed: %v", ev, sanitizedErr(err))
 		writeGenericError(w)
 		return
 	}
 	if RequiresReason(ev) {
-		_, _ = tx.Exec(r.Context(), `
+		// U-26: an audit failure must abort the action loudly, not poison the tx
+		// into an opaque commit-rollback 500.
+		det, derr := json.Marshal(map[string]string{"reason": reason})
+		if derr != nil {
+			writeGenericError(w)
+			return
+		}
+		if _, err := tx.Exec(r.Context(), `
 			INSERT INTO audit_log (actor_id, actor_kind, action, target, details)
-			VALUES ($1,'user',$2,$3,$4)`, uid, "ticket."+string(ev), "tickets:"+id.String(), reason)
+			VALUES ($1,'user',$2,$3,$4)`, uid, "ticket."+string(ev), "tickets:"+id.String(), det); err != nil {
+			log.Printf("server: ticket %s audit insert failed: %v", ev, sanitizedErr(err))
+			writeGenericError(w)
+			return
+		}
 	}
 	if err := tx.Commit(r.Context()); err != nil {
+		log.Printf("server: ticket %s commit failed: %v", ev, sanitizedErr(err))
 		writeGenericError(w)
 		return
 	}

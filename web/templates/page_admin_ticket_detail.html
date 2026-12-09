@@ -27,6 +27,7 @@
   <div class="kv-grid">
     <form method="post" action="/admin/tickets/{{.Ticket.IDStr}}/resolve" class="auth-card" autocomplete="off">
       <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+    {{template "friction" .}}
 {{if $.HoneypotHidden}}<div class="hp" aria-hidden="true"><label>Leave this field empty<input type="text" name="{{HoneypotField}}" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>{{end}}
       <label for="reason1">Resolution reason (required, 5-4000 chars)</label>
       <textarea id="reason1" name="reason" rows="3" maxlength="4000" required></textarea>
@@ -34,6 +35,7 @@
     </form>
     <form method="post" action="/admin/tickets/{{.Ticket.IDStr}}/close" class="auth-card" autocomplete="off">
       <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+    {{template "friction" .}}
 {{if $.HoneypotHidden}}<div class="hp" aria-hidden="true"><label>Leave this field empty<input type="text" name="{{HoneypotField}}" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>{{end}}
       <label for="reason2">Close reason (required, 5-4000 chars)</label>
       <textarea id="reason2" name="reason" rows="3" maxlength="4000" required></textarea>
