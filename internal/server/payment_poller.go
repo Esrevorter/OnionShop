@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"strconv"
 	"sync"
 	"time"
 
@@ -111,12 +110,7 @@ func pollPayments(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvid
 
 	log.Printf("xmr: checking %d orders for payment", len(orders))
 
-	confReq := 3
-	if v := os.Getenv("XMR_CONFIRMATIONS_REQUIRED"); v != "" {
-		if n, e := strconv.Atoi(v); e == nil && n > 0 {
-			confReq = n
-		}
-	}
+	confReq := ConfirmationsRequired()
 	for _, order := range orders {
 		amt, txHash, conf, found, err := provider.ObservedAmount(ctx, order.id, order.addr)
 		if err != nil {

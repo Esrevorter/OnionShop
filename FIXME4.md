@@ -117,3 +117,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-26 staff ticket events wrote the raw reason into audit_log.details (jsonb) => 22P02 aborted the tx => opaque commit-rollback 500. Reason now json-marshalled; audit insert errors abort loudly with a log; stage logging added. Live proof: answered->resolved, open->closed.
 
 - [x] U-27 ALERT/MONEY INVARIANT emits persist to operator_alerts (10m dedupe) and surface at /admin/alerts with ack + staff nav link; pool wired at startup; pins assert message text. Live proof: real 5-minute-tick invariant alert queued and acked.
+
+- [x] U-28 confirmations policy centralized (ConfirmationsRequired): invalid config alerts and fails safe to 10; bounds 1..100; compose default 10; mainnet startup refuses <10; dev .env keeps 3 for rehearsal. Policy unit pin covers invalid/bounds/default.

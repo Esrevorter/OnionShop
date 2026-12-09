@@ -146,6 +146,10 @@ func main() {
 	}
 	deps.Pool = pool
 	server.SetAlertPool(pool)
+	// U-28: mainnet must not credit spendable escrow on fewer than 10 confirmations.
+	if nt, nerr := server.DaemonNettype(ctx); nerr == nil && nt == "mainnet" && server.ConfirmationsRequired() < 10 {
+		log.Fatalf("xmr: mainnet requires XMR_CONFIRMATIONS_REQUIRED >= 10 (got %d)", server.ConfirmationsRequired())
+	}
 	defer pool.Close() // pgxpool.Pool.Close() returns no value
 
 	// Redis is used for rate limiting and the session fast path. The session

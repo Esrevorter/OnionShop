@@ -50,12 +50,7 @@ func NewRPCProvider() *RPCProvider {
 		}
 		return def
 	}
-	confirmations := 3
-	if c := os.Getenv("XMR_CONFIRMATIONS_REQUIRED"); c != "" {
-		if n, err := strconv.Atoi(c); err == nil && n > 0 {
-			confirmations = n
-		}
-	}
+	confirmations := ConfirmationsRequired()
 	return &RPCProvider{
 		rpcURL:        get("XMR_WALLET_RPC_URL", "http://monero-wallet-rpc:18083/json_rpc"),
 		rpcUser:       get("XMR_WALLET_RPC_USER", ""),
@@ -422,4 +417,26 @@ func AmbiguousBroadcast(err error) bool {
 		}
 	}
 	return false
+}
+
+// confOnce caches the parsed confirmation policy (U-28). Invalid configuration is
+// loud and fails SAFE (higher, never lower); mainnet below 10 refuses startup in main.
+var confOnce sync.Once
+var confVal int
+
+func ConfirmationsRequired() int {
+	confOnce.Do(func() {
+		confVal = 10
+		v := strings.TrimSpace(os.Getenv("XMR_CONFIRMATIONS_REQUIRED"))
+		if v == "" {
+			return
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 100 {
+			alertf("high", "ops", "XMR_CONFIRMATIONS_REQUIRED invalid (%q); failing safe to 10", v)
+			return
+		}
+		confVal = n
+	})
+	return confVal
 }

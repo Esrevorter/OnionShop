@@ -450,12 +450,7 @@ func pollVendorFees(ctx context.Context, pool *pgxpool.Pool, provider MoneroProv
 		log.Printf("xmr: fee rows iteration error: %v", sanitizedErr(err))
 	}
 	log.Printf("xmr: checking %d vendor fee payments", len(pending))
-	confReq := 3
-	if v := os.Getenv("XMR_CONFIRMATIONS_REQUIRED"); v != "" {
-		if n, e := strconv.Atoi(v); e == nil && n > 0 {
-			confReq = n
-		}
-	}
+	confReq := ConfirmationsRequired()
 	for _, p := range pending {
 		paid, tx, err := provider.CheckPayment(ctx, p.id, p.addr, p.pico)
 		if err == nil && paid && tx == "" {

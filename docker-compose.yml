@@ -81,7 +81,7 @@ services:
       - XMR_WALLET_RPC_URL=${XMR_WALLET_RPC_URL:-http://monero-wallet-rpc:18083/json_rpc}
       - XMR_WALLET_RPC_USER=${XMR_WALLET_RPC_USER:-}
       - XMR_WALLET_RPC_PASSWORD=${XMR_WALLET_RPC_PASSWORD:-}
-      - XMR_CONFIRMATIONS_REQUIRED=${XMR_CONFIRMATIONS_REQUIRED:-3}
+      - XMR_CONFIRMATIONS_REQUIRED=${XMR_CONFIRMATIONS_REQUIRED:-10}
       - XMR_USD_RATE=${XMR_USD_RATE:-}
       - RETENTION_DAYS=${RETENTION_DAYS:-180}
       # Dev/preview only: exposes CAPTCHA answers for the rehearsal spider.
