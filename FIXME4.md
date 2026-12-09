@@ -92,3 +92,8 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-13 recovery codes render once (type-tolerant session read), explained, enrolment-gated; duplicate CSRF input removed. Behavioral proof: 8 codes on redirect-target page, absent next GET.
 
 - [x] U-14 inertURL collapsed all whitespace via strings.Fields+join, destroying newlines before pre-wrap CSS could render them. Now per-line processing preserves \n (CRLF normalized), keeps escaping and inert URLs. Proven on served product markup.
+
+- [x] U-15 ticket status reads now FOR UPDATE (staff events); staff reply moved into StaffTicketReply store fn with row lock; concurrent replies serialize (behavioral pin).
+- [x] U-16 claim/assignment: assigned_to/claimed_at migration, ClaimTicket single-winner, claim route+handler, auto-claim on reply.
+- [x] U-17 staff replies and claims audited.
+- [x] U-18 per-operator read state (ticket_reads) + unread count helper; behavioral pin.

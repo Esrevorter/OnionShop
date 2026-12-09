@@ -13,6 +13,7 @@ func (a *App) registerAdminTicketRoutes(r chi.Router) {
 	r.With(staff).Get("/admin/tickets", a.handleAdminTickets)
 	r.With(staff).Get("/admin/tickets/{id}", a.handleAdminTicketDetail)
 	r.With(staff).Post("/admin/tickets/{id}/reply", a.handleAdminTicketReply)
+	r.With(staff).Post("/admin/tickets/{id}/claim", a.handleAdminTicketClaim)
 	r.With(staff).Post("/admin/tickets/{id}/resolve", a.handleAdminTicketResolve)
 	r.With(staff).Post("/admin/tickets/{id}/close", a.handleAdminTicketClose)
 }
@@ -112,36 +113,11 @@ func (a *App) handleAdminTicketReply(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/tickets/"+id.String(), http.StatusSeeOther)
 		return
 	}
-	tx, err := pool.Begin(r.Context())
-	if err != nil {
+	if err := StaffTicketReply(r.Context(), pool, id, uid, body); err != nil {
 		writeGenericError(w)
 		return
 	}
-	defer tx.Rollback(r.Context())
-	if _, err := tx.Exec(r.Context(), `
-		INSERT INTO ticket_messages (ticket_id, author_id, body, is_staff) VALUES ($1,$2,$3,true)`, id, uid, body); err != nil {
-		writeGenericError(w)
-		return
-	}
-	var current string
-	if err := tx.QueryRow(r.Context(), `SELECT status FROM tickets WHERE id=$1`, id).Scan(&current); err != nil {
-		writeGenericError(w)
-		return
-	}
-	next, err := ApplyTicket(TicketStatus(current), TEventStaffAnswers)
-	if err != nil {
-		writeGenericError(w)
-		return
-	}
-	if _, err := tx.Exec(r.Context(), `UPDATE tickets SET status=$1, updated_at=now() WHERE id=$2`, string(next), id); err != nil {
-		writeGenericError(w)
-		return
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		writeGenericError(w)
-		return
-	}
-	http.Redirect(w, r, "/admin/tickets/"+id.String(), http.StatusSeeOther)
+
 }
 
 func (a *App) handleAdminTicketResolve(w http.ResponseWriter, r *http.Request) {
@@ -184,7 +160,7 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 	}
 	defer tx.Rollback(r.Context())
 	var current string
-	if err := tx.QueryRow(r.Context(), `SELECT status FROM tickets WHERE id=$1`, id).Scan(&current); err != nil {
+	if err := tx.QueryRow(r.Context(), `SELECT status FROM tickets WHERE id=$1 FOR UPDATE`, id).Scan(&current); err != nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -204,6 +180,34 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 	}
 	if err := tx.Commit(r.Context()); err != nil {
 		writeGenericError(w)
+		return
+	}
+	http.Redirect(w, r, "/admin/tickets/"+id.String(), http.StatusSeeOther)
+}
+
+func (a *App) handleAdminTicketClaim(w http.ResponseWriter, r *http.Request) {
+	pool, ok := a.adminPool()
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	uid, ok := a.currentUUID(r)
+	if !ok {
+		http.Redirect(w, r, "/admin/tickets", http.StatusSeeOther)
+		return
+	}
+	id := parseUUIDText(chi.URLParam(r, "id"))
+	if !id.Valid {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	won, err := ClaimTicket(r.Context(), pool, id, uid)
+	if err != nil {
+		writeGenericError(w)
+		return
+	}
+	if !won {
+		http.Error(w, "ticket already claimed by another operator", http.StatusConflict)
 		return
 	}
 	http.Redirect(w, r, "/admin/tickets/"+id.String(), http.StatusSeeOther)

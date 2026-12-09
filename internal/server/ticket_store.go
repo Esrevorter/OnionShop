@@ -138,3 +138,57 @@ func UserTicketEvent(ctx context.Context, pool *pgxpool.Pool, id, userID pgtype.
 	}
 	return tx.Commit(ctx)
 }
+
+// StaffTicketReply appends a staff answer and advances the state machine under a row
+// lock (U-15): two operators answering concurrently serialize instead of both applying
+// from the same prior status. Audited (U-17).
+func StaffTicketReply(ctx context.Context, pool *pgxpool.Pool, id, staffID pgtype.UUID, body string) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var current string
+	if err := tx.QueryRow(ctx, `SELECT status FROM tickets WHERE id=$1 FOR UPDATE`, id).Scan(&current); err != nil {
+		return err
+	}
+	next, err := ApplyTicket(TicketStatus(current), TEventStaffAnswers)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO ticket_messages (ticket_id, author_id, body, is_staff) VALUES ($1,$2,$3,true)`, id, staffID, body); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE tickets SET status=$1, updated_at=now(), assigned_to=COALESCE(assigned_to,$2), claimed_at=COALESCE(claimed_at,now()) WHERE id=$3`, string(next), staffID, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO audit_log (actor_id, actor_kind, action, target, details) VALUES ($1,'user','ticket.staff_reply','tickets:'||$2::text,'{}')`, staffID, id); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// ClaimTicket assigns an unclaimed ticket to exactly one operator (U-16); a second
+// concurrent claim loses. Re-claim by the same operator is a no-op success.
+func ClaimTicket(ctx context.Context, pool *pgxpool.Pool, id, staffID pgtype.UUID) (bool, error) {
+	tag, err := pool.Exec(ctx, `UPDATE tickets SET assigned_to=$2, claimed_at=now() WHERE id=$1 AND (assigned_to IS NULL OR assigned_to=$2)`, id, staffID)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() == 1 {
+		_, _ = pool.Exec(ctx, `INSERT INTO audit_log (actor_id, actor_kind, action, target, details) VALUES ($1,'user','ticket.claim','tickets:'||$2::text,'{}')`, staffID, id)
+		return true, nil
+	}
+	return false, nil
+}
+
+// MarkTicketRead / UnreadTicketsForStaff implement per-operator read state (U-18).
+func MarkTicketRead(ctx context.Context, pool *pgxpool.Pool, id, staffID pgtype.UUID) {
+	_, _ = pool.Exec(ctx, `INSERT INTO ticket_reads (ticket_id, user_id) VALUES ($1,$2) ON CONFLICT (ticket_id, user_id) DO UPDATE SET read_at=now()`, id, staffID)
+}
+
+func UnreadTicketsForStaff(ctx context.Context, pool *pgxpool.Pool, staffID pgtype.UUID) (int64, error) {
+	var n int64
+	err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM tickets t WHERE t.status <> 'closed' AND NOT EXISTS (SELECT 1 FROM ticket_reads r WHERE r.ticket_id=t.id AND r.user_id=$1)`, staffID).Scan(&n)
+	return n, err
+}
