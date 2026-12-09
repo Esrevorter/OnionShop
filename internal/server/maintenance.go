@@ -153,16 +153,24 @@ func (a *App) renderMaintenance(w http.ResponseWriter, m maintenanceInfo) {
 // AdminMaintenanceData drives the operator console.
 type AdminMaintenanceData struct {
 	AuthData
-	On      bool
-	Message string
-	ETA     string
-	Updated string
+	On            bool
+	Message       string
+	ETA           string
+	Updated       string
+	BreakerAuto   bool
+	BreakerReason string
+	LastMove      string
+	Trip          string
+	Resume        string
+	Window        string
+	Calm          string
 }
 
 func (a *App) registerMaintenanceRoutes(r chi.Router) {
 	admin := a.RequireRole("admin")
 	r.Method(http.MethodGet, "/admin/maintenance", admin(http.HandlerFunc(a.handleAdminMaintenance)))
 	r.Method(http.MethodPost, "/admin/maintenance", admin(http.HandlerFunc(a.handleAdminMaintenanceSave)))
+	r.Method(http.MethodPost, "/admin/maintenance/volatility", admin(http.HandlerFunc(a.handleAdminVolatilitySave)))
 	r.Method(http.MethodGet, "/admin/maintenance/preview", admin(http.HandlerFunc(a.handleAdminMaintenancePreview)))
 	go a.maintenanceLoop()
 	go a.volatilityLoop()
@@ -179,7 +187,86 @@ func (a *App) handleAdminMaintenance(w http.ResponseWriter, r *http.Request) {
 	if !m.Updated.IsZero() {
 		data.Updated = m.Updated.UTC().Format("15:04:05 UTC")
 	}
+	m2 := maintenanceCurrent()
+	data.BreakerAuto = m2.Auto
+	data.BreakerReason = m2.Reason
+	if mv, ok := volatilityLastMove.Load().(float64); ok {
+		data.LastMove = strconv.FormatFloat(mv, 'f', 2, 64)
+	}
+	data.Trip, data.Resume, data.Window, data.Calm = "8", "4", "15", "5"
+	if rows, err := poolQuerySettings(r.Context(), a); err == nil {
+		for k, v := range rows {
+			switch k {
+			case "volatility_trip_pct":
+				data.Trip = v
+			case "volatility_resume_pct":
+				data.Resume = v
+			case "volatility_window_min":
+				data.Window = v
+			case "volatility_calm_ticks":
+				data.Calm = v
+			}
+		}
+	}
 	a.renderAs(w, "admin_maintenance", http.StatusOK, data)
+}
+
+func poolQuerySettings(ctx context.Context, a *App) (map[string]string, error) {
+	pool, ok := a.deps.Pool.(*pgxpool.Pool)
+	if !ok {
+		return nil, context.Canceled
+	}
+	rows, err := pool.Query(ctx, `SELECT key, value FROM site_settings WHERE key LIKE 'volatility_%'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if rows.Scan(&k, &v) == nil {
+			out[k] = v
+		}
+	}
+	return out, rows.Err()
+}
+
+// handleAdminVolatilitySave tunes the breaker with validated bounds (U-30).
+func (a *App) handleAdminVolatilitySave(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	if honeypotTriggered(r) {
+		http.Redirect(w, r, "/admin/maintenance", http.StatusSeeOther)
+		return
+	}
+	pool, ok := a.deps.Pool.(*pgxpool.Pool)
+	uid := currentUserUUID(r.Context(), a.sm)
+	if !ok || uid == nil {
+		writeGenericError(w)
+		return
+	}
+	trip, e1 := strconv.ParseFloat(strings.TrimSpace(r.FormValue("trip_pct")), 64)
+	resume, e2 := strconv.ParseFloat(strings.TrimSpace(r.FormValue("resume_pct")), 64)
+	window, e3 := strconv.Atoi(strings.TrimSpace(r.FormValue("window_min")))
+	calm, e4 := strconv.Atoi(strings.TrimSpace(r.FormValue("calm_ticks")))
+	if e1 != nil || e2 != nil || e3 != nil || e4 != nil ||
+		trip < 0.1 || trip > 100 || resume < 0.1 || resume >= trip ||
+		window < 1 || window > 240 || calm < 1 || calm > 60 {
+		http.Error(w, "invalid breaker bounds: need 0.1 <= resume < trip <= 100, window 1-240 min, calm 1-60 ticks", http.StatusUnprocessableEntity)
+		return
+	}
+	for k, v := range map[string]string{
+		"volatility_trip_pct":   strconv.FormatFloat(trip, 'f', -1, 64),
+		"volatility_resume_pct": strconv.FormatFloat(resume, 'f', -1, 64),
+		"volatility_window_min": strconv.Itoa(window),
+		"volatility_calm_ticks": strconv.Itoa(calm),
+	} {
+		setSetting(r.Context(), pool, k, v)
+	}
+	if a.auth != nil {
+		_ = a.auth.AuditAppend(r.Context(), *uid, "user", "site.volatility.config", "site:volatility", "{}")
+	}
+	log.Printf("server: volatility breaker tuned by admin (trip=%.2f resume=%.2f window=%d calm=%d)", trip, resume, window, calm)
+	http.Redirect(w, r, "/admin/maintenance", http.StatusSeeOther)
 }
 
 func (a *App) handleAdminMaintenancePreview(w http.ResponseWriter, r *http.Request) {

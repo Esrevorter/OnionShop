@@ -5,6 +5,7 @@ import (
 	"log"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,6 +64,9 @@ const volatilityMessage = "Trading is temporarily paused because cryptocurrency 
 
 var onceVolatilityLoop sync.Once
 
+// volatilityLastMove exposes the latest window move to the operator console (U-30).
+var volatilityLastMove atomic.Value
+
 func (a *App) volatilityLoop() {
 	pool, ok := a.deps.Pool.(*pgxpool.Pool)
 	if !ok {
@@ -116,6 +120,7 @@ func (a *App) volatilityLoop() {
 					rows.Close()
 				}
 				move := windowMovePct(samples, time.Duration(windowMin)*time.Minute, time.Now())
+				volatilityLastMove.Store(move)
 				log.Printf("volatility: samples=%d move=%.4f%% trip=%.4f auto=%v", len(samples), move, trip, autoOn)
 				action, ns := evaluateBreaker(move, trip, resume, st, calmTicks, autoOn)
 				st = ns

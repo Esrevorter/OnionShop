@@ -56,6 +56,27 @@
         <button type="submit" class="button">Resume service now</button>
       </form>
     </div>
+    <div class="divider"></div>
+    <h2>Volatility breaker</h2>
+    {{if .BreakerAuto}}<p><span class="badge badge-warning">Auto-pause active ({{.BreakerReason}})</span></p>{{else}}<p><span class="badge badge-success">Breaker armed — market live</span></p>{{end}}
+    {{if .LastMove}}<p class="form-help">Last window move: {{.LastMove}}%. The breaker trips at {{.Trip}}% and resumes below {{.Resume}}% for {{.Calm}} calm ticks ({{.Window}}-minute window).</p>{{else}}<p class="form-help">No feed quote evaluated yet since startup.</p>{{end}}
+    <form method="post" action="/admin/maintenance/volatility" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+      <label>Trip threshold (% move in window)
+        <input type="number" name="trip_pct" step="0.1" min="0.1" max="100" value="{{.Trip}}" required>
+      </label>
+      <label>Resume threshold (% — must be below trip)
+        <input type="number" name="resume_pct" step="0.1" min="0.1" max="100" value="{{.Resume}}" required>
+      </label>
+      <label>Window (minutes)
+        <input type="number" name="window_min" min="1" max="240" value="{{.Window}}" required>
+      </label>
+      <label>Calm ticks before resume
+        <input type="number" name="calm_ticks" min="1" max="60" value="{{.Calm}}" required>
+      </label>
+      <div class="form-actions"><button type="submit" class="button">Save breaker thresholds</button></div>
+      <p class="form-help">A pause you set by hand is never cleared by the breaker. Trips and resumes raise operator alerts.</p>
+    </form>
   </div>
 </section>
 {{end}}
