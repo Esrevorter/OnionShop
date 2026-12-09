@@ -102,3 +102,8 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-20 staff navigation: Support inbox link for mod/admin so the operator queue is reachable; IsStaff in baseData. Live proof: vendor ticket appears in operator /admin/tickets.
 
 - [x] U-20b staff nav group (mod+admin): Support inbox + Disputes; customer-side /tickets remains the user's own list. Live proof: mod sees the vendor's open ticket in /admin/tickets; vendor sees no staff nav.
+
+- [x] U-15 ticket status reads FOR UPDATE; staff reply in StaffTicketReply under row lock; concurrent replies serialize (behavioral pin).
+- [x] U-16 assigned_to/claimed_at migration + ClaimTicket single-winner + claim route + auto-claim on reply.
+- [x] U-17 staff replies and claims audited.
+- [x] U-18 ticket_reads per-operator read state + unread helper (behavioral pin).
