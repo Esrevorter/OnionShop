@@ -61,6 +61,7 @@ type AuthData struct {
 	CsrfToken                string
 	IsAuthenticated          bool
 	IsAdmin                  bool
+	IsStaff                  bool
 	IsVendor                 bool
 	Captcha                  *CaptchaChallenge
 	HoneypotHidden           bool
@@ -1498,6 +1499,7 @@ func (a *App) baseData(r *http.Request) AuthData {
 		CsrfToken:       CSRFToken(ctx, a.sm),
 		IsAuthenticated: uidStr != "",
 		IsAdmin:         role == "admin",
+		IsStaff:         role == "admin" || role == "mod",
 		IsVendor:        role == "vendor",
 		CaptchaTextAlt:  captchaTextAlt(),
 	}

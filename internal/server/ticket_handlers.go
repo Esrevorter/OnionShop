@@ -73,15 +73,23 @@ func (a *App) handleTicketCreate(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
+	data := a.baseData(r)
+	fail := func(msg string) {
+		data.Error = msg
+		if data.Captcha = a.newChallenge(w, r, "ticket"); data.Captcha == nil {
+			return
+		}
+		a.render(w, "ticket_new", http.StatusUnprocessableEntity, data)
+	}
 	if honeypotTriggered(r) || !a.requireFriction(w, r, "ticket") {
-		http.Redirect(w, r, "/tickets/new", http.StatusSeeOther)
+		fail("challenge failed, please try again")
 		return
 	}
 	category := strings.TrimSpace(r.FormValue("category"))
 	subject := strings.TrimSpace(r.FormValue("subject"))
 	body := strings.TrimSpace(r.FormValue("body"))
 	if !ticketCategories[category] || len(subject) < 3 || len(subject) > 200 || len(body) < 1 || len(body) > 10000 {
-		http.Redirect(w, r, "/tickets/new", http.StatusSeeOther)
+		fail("pick a category, a subject of 3-200 characters and a message of 1-10000 characters")
 		return
 	}
 	id, err := CreateTicket(r.Context(), pool, uid, category, subject, body)

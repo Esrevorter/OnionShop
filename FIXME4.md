@@ -97,3 +97,6 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-16 claim/assignment: assigned_to/claimed_at migration, ClaimTicket single-winner, claim route+handler, auto-claim on reply.
 - [x] U-17 staff replies and claims audited.
 - [x] U-18 per-operator read state (ticket_reads) + unread count helper; behavioral pin.
+
+- [x] U-19 ticket create/reply validation and friction failures rendered explicit errors with a fresh challenge instead of silent redirects (a 'sent' ticket that never existed).
+- [x] U-20 staff navigation: Support inbox link for mod/admin so the operator queue is reachable; IsStaff in baseData. Live proof: vendor ticket appears in operator /admin/tickets.
