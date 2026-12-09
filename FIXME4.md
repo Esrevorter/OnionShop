@@ -100,3 +100,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 
 - [x] U-19 ticket create/reply validation and friction failures rendered explicit errors with a fresh challenge instead of silent redirects (a 'sent' ticket that never existed).
 - [x] U-20 staff navigation: Support inbox link for mod/admin so the operator queue is reachable; IsStaff in baseData. Live proof: vendor ticket appears in operator /admin/tickets.
+
+- [x] U-20b staff nav group (mod+admin): Support inbox + Disputes; customer-side /tickets remains the user's own list. Live proof: mod sees the vendor's open ticket in /admin/tickets; vendor sees no staff nav.

@@ -64,6 +64,15 @@
           </div>
         </details>
         {{end}}
+        {{if .IsStaff}}
+        <details class="nav-group">
+          <summary>Staff</summary>
+          <div class="nav-menu">
+            <a href="/admin/tickets">Support inbox</a>
+            <a href="/admin/disputes">Disputes</a>
+          </div>
+        </details>
+        {{end}}
         {{if .IsAdmin}}
         <details class="nav-group">
           <summary>Admin</summary>
