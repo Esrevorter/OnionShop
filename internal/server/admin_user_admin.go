@@ -2,7 +2,6 @@ package server
 
 import (
 	"github.com/jackc/pgx/v5/pgtype"
-	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -86,7 +85,7 @@ func (a *App) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) {
 			INSERT INTO vendors (user_id, shop_name, approved)
 			VALUES ($1,$2,TRUE)
 			ON CONFLICT DO NOTHING`, newUID, shop); verr != nil {
-			log.Printf("ALERT: vendor bootstrap row failed for new user %s: %v", uuidString(newUID), sanitizedErr(verr))
+			alertf("high", "ops", "vendor bootstrap row failed for new user %s: %v", uuidString(newUID), sanitizedErr(verr))
 		}
 	}
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)

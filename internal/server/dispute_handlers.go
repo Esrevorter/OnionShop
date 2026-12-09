@@ -236,7 +236,7 @@ func (a *App) handleResolveDispute(w http.ResponseWriter, r *http.Request) {
 			writeGenericError(w)
 			return
 		} else if tag.RowsAffected() != 1 {
-			log.Printf("ALERT: dispute refund settled but order %s state changed concurrently; RECONCILE", uuidString(oid))
+			alertf("high", "ops", "dispute refund settled but order %s state changed concurrently; RECONCILE", uuidString(oid))
 		}
 	} else {
 		if err := PostEscrowRelease(ctx, pool, vid, oid, pico); err != nil {
@@ -248,7 +248,7 @@ func (a *App) handleResolveDispute(w http.ResponseWriter, r *http.Request) {
 			writeGenericError(w)
 			return
 		} else if tag.RowsAffected() != 1 {
-			log.Printf("ALERT: dispute release settled but order %s state changed concurrently; RECONCILE", uuidString(oid))
+			alertf("high", "ops", "dispute release settled but order %s state changed concurrently; RECONCILE", uuidString(oid))
 		}
 		_ = notifyOrderEvent(ctx, pool, oid, "released", "Dispute resolved in the vendor's favour.")
 	}
@@ -259,7 +259,7 @@ func (a *App) handleResolveDispute(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if rerr != nil {
-		log.Printf("ALERT: dispute %s money settled but resolution record failed; RECONCILE: %v", uuidString(did), rerr)
+		alertf("high", "ops", "dispute %s money settled but resolution record failed; RECONCILE: %v", uuidString(did), rerr)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}

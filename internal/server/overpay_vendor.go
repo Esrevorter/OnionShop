@@ -130,10 +130,10 @@ func (a *App) handleVendorPayoutCommit(w http.ResponseWriter, r *http.Request) {
 		if _, werr := pool.Exec(ctx, `INSERT INTO vendor_payout_addresses (vendor_id, address, pgp_signature, verified)
 			VALUES ($1,$2,'decrypt-challenge',true)
 			ON CONFLICT (vendor_id, address) DO UPDATE SET verified=true, revoked_at=NULL`, vrow.ID, addr); werr != nil {
-			log.Printf("ALERT: write failed: %v", werr)
+			alertf("high", "ops", "write failed: %v", werr)
 		}
 		if _, serr := pool.Exec(ctx, `DELETE FROM payout_challenges WHERE vendor_id=$1`, vrow.ID); serr != nil {
-			log.Printf("ALERT: overpay write failed: %v", sanitizedErr(serr))
+			alertf("high", "ops", "overpay write failed: %v", sanitizedErr(serr))
 		}
 		http.Redirect(w, r, "/vendor/payout-address", http.StatusSeeOther)
 		return
@@ -160,7 +160,7 @@ func (a *App) handleVendorPayoutCommit(w http.ResponseWriter, r *http.Request) {
 	if _, serr := pool.Exec(ctx, `INSERT INTO payout_challenges (vendor_id, address, plain) VALUES ($1,$2,$3)
 		ON CONFLICT (vendor_id) DO UPDATE SET address=EXCLUDED.address, plain=EXCLUDED.plain, created_at=now(), expires_at=now() + interval '10 minutes'`,
 		vrow.ID, address, plain); serr != nil {
-		log.Printf("ALERT: overpay write failed: %v", sanitizedErr(serr))
+		alertf("high", "ops", "overpay write failed: %v", sanitizedErr(serr))
 	}
 	http.Redirect(w, r, "/vendor/payout-address", http.StatusSeeOther)
 }

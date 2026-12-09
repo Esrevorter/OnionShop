@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -156,7 +155,7 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	if err != nil {
 		if AmbiguousBroadcast(err) {
 			_, _ = pool.Exec(moneyCtx, `UPDATE orders SET payment_flag='refund_unknown', updated_at=now() WHERE id=$1`, orderID)
-			log.Printf("ALERT: order %s refund broadcast ambiguous (%v); automatic retry disabled", uuidString(orderID), err)
+			alertf("high", "ops", "order %s refund broadcast ambiguous (%v); automatic retry disabled", uuidString(orderID), err)
 		}
 		return fmt.Errorf("refund broadcast failed for order %s: %w", uuidString(orderID), err)
 	}
@@ -164,7 +163,7 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 		if _, err := pool.Exec(moneyCtx, `UPDATE orders SET refund_tx=$1 WHERE id=$2`, tx, orderID); err == nil {
 			break
 		} else if attempt == 2 {
-			log.Printf("ALERT: refund tx %s broadcast for order %s but refund_tx record failed; ledger legs guard re-send: %v", tx, uuidString(orderID), err)
+			alertf("high", "ops", "refund tx %s broadcast for order %s but refund_tx record failed; ledger legs guard re-send: %v", tx, uuidString(orderID), err)
 		}
 	}
 	if err := PostEscrowRefund(moneyCtx, pool, orderID, pico); err != nil {

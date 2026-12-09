@@ -41,7 +41,7 @@ func TestFixme3ABPins(t *testing.T) {
 	if _, _, err := decodeArgon("argon2id$v=19$3,65536,-1,32$c2FsdHNhbHQ$c2FsdHNhbHRzYWx0"); err == nil {
 		t.Fatalf("T-05: negative-thread record accepted")
 	}
-	if !strings.Contains(f3src(t, "admin_handlers.go"), "ALERT: admin ban session kill failed") {
+	if !strings.Contains(f3src(t, "admin_handlers.go"), "admin ban session kill failed") {
 		t.Fatalf("T-06: ban invalidation must retry and ALERT")
 	}
 }

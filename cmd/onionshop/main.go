@@ -145,6 +145,7 @@ func main() {
 		log.Fatalf("postgres unavailable — refusing to start without a database: %v", err)
 	}
 	deps.Pool = pool
+	server.SetAlertPool(pool)
 	defer pool.Close() // pgxpool.Pool.Close() returns no value
 
 	// Redis is used for rate limiting and the session fast path. The session

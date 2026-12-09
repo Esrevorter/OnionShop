@@ -269,7 +269,7 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 		txh, serr := NewMoneroProvider().SendTransaction(moneyCtx, wr.XmrAddress, wr.AmountPiconero)
 		if serr != nil && AmbiguousBroadcast(serr) {
 			// U-02: coins MAY have moved; keep the claim terminal and reconcile manually.
-			log.Printf("ALERT: withdrawal %s broadcast ambiguous (%v); claim stays paid, reconcile via wallet out-transfers", uuidString(wid), serr)
+			alertf("high", "ops", "withdrawal %s broadcast ambiguous (%v); claim stays paid, reconcile via wallet out-transfers", uuidString(wid), serr)
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}

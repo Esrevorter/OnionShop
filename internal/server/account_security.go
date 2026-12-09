@@ -1,7 +1,6 @@
 package server
 
 import (
-	"log"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -65,7 +64,7 @@ func (a *App) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ierr := a.InvalidateUserSessions(r.Context(), uid.String()); ierr != nil {
-		log.Printf("ALERT: session invalidation failed for %s: %v", uid.String(), sanitizedErr(ierr))
+		alertf("high", "ops", "session invalidation failed for %s: %v", uid.String(), sanitizedErr(ierr))
 		writeGenericError(w)
 		return
 	}
@@ -111,7 +110,7 @@ func (a *App) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ierr := a.InvalidateUserSessions(r.Context(), uid.String()); ierr != nil {
-		log.Printf("ALERT: session invalidation failed for %s: %v", uid.String(), sanitizedErr(ierr))
+		alertf("high", "ops", "session invalidation failed for %s: %v", uid.String(), sanitizedErr(ierr))
 		writeGenericError(w)
 		return
 	}

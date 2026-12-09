@@ -127,7 +127,7 @@ func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
 			WHERE l.idempotency_key LIKE 'withdraw:'||w.id::text||':%')`).Scan(&unledgered); err != nil {
 		log.Printf("server: money invariant query failed: %v", sanitizedErr(err))
 	} else if unledgered > 0 {
-		log.Printf("MONEY INVARIANT VIOLATED: %d paid withdrawal(s) have no ledger legs — RECONCILE", unledgered)
+		alertf("critical", "money", "%d paid withdrawal(s) have no ledger legs — RECONCILE", unledgered)
 	}
 	var owed int64
 	if err := pool.QueryRow(ctx, `
@@ -146,7 +146,7 @@ func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
 		return
 	}
 	if owed > bal.Result.UnlockedBalance {
-		log.Printf("MONEY INVARIANT VIOLATED: vendor obligations %d exceed hot-wallet unlocked %d (shortfall %d)",
+		alertf("critical", "money", "vendor obligations %d exceed hot-wallet unlocked %d (shortfall %d)",
 			owed, bal.Result.UnlockedBalance, owed-bal.Result.UnlockedBalance)
 	}
 }

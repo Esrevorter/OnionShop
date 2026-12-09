@@ -203,13 +203,13 @@ func (a *App) adminDisputeResolve(w http.ResponseWriter, r *http.Request, event 
 	}
 	if resolution == "released" {
 		if err := PostEscrowRelease(moneyCtx, pool, vid, pgtypeUUIDFromIface(orderID), pico); err != nil {
-			log.Printf("ALERT: dispute release ledger post failed for order %s: %v", id.String(), sanitizedErr(err))
+			alertf("high", "ops", "dispute release ledger post failed for order %s: %v", id.String(), sanitizedErr(err))
 			writeGenericError(w)
 			return
 		}
 	} else {
 		if err := PostEscrowRefund(moneyCtx, pool, pgtypeUUIDFromIface(orderID), pico); err != nil {
-			log.Printf("ALERT: dispute refund ledger post failed for order %s: %v", id.String(), sanitizedErr(err))
+			alertf("high", "ops", "dispute refund ledger post failed for order %s: %v", id.String(), sanitizedErr(err))
 			writeGenericError(w)
 			return
 		}

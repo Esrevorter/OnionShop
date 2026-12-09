@@ -1,0 +1,16 @@
+{{template "layout" .}}
+{{define "title"}}Admin · Alerts · OnionShop{{end}}
+{{define "body"}}
+<section class="admin-layout">
+  <div class="admin-header"><h1>Operator alerts</h1><a href="/admin" class="btn-secondary">← Dashboard</a></div>
+  <div class="table-container"><table class="data-table">
+    <thead><tr><th>When</th><th>Severity</th><th>Kind</th><th>Message</th><th>State</th></tr></thead>
+    <tbody>
+    {{if .Alerts}}{{range .Alerts}}
+      <tr><td>{{.CreatedAt}}</td><td><span class="badge {{if eq .Severity "critical"}}badge-danger{{else}}badge-warning{{end}}">{{.Severity}}</span></td><td>{{.Kind}}</td><td class="u-prose">{{.Message}}</td>
+      <td>{{if .Acked}}acked{{else}}<form method="post" action="/admin/alerts/{{.ID}}/ack"><input type="hidden" name="csrf_token" value="{{$.CsrfToken}}"><button type="submit" class="btn-secondary">Ack</button></form>{{end}}</td></tr>
+    {{end}}{{else}}<tr><td colspan="5" class="text-muted u-center">No alerts.</td></tr>{{end}}
+    </tbody>
+  </table></div>
+</section>
+{{end}}

@@ -142,7 +142,7 @@ func (a *App) handleAdminBanUser(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if kerr != nil {
-			log.Printf("ALERT: admin ban session kill failed for %s (live status check still denies): %v", targetID, kerr)
+			alertf("high", "ops", "admin ban session kill failed for %s (live status check still denies): %v", targetID, kerr)
 		}
 	}
 

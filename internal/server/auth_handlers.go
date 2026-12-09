@@ -1039,7 +1039,7 @@ func (a *App) handleAccount(w http.ResponseWriter, r *http.Request) {
 				}
 			case nil:
 			default:
-				log.Printf("ALERT: backup_codes_show unexpected session type %T", v)
+				alertf("high", "ops", "backup_codes_show unexpected session type %T", v)
 			}
 			if len(data.BackupCodes) == 0 && u.BackupCodes != "" {
 				data.BackupCodes = []string{fmt.Sprintf("%d backup codes outstanding (displayed once at enrolment)", len(strings.Split(u.BackupCodes, ",")))}
@@ -1094,7 +1094,7 @@ func (a *App) handlePhraseSubmit(w http.ResponseWriter, r *http.Request) {
 		if uid := CurrentUserID(r.Context(), a.sm); uid != "" {
 			if u, ok := parseUUID(uid); ok {
 				if _, werr := pool.Exec(r.Context(), `UPDATE users SET anti_phishing_phrase=$1 WHERE id=$2`, phrase, u); werr != nil {
-					log.Printf("ALERT: write failed: %v", werr)
+					alertf("high", "ops", "write failed: %v", werr)
 				}
 			}
 		}

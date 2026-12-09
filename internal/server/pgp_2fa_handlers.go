@@ -237,7 +237,7 @@ func (a *App) handleBackupCodesRegenerate(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if _, werr := pg.pool.Exec(ctx, `UPDATE users SET backup_codes=$2, updated_at=now() WHERE id=$1`, *uid, strings.Join(hashBackupCodes(codes), ",")); werr != nil {
-		log.Printf("ALERT: backup code regenerate write failed: %v", sanitizedErr(werr))
+		alertf("high", "ops", "backup code regenerate write failed: %v", sanitizedErr(werr))
 		writeGenericError(w)
 		return
 	}

@@ -161,7 +161,7 @@ func (a *App) handleOrderRelease(w http.ResponseWriter, r *http.Request) {
 
 	var disputeCount int
 	if err := pool.QueryRow(r.Context(), `SELECT COUNT(*) FROM disputes WHERE order_id=$1 AND resolution IS NULL`, id).Scan(&disputeCount); err != nil {
-		log.Printf("ALERT: dispute-count lookup failed for order %s; refusing release: %v", uuidString(id), sanitizedErr(err))
+		alertf("high", "ops", "dispute-count lookup failed for order %s; refusing release: %v", uuidString(id), sanitizedErr(err))
 		writeGenericError(w)
 		return
 	}
@@ -225,7 +225,7 @@ func (a *App) handleOrderCancel(w http.ResponseWriter, r *http.Request) {
 	// Refund FIRST: if the broadcast or ledger fails the order stays in escrow
 	// and the buyer can retry, instead of showing "refunded" with no money moved.
 	if err := refundOrder(r.Context(), pool, NewMoneroProvider(), id); err != nil {
-		log.Printf("ALERT: refund broadcast but ledger post failed for order %s: %v", uuidString(id), err)
+		alertf("high", "ops", "refund broadcast but ledger post failed for order %s: %v", uuidString(id), err)
 		log.Printf("server: cancel refund failed for order %s: %v", uuidString(id), err)
 		writeGenericError(w)
 		return

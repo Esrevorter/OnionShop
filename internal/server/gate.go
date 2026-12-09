@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html/template"
-	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -36,7 +35,7 @@ func gateKey() []byte {
 		return []byte(k)
 	}
 	gateDevKeyWarn.Do(func() {
-		log.Printf("ALERT: SESSION_HASH_KEY unset; gate passes use the development key and are forgeable")
+		alertf("high", "ops", "SESSION_HASH_KEY unset; gate passes use the development key and are forgeable")
 	})
 	return []byte("onionshop-gate-development-key")
 }

@@ -60,7 +60,7 @@ func TestMediumPins(t *testing.T) {
 	if !strings.Contains(msrc(t, "../store/sessions.go"), "durable row saved") {
 		t.Fatalf("mirror commit must be non-fatal")
 	}
-	if !strings.Contains(msrc(t, "vendor_handlers.go"), "ALERT: session invalidation after vendor approval failed") {
+	if !strings.Contains(msrc(t, "vendor_handlers.go"), "session invalidation after vendor approval failed") {
 		t.Fatalf("approval invalidation must retry with ALERT")
 	}
 }

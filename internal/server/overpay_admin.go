@@ -1,7 +1,6 @@
 package server
 
 import (
-	"log"
 	"net/http"
 	"strconv"
 
@@ -92,7 +91,7 @@ func (a *App) handleAdminOverpayApprove(w http.ResponseWriter, r *http.Request) 
 	}
 	if _, werr := pool.Exec(r.Context(), `UPDATE overpay_refunds SET status='approved', updated_at=now()
 		WHERE id=$1 AND (status IN ('proposed','exception') OR (status='failed' AND reason='broadcast_error' AND COALESCE(tx_hash,'')=''))`, id); werr != nil {
-		log.Printf("ALERT: write failed: %v", werr)
+		alertf("high", "ops", "write failed: %v", werr)
 	}
 	http.Redirect(w, r, "/admin/overpay", http.StatusSeeOther)
 }
@@ -107,7 +106,7 @@ func (a *App) handleAdminOverpayConfig(w http.ResponseWriter, r *http.Request) {
 	set := func(key, val string) {
 		if _, serr := pool.Exec(ctx, `INSERT INTO site_settings (key, value, updated_at) VALUES ($1,$2,now())
 			ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, key, val); serr != nil {
-			log.Printf("ALERT: overpay write failed: %v", sanitizedErr(serr))
+			alertf("high", "ops", "overpay write failed: %v", sanitizedErr(serr))
 		}
 	}
 	if v := r.FormValue("enabled"); v == "1" || v == "0" {

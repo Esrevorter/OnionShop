@@ -30,7 +30,7 @@ func overpayDailySpent(ctx context.Context, pool *pgxpool.Pool) int64 {
 	err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(net_piconero+fee_piconero),0)
 		FROM overpay_refunds WHERE status='settled' AND settled_at >= date_trunc('day', now())`).Scan(&n)
 	if err != nil {
-		log.Printf("ALERT: overpay daily-spent query failed; failing closed: %v", err)
+		alertf("high", "ops", "overpay daily-spent query failed; failing closed: %v", err)
 		return math.MaxInt64
 	}
 	return n
@@ -126,7 +126,7 @@ func broadcastOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 		if AmbiguousBroadcast(err) {
 			// U-02: may have broadcast; exclude from automatic retry (F-01 selects only broadcast_error).
 			reason = "broadcast_unknown"
-			log.Printf("ALERT: overpay %s broadcast ambiguous (%v); reconcile manually", uuidString(obID), err)
+			alertf("high", "ops", "overpay %s broadcast ambiguous (%v); reconcile manually", uuidString(obID), err)
 		}
 		_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason=$2, updated_at=now() WHERE id=$1 AND status NOT IN ('settled','broadcast')`, obID, reason)
 		return fmt.Errorf("server: overpay broadcast: %w", err)
@@ -253,7 +253,7 @@ func SweepOverpayDust(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 			// Nothing sent: return the dust so a later tick retries.
 			_, _ = pool.Exec(ctx, `UPDATE overpay_dust SET balance_piconero=balance_piconero+$4, updated_at=now()
 				WHERE beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr, g.total)
-			log.Printf("ALERT: overpay dust broadcast failed for address %s: %v", hashKey(g.addr), err)
+			alertf("high", "ops", "overpay dust broadcast failed for address %s: %v", hashKey(g.addr), err)
 			continue
 		}
 		// F-03: coins have moved. Pin every contributing obligation to
@@ -267,7 +267,7 @@ func SweepOverpayDust(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 			// with the tx hash so the settle-only retry reconciles them (no re-send).
 			_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='broadcast', tx_hash=$4, updated_at=now()
 				WHERE status='accumulated' AND beneficiary_kind=$1 AND beneficiary_id=$2 AND address=$3`, g.kind, g.ben, g.addr, txh)
-			log.Printf("ALERT: dust tx %s sent but member query failed: %v; obligations left broadcast for settle-only reconcile", txh, err)
+			alertf("high", "ops", "dust tx %s sent but member query failed: %v; obligations left broadcast for settle-only reconcile", txh, err)
 			daily += net + fee
 			continue
 		}

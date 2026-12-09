@@ -115,3 +115,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-24 resolve/close forms lacked the friction partial while the handler required it => silent bounce, status unchanged. Friction added to both forms; friction failure now 422 with message; illegal transition 409. Live proof: answered->resolved and open->closed via operator.
 
 - [x] U-26 staff ticket events wrote the raw reason into audit_log.details (jsonb) => 22P02 aborted the tx => opaque commit-rollback 500. Reason now json-marshalled; audit insert errors abort loudly with a log; stage logging added. Live proof: answered->resolved, open->closed.
+
+- [x] U-27 ALERT/MONEY INVARIANT emits persist to operator_alerts (10m dedupe) and surface at /admin/alerts with ack + staff nav link; pool wired at startup; pins assert message text. Live proof: real 5-minute-tick invariant alert queued and acked.
