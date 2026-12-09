@@ -282,7 +282,7 @@ func (a *App) handleOrderDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) registerOrderRoutes(r chi.Router) {
-	anyUser := a.RequireRole("customer", "vendor", "mod", "admin")
+	anyUser := a.RequireRole("customer", "vendor", "admin")
 	r.Method(http.MethodGet, "/orders", anyUser(http.HandlerFunc(a.renderOrdersPage)))
 	r.Method(http.MethodGet, "/orders/{id}", anyUser(http.HandlerFunc(a.handleOrderDetail)))
 	r.Method(http.MethodGet, "/orders/{id}/pay", anyUser(http.HandlerFunc(a.handlePayPage)))

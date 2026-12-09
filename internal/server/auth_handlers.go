@@ -62,6 +62,7 @@ type AuthData struct {
 	IsAuthenticated          bool
 	IsAdmin                  bool
 	IsStaff                  bool
+	IsOperator               bool
 	IsVendor                 bool
 	Captcha                  *CaptchaChallenge
 	HoneypotHidden           bool
@@ -1500,6 +1501,7 @@ func (a *App) baseData(r *http.Request) AuthData {
 		IsAuthenticated: uidStr != "",
 		IsAdmin:         role == "admin",
 		IsStaff:         role == "admin" || role == "mod",
+		IsOperator:      role == "mod",
 		IsVendor:        role == "vendor",
 		CaptchaTextAlt:  captchaTextAlt(),
 	}

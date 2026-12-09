@@ -39,18 +39,18 @@
       OnionShop
     </a>
       {{if .IsSignedIn}}<span class="phrase-badge header-phrase" title="Your personal anti-phishing phrase — verify it on every visit">{{.PersonalPhrase}}</span>{{end}}
-      {{if .IsSignedIn}}<span class="phrase-badge header-tier" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier"><span class="header-tier-label">Your tier:</span> {{.MyTier.Name}}</span>{{end}}
+      {{if and .IsSignedIn (not .IsOperator)}}<span class="phrase-badge header-tier" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier"><span class="header-tier-label">Your tier:</span> {{.MyTier.Name}}</span>{{end}}
     <nav class="site-nav" aria-label="Main navigation">
-      <a href="/">Marketplace</a>
-      <a href="/search">Search</a>
+      {{if not .IsOperator}}<a href="/">Marketplace</a>
+      <a href="/search">Search</a>{{end}}
       <!-- The signed-in links and the signed-out links have very different
            widths. A fixed-width slot for the auth controls keeps the nav row
            from re-wrapping when signing in/out shifts everything below it —
            a classic layout "bounce". -->
       <span class="nav-auth-slot">
         {{if .IsAuthenticated}}
-        <a href="/cart">Cart</a>
-        <a href="/orders">Orders</a>
+        {{if not .IsOperator}}<a href="/cart">Cart</a>
+        <a href="/orders">Orders</a>{{end}}
         {{if .IsVendor}}
         <details class="nav-group">
           <summary>Selling</summary>
@@ -91,9 +91,9 @@
             {{if .PersonalPhrase}}{{end}}
             
     <a href="/account">Settings &amp; Security</a>
-            {{if not (or .IsAdmin .IsVendor)}}<a href="/wallet">Wallet</a>{{end}}
+            {{if not .IsOperator}}{{if not (or .IsAdmin .IsVendor)}}<a href="/wallet">Wallet</a>{{end}}
             <a href="/disputes">Disputes</a>
-            <a href="/tickets">Support Tickets</a>
+            <a href="/tickets">Support Tickets</a>{{end}}
             <a href="/pgp">PGP Tool</a>
             <a href="/help">Help Center</a>
           </div>

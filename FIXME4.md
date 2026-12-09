@@ -109,3 +109,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-18 ticket_reads per-operator read state + unread helper (behavioral pin).
 
 - [x] U-22 staff reply redirect restored (delegation splice had dropped it: 200 empty/white page); claim button, mark-read on detail, unread badge wired; duplicate migration 0040 removed. Live proof: reply renders ticket with new message; claim succeeds.
+
+- [x] U-23 operator (mod) scope: commerce nav hidden (marketplace/search/cart/orders/wallet/own tickets+disputes/tier badge); server guards exclude mod from ticket/checkout/cart/order/dispute/wallet/review surfaces while admin retains access; messaging stays open for staff. Live proof: mod 403 on commerce, admin/buyer unaffected.

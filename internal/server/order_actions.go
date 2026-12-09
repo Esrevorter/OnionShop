@@ -17,7 +17,7 @@ import (
 const escrowGraceDays = 3
 
 func (a *App) registerOrderActionRoutes(r chi.Router) {
-	buyer := a.RequireRole("customer", "vendor", "mod", "admin")
+	buyer := a.RequireRole("customer", "vendor", "admin")
 	vendor := a.RequireRole("vendor", "admin")
 	r.Method(http.MethodPost, "/orders/{id}/ship", vendor(http.HandlerFunc(a.handleOrderShip)))
 	r.Method(http.MethodPost, "/orders/{id}/cancel", buyer(http.HandlerFunc(a.handleOrderCancel)))
