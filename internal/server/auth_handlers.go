@@ -1026,9 +1026,20 @@ func (a *App) handleAccount(w http.ResponseWriter, r *http.Request) {
 			data.PGP2FAEnabled = u.PGP2FAEnabled
 			// T-01: raw codes shown exactly once (Pop clears the session copy); the stored column
 			// holds hashes and must never be rendered as usable codes.
-			if raw, okc := a.sm.Pop(r.Context(), "backup_codes_show").([]string); okc && len(raw) > 0 {
-				data.BackupCodes = raw
-			} else if u.BackupCodes != "" {
+			switch v := a.sm.Pop(r.Context(), "backup_codes_show").(type) {
+			case []string:
+				data.BackupCodes = v
+			case []interface{}:
+				for _, e := range v {
+					if s, oks := e.(string); oks {
+						data.BackupCodes = append(data.BackupCodes, s)
+					}
+				}
+			case nil:
+			default:
+				log.Printf("ALERT: backup_codes_show unexpected session type %T", v)
+			}
+			if len(data.BackupCodes) == 0 && u.BackupCodes != "" {
 				data.BackupCodes = []string{fmt.Sprintf("%d backup codes outstanding (displayed once at enrolment)", len(strings.Split(u.BackupCodes, ",")))}
 			}
 		}

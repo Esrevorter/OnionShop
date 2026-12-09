@@ -16,7 +16,7 @@ func f3src(t *testing.T, n string) string {
 
 func TestFixme3ABPins(t *testing.T) {
 	ah := f3src(t, "auth_handlers.go")
-	if !strings.Contains(ah, "a.sm.Pop(r.Context(), \"backup_codes_show\").([]string)") {
+	if !strings.Contains(ah, "a.sm.Pop(r.Context(), \"backup_codes_show\").(type)") || !strings.Contains(ah, "case []string:") {
 		t.Fatalf("T-01: raw codes must be popped (shown once)")
 	}
 	if strings.Contains(ah, "data.BackupCodes = strings.Split(u.BackupCodes") {

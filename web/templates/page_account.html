@@ -37,12 +37,15 @@
       <p class="form-help">Staff and vendor accounts must enrol a PGP second factor. It uses the key already on your account — no codes, no clock.</p>
       <div class="form-actions"><a class="button" href="/account/2fa/pgp">Set up PGP second factor</a></div>
     {{end}}
-<form method="post" action="/account/2fa/backup-codes/regenerate">
-  <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
-  {{template "friction" .}}
-  <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
-  <button type="submit">Regenerate backup codes</button>
-</form>
+{{if .PGP2FAEnabled}}
+      <p class="form-help">Recovery codes let you sign in once if you lose your PGP key. Each code works once; regenerating replaces the whole set. Codes are shown once, right here, immediately after regenerating — store them offline.</p>
+      {{if .BackupCodes}}<ul class="crypto-frame">{{range .BackupCodes}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+      <form method="post" action="/account/2fa/backup-codes/regenerate">
+        {{template "friction" .}}
+        <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+        <button type="submit">Regenerate recovery codes</button>
+      </form>
+    {{end}}
 
   </div>
   <div class="auth-card">

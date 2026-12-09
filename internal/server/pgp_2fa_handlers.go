@@ -218,6 +218,10 @@ func (a *App) handleBackupCodesRegenerate(w http.ResponseWriter, r *http.Request
 		writeGenericError(w)
 		return
 	}
+	if !u.PGP2FAEnabled {
+		http.Error(w, "recovery codes belong to an enrolled PGP second factor", http.StatusConflict)
+		return
+	}
 	if okv, verr := VerifyPassword(r.FormValue("current_password"), u.PasswordHash); verr != nil || !okv {
 		http.Error(w, "current password is incorrect", http.StatusUnauthorized)
 		return

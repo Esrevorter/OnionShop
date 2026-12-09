@@ -88,3 +88,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 
 - [x] U-11 sanitizedErr preserves diagnostic class/message, redacts URL userinfo and known secrets, bounds length.
 - [x] U-12 regenerate form moved outside the 2FA-disabled branch; visible for enrolled accounts.
+
+- [x] U-13 recovery codes render once (type-tolerant session read), explained, enrolment-gated; duplicate CSRF input removed. Behavioral proof: 8 codes on redirect-target page, absent next GET.
