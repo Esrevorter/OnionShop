@@ -4,6 +4,10 @@
 <section class="admin-layout">
   <div class="admin-header"><h1>{{.Ticket.Subject}}</h1><a href="/admin/tickets" class="btn-secondary">← All Tickets</a></div>
   <p class="muted">{{.Ticket.Category}} · status: <strong>{{.Ticket.Status}}</strong> · updated {{.Ticket.UpdatedAt}}</p>
+  <form method="post" action="/admin/tickets/{{.Ticket.IDStr}}/claim" class="form-actions u-mb-1">
+    <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+    <button type="submit" class="btn-secondary">Claim ticket</button>
+  </form>
   <div class="auth-card u-mb-1">
     {{range .Messages}}
     <div class="card-pad">

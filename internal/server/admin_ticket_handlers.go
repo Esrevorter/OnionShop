@@ -27,7 +27,11 @@ func (a *App) handleAdminTickets(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		AuthData
 		Tickets []TicketRow
+		Unread  int64
 	}{AuthData: a.baseData(r)}
+	if uid, oku := a.currentUUID(r); oku {
+		data.Unread, _ = UnreadTicketsForStaff(r.Context(), pool, uid)
+	}
 	rows, err := pool.Query(r.Context(), `
 		SELECT t.id, t.subject, t.category, t.status, t.updated_at
 		FROM tickets t ORDER BY t.updated_at DESC LIMIT 200`)
@@ -81,6 +85,9 @@ func (a *App) handleAdminTicketDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Ticket.IDStr = formatUUID(tid)
 	data.Ticket.UpdatedAt = formatTime(updated)
+	if uid, oku := a.currentUUID(r); oku {
+		MarkTicketRead(r.Context(), pool, id, uid)
+	}
 	msgs, err := ListTicketMessages(r.Context(), pool, id)
 	if err == nil {
 		data.Messages = msgs
@@ -117,7 +124,7 @@ func (a *App) handleAdminTicketReply(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
-
+	http.Redirect(w, r, "/admin/tickets/"+id.String(), http.StatusSeeOther)
 }
 
 func (a *App) handleAdminTicketResolve(w http.ResponseWriter, r *http.Request) {

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/jackc/pgx/v5/pgtype"
 	"log"
 	"net/http"
 
@@ -64,6 +65,11 @@ func (a *App) handleAdminVendors(w http.ResponseWriter, r *http.Request) {
 func formatUUID(v interface{}) string {
 	if v == nil {
 		return ""
+	}
+	// U-21: pgx scans uuid into interface{} as [16]byte, which has no String();
+	// without this case every list rendered empty ids and links collapsed to the list.
+	if b, ok := v.([16]byte); ok {
+		return uuidString(pgtype.UUID{Bytes: b, Valid: true})
 	}
 	type stringer interface{ String() string }
 	if s, ok := v.(stringer); ok {

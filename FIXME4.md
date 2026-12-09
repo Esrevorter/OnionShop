@@ -107,3 +107,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-16 assigned_to/claimed_at migration + ClaimTicket single-winner + claim route + auto-claim on reply.
 - [x] U-17 staff replies and claims audited.
 - [x] U-18 ticket_reads per-operator read state + unread helper (behavioral pin).
+
+- [x] U-22 staff reply redirect restored (delegation splice had dropped it: 200 empty/white page); claim button, mark-read on detail, unread badge wired; duplicate migration 0040 removed. Live proof: reply renders ticket with new message; claim succeeds.
