@@ -57,7 +57,7 @@ type CheckoutData struct {
 }
 
 func (a *App) registerCheckoutRoutes(r chi.Router) {
-	anyUser := a.RequireRole("customer", "vendor", "admin")
+	anyUser := a.RequireRole("customer", "vendor")
 	r.Method(http.MethodGet, "/cart", anyUser(http.HandlerFunc(a.handleCartGet)))
 	r.Method(http.MethodPost, "/cart/action", anyUser(http.HandlerFunc(a.handleCartAction)))
 	r.Method(http.MethodGet, "/checkout", anyUser(http.HandlerFunc(a.handleCheckoutGet)))

@@ -123,3 +123,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-29 volatility circuit breaker: window move >= trip trips durable maintenance with commercial copy; hysteresis resume; manual pause never auto-cleared; trip/resume alert to operator queue; per-tick telemetry. Live proof via rehearsed feed quotes: +10% tripped (503+copy), fresh calm quote resumed (200).
 
 - [x] U-30 operator console panel for the volatility breaker: live state (auto-pause vs armed), last window move, validated threshold form (resume<trip, bounds), audit on change. Live proof: save persisted, invalid bounds 422, restore ok.
+
+- [x] U-31 admin scope decluttered like operators: commerce nav hidden for all staff; ticket/checkout/cart/order/dispute/wallet/review guards exclude mod AND admin; Admin group, staff inbox/alerts, messaging and maintenance exemption retained. Live proof: admin 403 on commerce, console/alerts 200, buyer+vendor unaffected.

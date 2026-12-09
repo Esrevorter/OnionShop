@@ -39,9 +39,9 @@
       OnionShop
     </a>
       {{if .IsSignedIn}}<span class="phrase-badge header-phrase" title="Your personal anti-phishing phrase — verify it on every visit">{{.PersonalPhrase}}</span>{{end}}
-      {{if and .IsSignedIn (not .IsOperator)}}<span class="phrase-badge header-tier" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier"><span class="header-tier-label">Your tier:</span> {{.MyTier.Name}}</span>{{end}}
+      {{if and .IsSignedIn (not .IsStaff)}}<span class="phrase-badge header-tier" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier"><span class="header-tier-label">Your tier:</span> {{.MyTier.Name}}</span>{{end}}
     <nav class="site-nav" aria-label="Main navigation">
-      {{if not .IsOperator}}<a href="/">Marketplace</a>
+      {{if not .IsStaff}}<a href="/">Marketplace</a>
       <a href="/search">Search</a>{{end}}
       <!-- The signed-in links and the signed-out links have very different
            widths. A fixed-width slot for the auth controls keeps the nav row
@@ -49,7 +49,7 @@
            a classic layout "bounce". -->
       <span class="nav-auth-slot">
         {{if .IsAuthenticated}}
-        {{if not .IsOperator}}<a href="/cart">Cart</a>
+        {{if not .IsStaff}}<a href="/cart">Cart</a>
         <a href="/orders">Orders</a>{{end}}
         {{if .IsVendor}}
         <details class="nav-group">
@@ -92,7 +92,7 @@
             {{if .PersonalPhrase}}{{end}}
             
     <a href="/account">Settings &amp; Security</a>
-            {{if not .IsOperator}}{{if not (or .IsAdmin .IsVendor)}}<a href="/wallet">Wallet</a>{{end}}
+            {{if not .IsStaff}}{{if not (or .IsAdmin .IsVendor)}}<a href="/wallet">Wallet</a>{{end}}
             <a href="/disputes">Disputes</a>
             <a href="/tickets">Support Tickets</a>{{end}}
             <a href="/pgp">PGP Tool</a>

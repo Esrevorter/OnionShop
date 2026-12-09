@@ -24,7 +24,7 @@ type TicketDetailData struct {
 }
 
 func (a *App) registerTicketRoutes(r chi.Router) {
-	anyUser := a.RequireRole("customer", "vendor", "admin")
+	anyUser := a.RequireRole("customer", "vendor")
 	r.Method(http.MethodGet, "/tickets", anyUser(http.HandlerFunc(a.handleTicketsList)))
 	r.Method(http.MethodGet, "/tickets/new", anyUser(http.HandlerFunc(a.handleTicketNew)))
 	r.Method(http.MethodPost, "/tickets/new", anyUser(http.HandlerFunc(a.handleTicketCreate)))

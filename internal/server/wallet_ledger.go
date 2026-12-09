@@ -183,7 +183,7 @@ type WalletData struct {
 }
 
 func (a *App) registerWalletRoutes(r chi.Router) {
-	anyUser := a.RequireRole("customer", "vendor", "admin")
+	anyUser := a.RequireRole("customer", "vendor")
 	r.Method(http.MethodGet, "/wallet", anyUser(http.HandlerFunc(a.handleWalletPage)))
 }
 
