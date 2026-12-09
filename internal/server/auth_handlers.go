@@ -1624,18 +1624,24 @@ func qrDataURL(png []byte) template.URL {
 // through HTMLEscapeString; the only raw markup is the wrapper span this
 // function adds itself. Pinned by TestInertURLEscapesEveryFragment.
 func inertURL(s string) template.HTML {
-	fields := strings.Fields(s)
-	out := make([]string, len(fields))
-	for i, f := range fields {
-		lf := strings.ToLower(f)
-		if strings.HasPrefix(lf, "http://") || strings.HasPrefix(lf, "https://") {
-			out[i] = `<span class="inert-url">` + template.HTMLEscapeString(f) + `</span>`
-			continue
+	// U-14: preserve line structure (descriptions/messages are multi-line); Fields()
+	// alone collapsed every newline to a space before pre-wrap could render it.
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	lines := strings.Split(s, "\n")
+	for li, line := range lines {
+		fields := strings.Fields(line)
+		out := make([]string, len(fields))
+		for i, f := range fields {
+			lf := strings.ToLower(f)
+			if strings.HasPrefix(lf, "http://") || strings.HasPrefix(lf, "https://") {
+				out[i] = `<span class="inert-url">` + template.HTMLEscapeString(f) + `</span>`
+				continue
+			}
+			out[i] = template.HTMLEscapeString(f)
 		}
-		out[i] = template.HTMLEscapeString(f)
+		lines[li] = strings.Join(out, " ")
 	}
-	return template.HTML(strings.Join(out, " "))
-
+	return template.HTML(strings.Join(lines, "\n"))
 }
 
 // N-11: the Host header is attacker-controllable; store a bounded, character-safe form.

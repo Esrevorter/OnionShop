@@ -90,3 +90,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-12 regenerate form moved outside the 2FA-disabled branch; visible for enrolled accounts.
 
 - [x] U-13 recovery codes render once (type-tolerant session read), explained, enrolment-gated; duplicate CSRF input removed. Behavioral proof: 8 codes on redirect-target page, absent next GET.
+
+- [x] U-14 inertURL collapsed all whitespace via strings.Fields+join, destroying newlines before pre-wrap CSS could render them. Now per-line processing preserves \n (CRLF normalized), keeps escaping and inert URLs. Proven on served product markup.
