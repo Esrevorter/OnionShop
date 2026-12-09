@@ -119,3 +119,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-27 ALERT/MONEY INVARIANT emits persist to operator_alerts (10m dedupe) and surface at /admin/alerts with ack + staff nav link; pool wired at startup; pins assert message text. Live proof: real 5-minute-tick invariant alert queued and acked.
 
 - [x] U-28 confirmations policy centralized (ConfirmationsRequired): invalid config alerts and fails safe to 10; bounds 1..100; compose default 10; mainnet startup refuses <10; dev .env keeps 3 for rehearsal. Policy unit pin covers invalid/bounds/default.
+
+- [x] U-29 volatility circuit breaker: window move >= trip trips durable maintenance with commercial copy; hysteresis resume; manual pause never auto-cleared; trip/resume alert to operator queue; per-tick telemetry. Live proof via rehearsed feed quotes: +10% tripped (503+copy), fresh calm quote resumed (200).

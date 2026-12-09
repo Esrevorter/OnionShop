@@ -22,6 +22,8 @@ import (
 // can always sign in and switch it back off.
 type maintenanceInfo struct {
 	On      bool
+	Auto    bool
+	Reason  string
 	Message string
 	ETA     time.Time
 	Updated time.Time
@@ -55,7 +57,7 @@ func (a *App) maintenanceLoad(ctx context.Context) {
 		return
 	}
 	rows, err := pool.Query(ctx, `SELECT key, value FROM site_settings
-		WHERE key IN ('maintenance','maintenance_message','maintenance_eta')`)
+		WHERE key IN ('maintenance','maintenance_message','maintenance_eta','maintenance_reason','maintenance_auto')`)
 	if err != nil {
 		return
 	}
@@ -71,6 +73,10 @@ func (a *App) maintenanceLoad(ctx context.Context) {
 			m.On = v == "on"
 		case "maintenance_message":
 			m.Message = v
+		case "maintenance_reason":
+			m.Reason = v
+		case "maintenance_auto":
+			m.Auto = v == "on"
 		case "maintenance_eta":
 			if t, err := time.Parse(time.RFC3339, v); err == nil {
 				m.ETA = t
@@ -131,6 +137,10 @@ func (a *App) renderMaintenance(w http.ResponseWriter, m maintenanceInfo) {
 		}
 	}
 	page := maintenancePage
+	if m.Reason == "volatility" {
+		page = strings.ReplaceAll(page, "We're repotting the onion.", "Trading is paused while markets settle.")
+		page = strings.ReplaceAll(page, "The marketplace is paused for a short while. Please come back at a later time; nothing in escrow is affected and no action is needed from you.", "Cryptocurrency prices are moving unusually fast, so we have paused new orders for everyone's protection. Your escrow funds are safe and untouched, and checkout returns automatically once prices stabilise.")
+	}
 	page = strings.ReplaceAll(page, "__MESSAGE__", msg)
 	page = strings.ReplaceAll(page, "__ETA__", eta)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -155,6 +165,7 @@ func (a *App) registerMaintenanceRoutes(r chi.Router) {
 	r.Method(http.MethodPost, "/admin/maintenance", admin(http.HandlerFunc(a.handleAdminMaintenanceSave)))
 	r.Method(http.MethodGet, "/admin/maintenance/preview", admin(http.HandlerFunc(a.handleAdminMaintenancePreview)))
 	go a.maintenanceLoop()
+	go a.volatilityLoop()
 }
 
 func (a *App) handleAdminMaintenance(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +219,7 @@ func (a *App) handleAdminMaintenanceSave(w http.ResponseWriter, r *http.Request)
 	if on {
 		state = "on"
 	}
-	for k, v := range map[string]string{"maintenance": state, "maintenance_message": msg, "maintenance_eta": eta} {
+	for k, v := range map[string]string{"maintenance": state, "maintenance_message": msg, "maintenance_eta": eta, "maintenance_auto": "off", "maintenance_reason": ""} {
 		if _, err := pool.Exec(ctx, `INSERT INTO site_settings (key, value, updated_at) VALUES ($1,$2,now())
 			ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, k, v); err != nil {
 			log.Printf("server: maintenance flag write failed (%s): %v", k, err)

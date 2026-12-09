@@ -177,3 +177,11 @@ func LockedXMRUSD(usdCents, piconero int64) float64 {
 	}
 	return (float64(usdCents) / 100.0) / (float64(piconero) / 1e12)
 }
+
+// Snapshot exposes the settlement rate and its quote time for the volatility
+// breaker (U-29) without letting callers mutate the oracle.
+func (e *ExchangeRates) Snapshot() (float64, time.Time) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.rates["XMR_USD"], e.feedAt
+}
