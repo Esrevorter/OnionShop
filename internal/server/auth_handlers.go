@@ -1511,7 +1511,7 @@ func (a *App) baseData(r *http.Request) AuthData {
 				    AND m.read_at IS NULL AND (m.audience IS NULL OR m.audience=$1)
 				    AND NOT EXISTS (SELECT 1 FROM thread_hidden h WHERE h.thread_id=t.id AND h.user_id=$1)),
 				(SELECT count(*) FROM disputes d JOIN orders o ON o.id=d.order_id
-				  WHERE d.status IN ('open','pending') AND (o.customer_id=$1 OR o.vendor_id IN (SELECT id FROM vendors WHERE user_id=$1))),
+				  WHERE d.resolution IS NULL AND (o.customer_id=$1 OR o.vendor_id IN (SELECT id FROM vendors WHERE user_id=$1))),
 				(SELECT CASE WHEN personal_phrase <> '' THEN personal_phrase ELSE anti_phishing_phrase END FROM users WHERE id=$1),
 				COALESCE((SELECT approved FROM vendors WHERE user_id=$1), false),
 				(SELECT id FROM vendors WHERE user_id=$1),
