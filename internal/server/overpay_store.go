@@ -122,7 +122,13 @@ func broadcastOverpay(ctx context.Context, pool *pgxpool.Pool, provider MoneroPr
 	}
 	txh, err := provider.SendTransaction(ctx, address, net)
 	if err != nil {
-		_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason=$2, updated_at=now() WHERE id=$1 AND status NOT IN ('settled','broadcast')`, obID, "broadcast_error")
+		reason := "broadcast_error"
+		if AmbiguousBroadcast(err) {
+			// U-02: may have broadcast; exclude from automatic retry (F-01 selects only broadcast_error).
+			reason = "broadcast_unknown"
+			log.Printf("ALERT: overpay %s broadcast ambiguous (%v); reconcile manually", uuidString(obID), err)
+		}
+		_, _ = pool.Exec(ctx, `UPDATE overpay_refunds SET status='failed', reason=$2, updated_at=now() WHERE id=$1 AND status NOT IN ('settled','broadcast')`, obID, reason)
 		return fmt.Errorf("server: overpay broadcast: %w", err)
 	}
 	// Money has left the wallet: pin the broadcast state first so a crash or a

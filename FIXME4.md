@@ -8,7 +8,7 @@ origin/main before ticking; push only on green.
 
 ## P0 — money integrity
 
-- [ ] U-01 internal/server/xmr_provider.go ObservedAmount: returns sum of ALL incoming transfers
+- [x] U-01 internal/server/xmr_provider.go ObservedAmount: returns sum of ALL incoming transfers
       but maxConf = MAX confirmations across them. payment_poller gates on that conf, so one old
       confirmed transfer plus one NEW unconfirmed transfer sums past expected and passes the
       confirmation gate: the order is credited while part of the money can still reorg.
@@ -17,7 +17,7 @@ origin/main before ticking; push only on green.
       VERIFY: fixme4_u01_test.go — fake transfers {conf:10,amt:half},{conf:0,amt:half} => reported
       conf 0; poller must not credit.
 
-- [ ] U-02 internal/server/xmr_provider.go SendTransaction + callers: a client timeout AFTER the
+- [x] U-02 internal/server/xmr_provider.go SendTransaction + callers: a client timeout AFTER the
       wallet broadcast returns an error while coins moved. Callers treat error as "not sent"
       (withdrawal claim revert / refund retry / overpay failed), so a retry can pay twice.
       refundOrder is guarded by F-31 ledger legs; withdrawals and overpay sweeps are not.
@@ -29,26 +29,26 @@ origin/main before ticking; push only on green.
 
 ## P1 — detection / hardening
 
-- [ ] U-03 internal/server/xmr_provider.go CheckPayment: paid only when a SINGLE transfer is
+- [x] U-03 internal/server/xmr_provider.go CheckPayment: paid only when a SINGLE transfer is
       >= expected. Legitimate split payments (two halves) never satisfy it, so vendor fees stay
       unpaid forever while ObservedAmount would see them.
       ACTION: use summed amount with min-confirmations semantics (share helper with U-01).
       VERIFY: fixme4_u03_test.go — two half transfers at required conf => paid true.
 
-- [ ] U-04 internal/server/xmr_provider.go incomingFor: when get_address fails the query is
+- [x] U-04 internal/server/xmr_provider.go incomingFor: when get_address fails the query is
       unscoped and matching falls back to the address string, which the RPC does not reliably
       report for subaddresses (comment acknowledges) => silent missed detections.
       ACTION: on subaddrIndex failure log ALERT and retry get_address once; keep fallback but
       surface the degradation metric/log instead of silence.
       VERIFY: pin test — forced get_address error produces ALERT and a scoped retry.
 
-- [ ] U-05 internal/server/xmr_provider.go doRPC: HTTP status ignored; body decoded regardless
+- [x] U-05 internal/server/xmr_provider.go doRPC: HTTP status ignored; body decoded regardless
       and unbounded. A proxy/error page becomes a confusing decode error; a huge body is read
       fully.
       ACTION: check resp.StatusCode != 200 => error with status; io.LimitReader the body (1 MiB).
       VERIFY: fixme4_u05_test.go — 500 HTML => clean error; oversized body bounded.
 
-- [ ] U-06 internal/server/captcha_prod_gate.go vs captcha_textalt.go: gate treats "true"/"yes"
+- [x] U-06 internal/server/captcha_prod_gate.go vs captcha_textalt.go: gate treats "true"/"yes"
       as enabled while captchaTextAlt() honors only "1". Divergent truthiness for a security
       switch is a footgun (operator sets "true", believes alt is on/off incorrectly).
       ACTION: single shared parser (== "1" only, or both accept the same set); gate and feature

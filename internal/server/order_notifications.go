@@ -118,9 +118,12 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	defer moneyCancel()
 
 	var pico int64
-	var addr string
-	if err := pool.QueryRow(ctx, `SELECT xmr_amount_piconero, COALESCE(refund_address,'') FROM orders WHERE id=$1`, orderID).Scan(&pico, &addr); err != nil {
+	var addr, flag string
+	if err := pool.QueryRow(ctx, `SELECT xmr_amount_piconero, COALESCE(refund_address,''), COALESCE(payment_flag,'') FROM orders WHERE id=$1`, orderID).Scan(&pico, &addr, &flag); err != nil {
 		return err
+	}
+	if flag == "refund_unknown" {
+		return fmt.Errorf("order %s refund broadcast ambiguous; manual reconcile required", uuidString(orderID))
 	}
 	// Already broadcast? Never pay twice; just ensure the ledger legs exist.
 	var prior string
@@ -151,6 +154,10 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	// buyer their funds were returned.
 	tx, err := provider.SendTransaction(moneyCtx, addr, pico)
 	if err != nil {
+		if AmbiguousBroadcast(err) {
+			_, _ = pool.Exec(moneyCtx, `UPDATE orders SET payment_flag='refund_unknown', updated_at=now() WHERE id=$1`, orderID)
+			log.Printf("ALERT: order %s refund broadcast ambiguous (%v); automatic retry disabled", uuidString(orderID), err)
+		}
 		return fmt.Errorf("refund broadcast failed for order %s: %w", uuidString(orderID), err)
 	}
 	for attempt := 0; attempt < 3; attempt++ {

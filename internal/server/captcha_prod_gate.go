@@ -20,8 +20,8 @@ import (
 
 func rehearsalFeaturesActive() (mock bool, textAlt bool) {
 	mock = strings.ToLower(strings.TrimSpace(os.Getenv("XMR_MODE"))) != "rpc"
-	alt := strings.TrimSpace(os.Getenv("CAPTCHA_TEXT_ALT"))
-	textAlt = alt == "1" || strings.EqualFold(alt, "true") || strings.EqualFold(alt, "yes")
+	// U-06: identical truthiness to captchaTextAlt() — only "1" enables the alternative.
+	textAlt = strings.TrimSpace(os.Getenv("CAPTCHA_TEXT_ALT")) == "1"
 	return
 }
 

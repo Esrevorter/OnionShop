@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -103,8 +104,11 @@ func (p *RPCProvider) doRPC(ctx context.Context, method string, params interface
 		return nil, fmt.Errorf("rpc call failed: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("rpc: HTTP status %d", resp.StatusCode)
+	}
 	var rpcResp jsonRPCResponse
-	if err := json.NewDecoder(resp.Body).Decode(&rpcResp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&rpcResp); err != nil {
 		return nil, fmt.Errorf("decode response: %w", err)
 	}
 	if rpcResp.Error != nil {
@@ -185,6 +189,12 @@ func (p *RPCProvider) inTransfersParams(ctx context.Context, address string) map
 	params := map[string]interface{}{"in": true, "account_index": 0, "filter_by_height": false}
 	if idx, ok := p.subaddrIndex(ctx, address); ok {
 		params["subaddr_indices"] = []int{idx}
+	} else {
+		// U-04: unscoped fallback can miss subaddress payments; surface it and retry once.
+		log.Printf("ALERT xmr: subaddress index unresolved; retrying get_address once")
+		if idx2, ok2 := p.subaddrIndex(ctx, address); ok2 {
+			params["subaddr_indices"] = []int{idx2}
+		}
 	}
 	return params
 }
@@ -232,20 +242,8 @@ func (p *RPCProvider) ObservedAmount(ctx context.Context, orderID pgtype.UUID, a
 	if err != nil {
 		return 0, "", 0, false, err
 	}
-	var sum int64
-	var maxConf int
-	var tx string
-	found := false
-	for _, t := range ts {
-
-		sum += t.Amount
-		if t.Confirmations > maxConf {
-			maxConf = t.Confirmations
-			tx = t.TxID
-		}
-		found = true
-	}
-	return sum, tx, maxConf, found, nil
+	sum, minConf, tx, found := observedTotals(ts)
+	return sum, tx, minConf, found, nil
 }
 
 func (p *RPCProvider) CreatePaymentAddress(ctx context.Context, orderID pgtype.UUID) (string, string, error) {
@@ -271,10 +269,9 @@ func (p *RPCProvider) CheckPayment(ctx context.Context, orderID pgtype.UUID, add
 	if err != nil {
 		return false, "", fmt.Errorf("get_transfers: %w", err)
 	}
-	for _, t := range ts {
-		if t.Amount >= expectedPiconero && t.Confirmations >= p.confirmations {
-			return true, t.TxID, nil
-		}
+	sum, minConf, tx, _ := observedTotals(ts)
+	if paidFromTotals(sum, minConf, expectedPiconero, p.confirmations) {
+		return true, tx, nil
 	}
 	return false, "", nil
 }
@@ -381,4 +378,48 @@ func (failClosedProvider) GetBalance(ctx context.Context) (int64, error) {
 func (failClosedProvider) SendTransaction(ctx context.Context, destAddr string, piconero int64) (txHash string, err error) {
 	log.Printf("server: monero provider fail-closed (production without RPC); SendTransaction refused")
 	return "", errProviderClosed
+}
+
+// observedTotals sums incoming transfers and reports the MIN confirmations across them
+// (U-01): one unconfirmed leg must gate the whole sum, or a reorg of that leg leaves the
+// order credited against money that never settled. tx is the most-confirmed leg's hash.
+func observedTotals(ts []incomingTransfer) (sum int64, minConf int, tx string, found bool) {
+	maxConf := -1
+	for _, t := range ts {
+		sum += t.Amount
+		if !found || t.Confirmations < minConf {
+			minConf = t.Confirmations
+		}
+		if t.Confirmations > maxConf {
+			maxConf = t.Confirmations
+			tx = t.TxID
+		}
+		found = true
+	}
+	return sum, minConf, tx, found
+}
+
+// paidFromTotals is the shared paid predicate (U-03): split payments count once their
+// SLOWEST leg reaches the required depth.
+func paidFromTotals(sum int64, minConf int, expected int64, req int) bool {
+	return sum >= expected && minConf >= req
+}
+
+// AmbiguousBroadcast reports whether a send error may still have moved coins: timeouts,
+// EOF and resets happen AFTER the request was written, so the wallet may have broadcast.
+// Dial/refusal/RPC-level errors mean nothing left the wallet and retry is safe (U-02).
+func AmbiguousBroadcast(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	m := strings.ToLower(err.Error())
+	for _, s := range []string{"timeout", "deadline exceeded", "eof", "connection reset", "broken pipe"} {
+		if strings.Contains(m, s) {
+			return true
+		}
+	}
+	return false
 }
