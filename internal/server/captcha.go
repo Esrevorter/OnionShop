@@ -15,6 +15,8 @@ import (
 	"image/color"
 	"image/png"
 	"log"
+	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -349,7 +351,22 @@ func sanitizedErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	return errors.New("redis: operation failed")
+	// U-11: preserve diagnostic class/message; redact credentials only. Collapsing every
+	// error to one string blinded operators (a SQL error was logged as a redis failure).
+	m := err.Error()
+	m = regexp.MustCompile(`://[^/@\s]*@`).ReplaceAllString(m, "://[redacted]@")
+	for _, k := range []string{"DB_PASSWORD", "XMR_WALLET_RPC_PASSWORD", "SESSION_HASH_KEY"} {
+		if v := os.Getenv(k); v != "" {
+			m = strings.ReplaceAll(m, v, "[redacted]")
+		}
+	}
+	if u := os.Getenv("REDIS_URL"); u != "" {
+		m = strings.ReplaceAll(m, u, "[redacted-redis-url]")
+	}
+	if len(m) > 300 {
+		m = m[:300]
+	}
+	return errors.New(m)
 }
 
 // ---------------------------------------------------------------------------

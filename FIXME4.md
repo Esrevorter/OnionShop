@@ -85,3 +85,6 @@ loud warning; subaddress-index scoping of get_transfers; self-heal open_wallet r
 U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite rescoped to schema truth (global double-entry, no negative stock, no retryable row with sent tx) plus scoped lifecycle tests creating their own fixtures through real store code. Restore rehearsal executed with per-table row-count equality. Operator actions remaining: alert routing, confirmations/overpay tuning, live rate-feed decision.
 
 - [x] U-10 baseData F-16 batch selected d.status (column does not exist) => whole batch failed fail-soft, emptying phrase/tier/totals on every account page while PGP (separate path) survived. Predicate now d.resolution IS NULL. Verified on live vendor account: phrase, tier and statistics render again.
+
+- [x] U-11 sanitizedErr preserves diagnostic class/message, redacts URL userinfo and known secrets, bounds length.
+- [x] U-12 regenerate form moved outside the 2FA-disabled branch; visible for enrolled accounts.
