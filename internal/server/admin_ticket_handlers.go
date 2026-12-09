@@ -147,7 +147,8 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 		return
 	}
 	if honeypotTriggered(r) || !a.requireFriction(w, r, "admin") {
-		http.Redirect(w, r, "/admin/tickets", http.StatusSeeOther)
+		// U-24: never silently bounce a staff decision; say what failed.
+		http.Error(w, "challenge failed - reload the ticket and submit again", http.StatusUnprocessableEntity)
 		return
 	}
 	id := parseUUIDText(chi.URLParam(r, "id"))
@@ -173,7 +174,7 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 	}
 	next, err := ApplyTicket(TicketStatus(current), ev)
 	if err != nil {
-		writeGenericError(w)
+		http.Error(w, "illegal ticket transition from "+current, http.StatusConflict)
 		return
 	}
 	if _, err := tx.Exec(r.Context(), `UPDATE tickets SET status=$1, updated_at=now() WHERE id=$2`, string(next), id); err != nil {

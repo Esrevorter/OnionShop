@@ -111,3 +111,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-22 staff reply redirect restored (delegation splice had dropped it: 200 empty/white page); claim button, mark-read on detail, unread badge wired; duplicate migration 0040 removed. Live proof: reply renders ticket with new message; claim succeeds.
 
 - [x] U-23 operator (mod) scope: commerce nav hidden (marketplace/search/cart/orders/wallet/own tickets+disputes/tier badge); server guards exclude mod from ticket/checkout/cart/order/dispute/wallet/review surfaces while admin retains access; messaging stays open for staff. Live proof: mod 403 on commerce, admin/buyer unaffected.
+
+- [x] U-24 resolve/close forms lacked the friction partial while the handler required it => silent bounce, status unchanged. Friction added to both forms; friction failure now 422 with message; illegal transition 409. Live proof: answered->resolved and open->closed via operator.
