@@ -398,7 +398,7 @@ func EvaluateOrderOverpay(ctx context.Context, pool *pgxpool.Pool, provider Mone
 func BroadcastApprovedOverpays(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvider) error {
 	rows, err := pool.Query(ctx, `SELECT id FROM overpay_refunds
 		WHERE (status='approved' AND address <> '')
-		   OR (status='failed' AND reason='broadcast_error')
+		   OR (status='failed' AND reason='broadcast_error' AND COALESCE(tx_hash,'')='')
 		ORDER BY created_at`)
 	if err != nil {
 		return err

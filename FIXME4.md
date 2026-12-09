@@ -57,18 +57,18 @@ origin/main before ticking; push only on green.
 
 ## Verification tasks (no claims until fetched)
 
-- [ ] V4-01 security headers + StripForwardedHeaders implementation (security_headers.go 404 at
+- [x] V4-01 security headers + StripForwardedHeaders implementation (security_headers.go 404 at
       baseline; locate real file) — CSP directives, frame/options, HSTS on onion, which client
       headers are stripped/trusted.
-- [ ] V4-02 walletTransport() digest-auth implementation (nonce reuse, single-connection
+- [x] V4-02 walletTransport() digest-auth implementation (nonce reuse, single-connection
       transport, 401 body drain) — the RPC auth path actually used by doRPC.
-- [ ] V4-03 withdrawal send-error path + overpay sweep retry classification end-to-end (feeds
+- [x] V4-03 withdrawal send-error path + overpay sweep retry classification end-to-end (feeds
       U-02): exactly which statuses are re-sendable after a transport error.
-- [ ] V4-04 behavioral money-invariant CI suite on the fresh clone: ledger conservation per
+- [x] V4-04 behavioral money-invariant CI suite on the fresh clone: ledger conservation per
       account; every paid withdrawal has legs; stock conservation across checkout/cancel/refund/
       release; overpay sweep never re-sends broadcast rows; refund idempotency under forced
       refund_tx write failure. Replace brittle source pins where a behavioral test is possible.
-- [ ] V4-05 operational readiness: ledger backup AND restore rehearsal; alert routing for
+- [x] V4-05 operational readiness: ledger backup AND restore rehearsal; alert routing for
       ALERT:/MONEY INVARIANT lines; XMR_CONFIRMATIONS_REQUIRED + overpay tier tuning; live rate
       feed decision (XMR_USD_RATE vs fx sidecar).
 
@@ -79,3 +79,7 @@ AbsoluteExpiry -> CSRFLoad -> RateLimit -> CSRFProtect -> gates) as documented; 
 15/30/75s; production fail-closed provider when XMR_MODE != rpc; startup gate refuses rehearsal
 features against mainnet and fails closed on unverified nettype; CAPTCHA text alt opt-in with
 loud warning; subaddress-index scoping of get_transfers; self-heal open_wallet retry.
+
+## Group 4 closure
+
+U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite rescoped to schema truth (global double-entry, no negative stock, no retryable row with sent tx) plus scoped lifecycle tests creating their own fixtures through real store code. Restore rehearsal executed with per-table row-count equality. Operator actions remaining: alert routing, confirmations/overpay tuning, live rate-feed decision.

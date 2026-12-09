@@ -58,7 +58,9 @@ func (d *digestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	nc := "00000001"
 	cb := make([]byte, 8)
-	_, _ = rand.Read(cb)
+	if _, err := rand.Read(cb); err != nil {
+		return nil, fmt.Errorf("wallet digest: cnonce generation failed: %w", err)
+	}
 	cnonce := hex.EncodeToString(cb)
 	uri := req.URL.RequestURI()
 	ha1 := md5hex(d.user + ":" + realm + ":" + d.pass)

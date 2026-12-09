@@ -62,6 +62,7 @@ func StripForwardedHeaders() func(http.Handler) http.Handler {
 		"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto",
 		"X-Real-Ip", "X-Client-Ip", "True-Client-Ip", "Forwarded",
 		"X-Original-Url", "X-Rewrite-Url", "Front-End-Https",
+		"X-Forwarded-Server", "X-Forwarded-Port", "X-Original-Host", "Via", "X-Http-Method-Override",
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
