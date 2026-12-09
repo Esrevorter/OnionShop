@@ -1,0 +1,81 @@
+# FIXME4 — Fourth-pass audit: request pipeline + Monero RPC client (2026-12-09)
+
+Baseline: origin/main @ f144382 (commit-pinned raw fetches).
+Format per FIXME.md / FIXME2.md / FIXME3.md: FINDING -> ACTION -> VERIFY.
+Protocol: read live anchors first; every gate recreates money_test from a fresh dump; clean test
+env (no .env export); fixtures copied into worktrees; stage ALL drift on retry; prove anchors on
+origin/main before ticking; push only on green.
+
+## P0 — money integrity
+
+- [ ] U-01 internal/server/xmr_provider.go ObservedAmount: returns sum of ALL incoming transfers
+      but maxConf = MAX confirmations across them. payment_poller gates on that conf, so one old
+      confirmed transfer plus one NEW unconfirmed transfer sums past expected and passes the
+      confirmation gate: the order is credited while part of the money can still reorg.
+      ACTION: report MIN confirmations across the counted transfers (or sum only transfers with
+      conf >= 1 and report the min); keep sum semantics for split payments.
+      VERIFY: fixme4_u01_test.go — fake transfers {conf:10,amt:half},{conf:0,amt:half} => reported
+      conf 0; poller must not credit.
+
+- [ ] U-02 internal/server/xmr_provider.go SendTransaction + callers: a client timeout AFTER the
+      wallet broadcast returns an error while coins moved. Callers treat error as "not sent"
+      (withdrawal claim revert / refund retry / overpay failed), so a retry can pay twice.
+      refundOrder is guarded by F-31 ledger legs; withdrawals and overpay sweeps are not.
+      ACTION: classify ambiguous broadcast (timeout/transport error after request written) as
+      status 'broadcast_unknown' (or reason='broadcast_timeout') excluded from automatic retry;
+      reconcile via get_transfers/out by tx key before any re-send; ALERT for manual reconcile.
+      VERIFY: fixme4_u02_test.go — injected post-write timeout => no automatic re-send; row lands
+      in the unknown state; reconcile path settles it once.
+
+## P1 — detection / hardening
+
+- [ ] U-03 internal/server/xmr_provider.go CheckPayment: paid only when a SINGLE transfer is
+      >= expected. Legitimate split payments (two halves) never satisfy it, so vendor fees stay
+      unpaid forever while ObservedAmount would see them.
+      ACTION: use summed amount with min-confirmations semantics (share helper with U-01).
+      VERIFY: fixme4_u03_test.go — two half transfers at required conf => paid true.
+
+- [ ] U-04 internal/server/xmr_provider.go incomingFor: when get_address fails the query is
+      unscoped and matching falls back to the address string, which the RPC does not reliably
+      report for subaddresses (comment acknowledges) => silent missed detections.
+      ACTION: on subaddrIndex failure log ALERT and retry get_address once; keep fallback but
+      surface the degradation metric/log instead of silence.
+      VERIFY: pin test — forced get_address error produces ALERT and a scoped retry.
+
+- [ ] U-05 internal/server/xmr_provider.go doRPC: HTTP status ignored; body decoded regardless
+      and unbounded. A proxy/error page becomes a confusing decode error; a huge body is read
+      fully.
+      ACTION: check resp.StatusCode != 200 => error with status; io.LimitReader the body (1 MiB).
+      VERIFY: fixme4_u05_test.go — 500 HTML => clean error; oversized body bounded.
+
+- [ ] U-06 internal/server/captcha_prod_gate.go vs captcha_textalt.go: gate treats "true"/"yes"
+      as enabled while captchaTextAlt() honors only "1". Divergent truthiness for a security
+      switch is a footgun (operator sets "true", believes alt is on/off incorrectly).
+      ACTION: single shared parser (== "1" only, or both accept the same set); gate and feature
+      must agree exactly.
+      VERIFY: fixme4_u06_test.go — table test: gate and feature agree for {"", "0", "1", "true"}.
+
+## Verification tasks (no claims until fetched)
+
+- [ ] V4-01 security headers + StripForwardedHeaders implementation (security_headers.go 404 at
+      baseline; locate real file) — CSP directives, frame/options, HSTS on onion, which client
+      headers are stripped/trusted.
+- [ ] V4-02 walletTransport() digest-auth implementation (nonce reuse, single-connection
+      transport, 401 body drain) — the RPC auth path actually used by doRPC.
+- [ ] V4-03 withdrawal send-error path + overpay sweep retry classification end-to-end (feeds
+      U-02): exactly which statuses are re-sendable after a transport error.
+- [ ] V4-04 behavioral money-invariant CI suite on the fresh clone: ledger conservation per
+      account; every paid withdrawal has legs; stock conservation across checkout/cancel/refund/
+      release; overpay sweep never re-sends broadcast rows; refund idempotency under forced
+      refund_tx write failure. Replace brittle source pins where a behavioral test is possible.
+- [ ] V4-05 operational readiness: ledger backup AND restore rehearsal; alert routing for
+      ALERT:/MONEY INVARIANT lines; XMR_CONFIRMATIONS_REQUIRED + overpay tier tuning; live rate
+      feed decision (XMR_USD_RATE vs fx sidecar).
+
+## Verified sound this pass — do not "fix"
+
+Middleware order (StripForwardedHeaders -> Recover -> SecurityHeaders -> session load ->
+AbsoluteExpiry -> CSRFLoad -> RateLimit -> CSRFProtect -> gates) as documented; server timeouts
+15/30/75s; production fail-closed provider when XMR_MODE != rpc; startup gate refuses rehearsal
+features against mainnet and fails closed on unverified nettype; CAPTCHA text alt opt-in with
+loud warning; subaddress-index scoping of get_transfers; self-heal open_wallet retry.
