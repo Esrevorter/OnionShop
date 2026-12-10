@@ -1344,6 +1344,7 @@ func currentUserUUID(ctx context.Context, sm *scs.SessionManager) *pgtype.UUID {
 }
 
 var templateFuncs = template.FuncMap{
+	"tip": tipArgs,
 	// HoneypotField renders the per-deployment honeypot input name (AUDIT.md §2:
 	// a hard-coded "sta" in every form is free bot fingerprinting). The Go-side
 	// honeypotTriggered reads the same variable, so handler and template stay in sync.

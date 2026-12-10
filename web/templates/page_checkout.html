@@ -12,7 +12,7 @@
   {{if .OrderPlaced}}
     <div class="flash flash-large" role="status">
       <h2 class="u-mt-0">Order placed. The clock is ticking.</h2>
-      <p>You have 12 hours to pay — send the exact Monero amount to your order's private address and escrow takes it from there. Track everything on your Orders page.</p>
+      <p>You have 12 hours to pay — send the exact Monero amount to your order's private address and escrow takes it from there. Track ev{{template "tip" (tip "escrow")}}erything on your Orders page.</p>
       <a class="button u-mt-1" href="/">Return to Marketplace</a>
     </div>
   {{else}}
@@ -58,7 +58,7 @@
         <p class="total-row">
           <span>Items total</span><span>{{fmtFiat .TotalSat $.PreferredCurrency}}</span>
         </p>
-        <p class="muted">Selected shipping is added per vendor when you place the order. The exact XMR amount is then locked for payment.</p>
+        <p class="muted">Selected shipping is added per vendor when you place the order. The exact XMR amount is then locked for payment.{{template "tip" (tip "ratelock")}}</p>
       </div>
 
       <div class="auth-card">

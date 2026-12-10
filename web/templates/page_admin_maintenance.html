@@ -4,7 +4,7 @@
 <section class="auth-layout">
   <div class="auth-intro">
     <p class="eyebrow">Operator console</p>
-    <h1>Maintenance mode</h1>
+    <h1>Maintenance mode</h1>{{template "tip" (tip "maintenance")}}
     <p class="lede">Pause the marketplace for everyone except admins. Visitors get a 503 status page with the onion and hourglass; liveness, static assets and the login surface stay reachable so you can always switch it back.</p>
     {{if .On}}<p><span class="badge badge-warning">Maintenance is ON</span></p>{{else}}<p><span class="badge badge-success">Marketplace is live</span></p>{{end}}
     {{if .Updated}}<p class="form-help">State refreshed {{.Updated}}. The flag is stored in Postgres and cached for up to 10 seconds across the app.</p>{{end}}
@@ -62,16 +62,16 @@
     {{if .LastMove}}<p class="form-help">Last window move: {{.LastMove}}%. The breaker trips at {{.Trip}}% and resumes below {{.Resume}}% for {{.Calm}} calm ticks ({{.Window}}-minute window).</p>{{else}}<p class="form-help">No feed quote evaluated yet since startup.</p>{{end}}
     <form method="post" action="/admin/maintenance/volatility" autocomplete="off">
       <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
-      <label>Trip threshold (% move in window)
+      <label>Trip threshold (% move in window){{template "tip" (tip "breaker_trip")}}
         <input type="number" name="trip_pct" step="0.1" min="0.1" max="100" value="{{.Trip}}" required>
       </label>
-      <label>Resume threshold (% — must be below trip)
+      <label>Resume threshold (% — must be below trip){{template "tip" (tip "breaker_resume")}}
         <input type="number" name="resume_pct" step="0.1" min="0.1" max="100" value="{{.Resume}}" required>
       </label>
-      <label>Window (minutes)
+      <label>Window (minutes){{template "tip" (tip "breaker_window")}}
         <input type="number" name="window_min" min="1" max="240" value="{{.Window}}" required>
       </label>
-      <label>Calm ticks before resume
+      <label>Calm ticks before resume{{template "tip" (tip "breaker_calm")}}
         <input type="number" name="calm_ticks" min="1" max="60" value="{{.Calm}}" required>
       </label>
       <div class="form-actions"><button type="submit" class="button">Save breaker thresholds</button></div>

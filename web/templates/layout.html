@@ -38,8 +38,8 @@
       </svg>
       OnionShop
     </a>
-      {{if .IsSignedIn}}<span class="phrase-badge header-phrase" title="Your personal anti-phishing phrase — verify it on every visit">{{.PersonalPhrase}}</span>{{end}}
-      {{if and .IsSignedIn (not .IsStaff)}}<span class="phrase-badge header-tier" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier"><span class="header-tier-label">Your tier:</span> {{.MyTier.Name}}</span>{{end}}
+      {{if .IsSignedIn}}<span class="phrase-badge header-phrase" title="Your personal anti-phishing phrase — verify it on every visit">{{.PersonalPhrase}}</span>{{template "tip" (tip "phrase")}}{{end}}
+      {{if and .IsSignedIn (not .IsStaff)}}<span class="phrase-badge header-tier" data-level="{{.MyTier.Level}}" title="{{.MyTier.Name}} tier"><span class="header-tier-label">Your tier:</span> {{.MyTier.Name}}</span>{{template "tip" (tip "tier")}}{{end}}
     <nav class="site-nav" aria-label="Main navigation">
       {{if not .IsStaff}}<a href="/">Marketplace</a>
       <a href="/search">Search</a>{{end}}
@@ -110,7 +110,7 @@
 
       <div class="session-bar">
       <div class="header-inner session-bar-inner">
-      <p class="u-prose fx-note">{{.FxNote}}</p>
+      <p class="u-prose fx-note">{{.FxNote}}</p>{{template "tip" (tip "fx")}}
         
         <form method="post" action="/currency/set" class="currency-set-form">
         <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">

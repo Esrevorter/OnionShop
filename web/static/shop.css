@@ -617,3 +617,33 @@ footer a{color:var(--text-dim)}
 .hero-points{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem;padding:0;margin:var(--s4) 0}
 .hero-points li{border:1px solid var(--line-strong);border-radius:var(--r-pill);padding:.3rem .7rem;font-size:.82rem;color:var(--text-dim)}
 .hero-points li::before{content:"◆ ";color:var(--onion);font-size:.7em}
+
+/* U-32: CSS-only explanatory tooltips (CSP: no scripts). Hover, focus and tap
+   reveal the same bubble; screen readers reach it via aria-describedby. */
+.tip{position:relative;display:inline-flex;align-items:center;margin-left:.4rem;color:var(--onion-bright);cursor:help;vertical-align:middle;border-radius:50%;outline-offset:2px}
+.tip-icon{display:block;opacity:.85;transition:opacity .15s ease,transform .15s ease}
+.tip:hover .tip-icon,.tip:focus-visible .tip-icon,.tip:focus-within .tip-icon{opacity:1;transform:scale(1.12)}
+.tip:focus-visible{outline:2px solid var(--leaf,#3ddc84)}
+.tip-bubble{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translate(-50%,4px);width:max-content;max-width:min(280px,78vw);
+  padding:.65rem .8rem;border-radius:12px;border:1px solid rgba(176,124,232,.45);
+  background:linear-gradient(150deg,#1a1030 0%,#140d24 60%,#0f1a16 100%);
+  color:var(--ink,#e8f3ee);font-size:.8rem;line-height:1.45;text-align:left;font-weight:400;letter-spacing:0;
+  box-shadow:0 12px 32px -14px rgba(168,85,247,.55),0 2px 8px rgba(0,0,0,.5);
+  opacity:0;visibility:hidden;pointer-events:none;z-index:60;transition:opacity .16s ease,transform .16s ease,visibility .16s}
+.tip-bubble::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:7px solid transparent;border-top-color:#1a1030}
+.tip-label{display:block;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--amber,#ffc857);margin-bottom:.25rem}
+.tip:hover .tip-bubble,.tip:focus-visible .tip-bubble,.tip:focus-within .tip-bubble{opacity:1;visibility:visible;transform:translate(-50%,0)}
+@media (prefers-reduced-motion: reduce){.tip-icon,.tip-bubble{transition:none}}
+@media (max-width:620px){.tip-bubble{left:auto;right:-8px;transform:translate(0,4px)}.tip:hover .tip-bubble,.tip:focus-visible .tip-bubble,.tip:focus-within .tip-bubble{transform:translate(0,0)}.tip-bubble::after{left:auto;right:12px;transform:none}}
+
+/* U-32b: header triggers live at the viewport top, so their bubbles open downward. */
+.tip-below .tip-bubble{bottom:auto;top:calc(100% + 10px);transform:translate(-50%,-4px)}
+.tip-below .tip-bubble::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#1a1030}
+.tip-below:hover .tip-bubble,.tip-below:focus-visible .tip-bubble,.tip-below:focus-within .tip-bubble{transform:translate(-50%,0)}
+/* On narrow screens every bubble becomes a fully-visible top toast: no edge can clip it. */
+@media (max-width:620px){
+  .tip .tip-bubble,.tip-below .tip-bubble{position:fixed;left:12px;right:12px;top:12px;bottom:auto;width:auto;max-width:none;transform:none}
+  .tip:hover .tip-bubble,.tip:focus-visible .tip-bubble,.tip:focus-within .tip-bubble,
+  .tip-below:hover .tip-bubble,.tip-below:focus-visible .tip-bubble,.tip-below:focus-within .tip-bubble{transform:none}
+  .tip-bubble::after,.tip-below .tip-bubble::after{display:none}
+}
