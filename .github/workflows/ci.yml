@@ -99,6 +99,13 @@ jobs:
           ONION_GATE=0
           CAPTCHA_TEXT_ALT=0
           ENVEOF
+      - name: Self-signed TLS material (nginx uid 101 must read the key)
+        run: |
+          ONION_HOST="$(head -c 35 /dev/urandom | base32 | tr -d '=' | tr 'A-Z' 'a-z').onion"
+          sudo ONIONSHOP_NGINX_GID=101 bash ./scripts/gen-certs.sh "$ONION_HOST"
+          sudo chgrp 101 nginx/ssl nginx/ssl/onion.crt nginx/ssl/onion.key
+          sudo chmod 0750 nginx/ssl
+          sudo chmod 0640 nginx/ssl/onion.key
       - name: Smoke gate (single source: scripts/smoke.sh)
         run: bash scripts/smoke.sh
       - name: Stack logs on failure
