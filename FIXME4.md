@@ -139,3 +139,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-36 staff-page back links are role-aware: mods get 'Staff inbox' (/admin/tickets), admins keep Dashboard (/admin); fixes mod 403 on /admin/disputes, /admin/tickets, /admin/alerts back navigation.
 
 - [x] U-37 ticket UX: illegal transitions redirect back with a guiding notice; Resolve form only where legal; open-ticket hint; notice banner. Proof: illegal resolve leaves status unchanged with notice; legal close flips detail+list badge to closed.
+
+- [x] U-38 SQLi review: production SQL fully pgx-parameterized. PG16 bootstrap cannot be demoted, so least privilege is a NOLOGIN session role (onionshop_app) via pool AfterConnect SET ROLE; regression asserts no superuser/createrole/bypassrls, pg_authid + COPY PROGRAM refused, DML intact. Gate protocol: re-apply 0041 grants on each fresh clone. nginx method whitelist/timeouts/server_tokens off; not a SQLi control.

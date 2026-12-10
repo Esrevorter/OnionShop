@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5"
 	"net/url"
 	"os"
 	"strconv"
@@ -121,6 +122,10 @@ func OpenDB(ctx context.Context, cfg DBConfig) (*pgxpool.Pool, error) {
 	pcx := pcfg.Copy()
 	pcx.ConnConfig.ConnectTimeout = connectTimeout
 
+	pcx.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		_, err := conn.Exec(ctx, "SET ROLE onionshop_app")
+		return err
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, pcx)
 	if err != nil {
 		return nil, fmt.Errorf("store: create pool: %w", err)
