@@ -137,3 +137,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-35 help content review: operator guide opened to mods (gate + index card), staff-scope section, alert/maintenance/overpay rows, poller cadences, confirmation policy, withdrawal-legs invariant, typo fixes; buyer guide PGP-2FA (not TOTP), confirmations, rate lock + volatility pause, ticket lifecycle, new FAQs; vendor withdrawal-legs note; index volatility notice.
 
 - [x] U-36 staff-page back links are role-aware: mods get 'Staff inbox' (/admin/tickets), admins keep Dashboard (/admin); fixes mod 403 on /admin/disputes, /admin/tickets, /admin/alerts back navigation.
+
+- [x] U-37 ticket UX: illegal transitions redirect back with a guiding notice; Resolve form only where legal; open-ticket hint; notice banner. Proof: illegal resolve leaves status unchanged with notice; legal close flips detail+list badge to closed.

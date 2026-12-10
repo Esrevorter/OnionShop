@@ -3,6 +3,7 @@
 {{define "body"}}
 <section class="admin-layout">
   <div class="admin-header"><h1>{{.Ticket.Subject}}</h1><a href="/admin/tickets" class="btn-secondary">← All Tickets</a></div>
+  {{if .Notice}}<div class="notice u-mt-1"><strong>Not applied:</strong> {{.Notice}}</div>{{end}}
   <p class="muted">{{.Ticket.Category}} · status: <strong>{{.Ticket.Status}}</strong> · updated {{.Ticket.UpdatedAt}}</p>
   <form method="post" action="/admin/tickets/{{.Ticket.IDStr}}/claim" class="form-actions u-mb-1">
     <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
@@ -25,7 +26,8 @@
     <div class="form-actions"><button type="submit">Send Reply</button></div>
   </form>
   <div class="kv-grid">
-    <form method="post" action="/admin/tickets/{{.Ticket.IDStr}}/resolve" class="auth-card" autocomplete="off">
+    {{if or (eq .Ticket.Status "answered") (eq .Ticket.Status "user_replied")}}
+  <form method="post" action="/admin/tickets/{{.Ticket.IDStr}}/resolve" class="auth-card" autocomplete="off">
       <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
     {{template "friction" .}}
 {{if $.HoneypotHidden}}<div class="hp" aria-hidden="true"><label>Leave this field empty<input type="text" name="{{HoneypotField}}" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>{{end}}
@@ -33,6 +35,8 @@
       <textarea id="reason1" name="reason" rows="3" maxlength="4000" required></textarea>
       <div class="form-actions"><button type="submit">Resolve Ticket</button></div>
     </form>
+  {{end}}
+    {{if eq .Ticket.Status "open"}}<p class="form-help u-mb-1">No staff reply yet: <strong>Resolve</strong> unlocks after your first reply. <strong>Close</strong> is available now.</p>{{end}}
     <form method="post" action="/admin/tickets/{{.Ticket.IDStr}}/close" class="auth-card" autocomplete="off">
       <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
     {{template "friction" .}}

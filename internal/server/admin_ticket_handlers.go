@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -71,6 +72,7 @@ func (a *App) handleAdminTicketDetail(w http.ResponseWriter, r *http.Request) {
 		AuthData
 		Ticket   TicketRow
 		Messages []TicketMessageRow
+		Notice   string
 	}{AuthData: a.baseData(r)}
 	if data.Captcha = a.newChallenge(w, r, "admin"); data.Captcha == nil {
 		return
@@ -85,6 +87,7 @@ func (a *App) handleAdminTicketDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Ticket.IDStr = formatUUID(tid)
+	data.Notice = r.URL.Query().Get("notice")
 	data.Ticket.UpdatedAt = formatTime(updated)
 	if uid, oku := a.currentUUID(r); oku {
 		MarkTicketRead(r.Context(), pool, id, uid)
@@ -176,7 +179,13 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 	}
 	next, err := ApplyTicket(TicketStatus(current), ev)
 	if err != nil {
-		http.Error(w, "illegal ticket transition from "+current, http.StatusConflict)
+		// U-37: guide the operator instead of a raw error page. Resolve requires a
+		// staff reply first; Close is the legal move on an unanswered ticket.
+		msg := "That move is not allowed from status " + current + "."
+		if ev == TEventStaffResolves && current == "open" {
+			msg = "Resolve unlocks after your first reply. To close an unanswered ticket, use Close Ticket."
+		}
+		http.Redirect(w, r, "/admin/tickets/"+id.String()+"?notice="+url.QueryEscape(msg), http.StatusSeeOther)
 		return
 	}
 	if _, err := tx.Exec(r.Context(), `UPDATE tickets SET status=$1, updated_at=now() WHERE id=$2`, string(next), id); err != nil {
