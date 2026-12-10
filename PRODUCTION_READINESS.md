@@ -127,8 +127,8 @@ the bot boundary; `CAPTCHA_TEXT_ALT` is a dev-only, opt-in escape hatch.
 
 ## Outstanding before mainnet (evidence, not features)
 - [ ] XMR wallet ceremony + own-node sync/pruning posture verified on the production host.
-- [ ] CI smoke gate: compose boot, /healthz over ingress, exact security headers; postgres-stop restart regression.
-- [ ] /healthz as genuine readiness (DB + Redis + feed freshness), fail-fast on missing infra.
+- [x] CI smoke gate (U-40): scripts/smoke.sh + CI `smoke` job — compose boot, ingress headers exactly once, 301/405/dotfile/uploads CSP, redis-down 503, postgres-down fail-fast; caught and fixed the location add_header inheritance gap and COOP/COEP duplication.
+- [x] /healthz genuine readiness (U-40): DB+Redis pings with X-Health-DB/Redis/Feed-Age component headers; postgres loss fatals at boot (refusal logged); redis loss reports 503 while sessions fall back to Postgres.
 - [ ] Self-signed ECDSA P-384 cert with exact production onion SAN; clean-profile Tor Browser test.
 - [ ] Whonix Gateway/Workstation isolation, LUKS/firewall/Dropbear recovery drills.
 - [ ] Offline-key backup restore drill + canary/incident ownership.
