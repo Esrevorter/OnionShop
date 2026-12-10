@@ -118,13 +118,21 @@ func StartIntegrityMonitor(ctx context.Context, pool *pgxpool.Pool) {
 	})
 }
 
-func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
-	var unledgered int
-	if err := pool.QueryRow(ctx, `
+// UnledgeredPaidWithdrawals counts paid withdrawals missing their ledger legs
+// (the historical broadcast-before-post drift). Exposed so a regression can
+// create, catch and heal the drift deterministically (U-33).
+func UnledgeredPaidWithdrawals(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+	var n int
+	err := pool.QueryRow(ctx, `
 		SELECT count(*) FROM withdrawals w
 		WHERE w.status='paid' AND NOT EXISTS (
 			SELECT 1 FROM ledger_entries l
-			WHERE l.idempotency_key LIKE 'withdraw:'||w.id::text||':%')`).Scan(&unledgered); err != nil {
+			WHERE l.idempotency_key LIKE 'withdraw:'||w.id::text||':%')`).Scan(&n)
+	return n, err
+}
+
+func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
+	if unledgered, err := UnledgeredPaidWithdrawals(ctx, pool); err != nil {
 		log.Printf("server: money invariant query failed: %v", sanitizedErr(err))
 	} else if unledgered > 0 {
 		alertf("critical", "money", "%d paid withdrawal(s) have no ledger legs — RECONCILE", unledgered)

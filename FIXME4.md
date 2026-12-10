@@ -129,3 +129,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-32 CSS-only explanatory tooltips (CSP-safe: hover/focus/tap, aria-describedby, reduced-motion aware) from a central copy registry on the highest-value concepts per role.
 
 - [x] U-32b header tooltips (phrase/tier/fx) open downward so they never clip above the viewport; <=620px bubbles become a fixed top toast spanning the viewport. Live proof: all three header tips wired tip-below, flip/toast CSS served, breaker tips present.
+
+- [x] U-33 withdrawal-legs invariant extracted to UnledgeredPaidWithdrawals and regression-tested: drift created -> caught -> critical alert raised -> legs posted atomically (balance trigger is per-statement) -> drift healed.
