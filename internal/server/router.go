@@ -367,6 +367,31 @@ func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// U-40: component visibility for the smoke gate and operators. Body stays
+	// the grep-able ok/not-ok protocol; headers carry the per-dependency truth.
+	dbState, redisState := "ok", "absent"
+	if a.deps.Pool == nil {
+		dbState = "down"
+	} else if pinger, ok := a.deps.Pool.(interface{ Ping(context.Context) error }); !ok {
+		dbState = "down"
+	} else if err := pinger.Ping(ctx); err != nil {
+		dbState = "down"
+	}
+	if a.deps.RDB != nil {
+		redisState = "ok"
+		if err := a.deps.RDB.Ping(ctx).Err(); err != nil {
+			redisState = "down"
+		}
+	}
+	feedAge := "none"
+	if ratesOracle != nil {
+		if _, at := ratesOracle.Snapshot(); !at.IsZero() {
+			feedAge = strconv.Itoa(int(time.Since(at).Seconds()))
+		}
+	}
+	w.Header().Set("X-Health-DB", dbState)
+	w.Header().Set("X-Health-Redis", redisState)
+	w.Header().Set("X-Health-Feed-Age", feedAge)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(body))

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# U-40 compose-level smoke gate: boots the core stack, asserts ingress headers,
+# readiness truth, and failure behaviour (redis down => 503; postgres down =>
+# app refuses to run). Single source of truth; CI calls this script.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+C() { docker compose "$@"; }
+# Probe the IP nginx actually publishes on: dev binds the Whonix interface,
+# CI binds loopback. Loopback-only probes against a dev bind return 000.
+BIND_IP=$(grep -E '^NGINX_BIND_IP=' .env 2>/dev/null | cut -d= -f2 | tr -d '"' | tr -d "'")
+BIND_IP=${BIND_IP:-127.0.0.1}
+APPQ() { C ps -q app; }
+health() { curl -ks -o /dev/null -w '%{http_code}' "https://$BIND_IP:8443$1"; }
+hdrs() { curl -ks -D - -o /dev/null "https://$BIND_IP:8443$1"; }  # GET, not HEAD: chi routes GET only
+fail() { echo "SMOKE FAIL: $*" >&2; C logs --tail=40 app nginx >&2 || true; exit 1; }
+wait_app() {
+  for _ in $(seq 1 90); do
+    st=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$(APPQ)" 2>/dev/null || echo missing)
+    [ "$st" = "healthy" ] && return 0
+    sleep 2
+  done
+  return 1
+}
+wait_health() {
+  for _ in $(seq 1 45); do
+    [ "$(health /health)" = "200" ] && return 0
+    sleep 2
+  done
+  return 1
+}
+nginx_fresh() {
+  # nginx keepalive pins the OLD app socket inode after an app recreate;
+  # restart it so upstream connections re-resolve, then wait for its health.
+  C restart nginx >/dev/null
+  for _ in $(seq 1 45); do
+    st=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$(C ps -q nginx)" 2>/dev/null || echo missing)
+    [ "$st" = "healthy" ] && return 0
+    sleep 2
+  done
+  return 1
+}
+trap 'C start postgres redis >/dev/null 2>&1 || true' EXIT
+if [ "$(C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -tAc "SELECT to_regclass('public.users')")" = "" ]; then
+  for f in $(ls db/migrations/*.up.sql | sort); do
+    C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -v ON_ERROR_STOP=1 -f - < "$f" >/dev/null || fail "migration $f"
+  done
+fi
+[ -f nginx/ssl/onion.crt ] || bash scripts/gen-certs.sh "$(printf 'a%.0s' $(seq 1 56)).onion" >/dev/null
+C up -d postgres redis app nginx
+wait_app || fail "app never became healthy"
+nginx_fresh || fail "nginx never became healthy"
+wait_health || fail "/health not 200 after nginx refresh"
+H=$(hdrs /health)
+echo "$H" | grep -qi '^X-Health-DB: ok' || fail "db component not ok"
+echo "$H" | grep -qi '^X-Health-Redis: ok' || fail "redis component not ok"
+P=$(hdrs /)
+for h in "Content-Security-Policy: default-src 'self'; script-src 'none'" "X-Frame-Options: DENY" "X-Content-Type-Options: nosniff" "Referrer-Policy: no-referrer" "Cross-Origin-Opener-Policy: same-origin" "Cross-Origin-Embedder-Policy: require-corp" "Permissions-Policy: camera=()"; do
+  n=$(echo "$P" | grep -ci "^$h" || true)
+  [ "$n" = "1" ] || fail "header '$h' count=$n (want exactly 1)"
+done
+[ "$(curl -ks -o /dev/null -w '%{http_code}' http://$BIND_IP:8080/)" = "301" ] || fail "clearnet not redirected"
+[ "$(curl -ks -o /dev/null -w '%{http_code}' -X TRACE https://$BIND_IP:8443/)" = "405" ] || fail "TRACE not refused"
+[ "$(health /.env)" != "200" ] || fail "dotfile served"
+U=$(hdrs /uploads/absent.png)
+echo "$U" | grep -qi "Content-Security-Policy: default-src 'none'" || fail "uploads CSP missing"
+C stop redis >/dev/null
+sleep 3
+[ "$(health /health)" = "503" ] || fail "redis down did not flip readiness"
+hdrs /health | grep -qi '^X-Health-Redis: down' || fail "redis component not down"
+C start redis >/dev/null
+wait_app || fail "app did not recover after redis return"
+wait_health || fail "readiness did not recover"
+C stop postgres >/dev/null
+C restart app >/dev/null
+sleep 8
+# restart: unless-stopped keeps the container "running" while it fatals in a
+# loop; the proof is that nothing serves 200 and the boot refusal is logged.
+hz=$(health /health)
+[ "$hz" != "200" ] || fail "app still serving 200 without postgres"
+C logs --tail=25 app 2>&1 | grep -q "refusing to start without a database" || fail "no fail-fast refusal logged"
+C start postgres >/dev/null
+C restart app >/dev/null
+wait_app || fail "app did not recover after postgres return"
+nginx_fresh || fail "nginx did not recover after postgres return"
+wait_health || fail "final readiness not 200"
+echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
