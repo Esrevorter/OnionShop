@@ -2,7 +2,7 @@
 {{define "title"}}Admin · Alerts · OnionShop{{end}}
 {{define "body"}}
 <section class="admin-layout">
-  <div class="admin-header"><h1>Operator alerts</h1>{{template "tip" (tip "alerts_sev")}}<a href="/admin" class="btn-secondary">← Dashboard</a></div>
+  <div class="admin-header"><h1>Operator alerts</h1>{{template "tip" (tip "alerts_sev")}}<a href="{{if .IsAdmin}}/admin{{else}}/admin/tickets{{end}}" class="btn-secondary">{{if .IsAdmin}}← Dashboard{{else}}← Staff inbox{{end}}</a></div>
   <div class="table-container"><table class="data-table">
     <thead><tr><th>When</th><th>Severity</th><th>Kind</th><th>Message</th><th>State</th></tr></thead>
     <tbody>
