@@ -58,3 +58,8 @@ migration. Money columns are integer minor units; no float conversions, ever.
 ## Commits
 Keep changes scoped and explain the *why*. Documentation that contradicts a
 settled ADR is a defect — update it in the same commit as the code.
+
+## Gate protocol (money paths)
+- Recreate `money_test` fresh each gate: DROP/CREATE + `pg_dump --no-owner --no-privileges` pipe, then **re-apply `db/migrations/0041_role_hardening.up.sql`** to the clone (the dump strips grants).
+- Do not export `.env` into the test process; export only `DATABASE_URL` (and `GOTMPDIR=$HOME/.gotmp` on noexec /tmp hosts).
+- Assertions must observe real state changes (status transitions, ledger legs, settings rows), never HTTP 200 alone.

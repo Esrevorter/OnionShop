@@ -1,3 +1,5 @@
+> **Archived 2026-12-10.** Historical backlog/spec, superseded by `STATUS.md` (consolidated report) and `PRODUCTION_READINESS.md` (live pre-mainnet checklist). Open verification items were carried into PRODUCTION_READINESS.md; nothing here is authoritative anymore.
+
 # Audit and Action Plan
 
 This document serves as an independent review of the repository's current state, cross-referencing the architectural intent documented in `ARCHITECTURE.md`, `SECURITY_AND_OPSEC.md`, and `AGENTS.md` against the actual implementation in `nginx/nginx.conf`, `docker-compose.yml`, `deploy/torrc`, and the Go codebase. It also provides a concrete implementation guide for achieving a modern, no-JS UI.

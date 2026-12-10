@@ -116,3 +116,24 @@ Accessibility decision (closed): no screen-reader/text/audio CAPTCHA alternative
 will be implemented — every machine-readable alternative defeats the human-proof
 step. See docs/DECISIONS.md. The image CAPTCHA plus rate limits and honeypot remain
 the bot boundary; `CAPTCHA_TEXT_ALT` is a dev-only, opt-in escape hatch.
+## Proven in gates (2026-12-10)
+- Escrow state machine + DB CHECK parity; commission locked at checkout; refunds never charged.
+- Withdrawal-legs invariant regression (create/catch/alert/heal); overpay tiers; stock restore.
+- Breaker trip/resume CI regression (injected quotes); manual-pause protection; durable guard.
+- Confirmation policy unit pin; mainnet >=10 startup guard.
+- Staff commerce exclusion live-proven per role; alert queue persistence + ack live-proven.
+- SQLi audit: parameterized everywhere; least-privilege session role regression.
+- Help content aligned with behaviour; tooltips CSP-safe.
+
+## Outstanding before mainnet (evidence, not features)
+- [ ] XMR wallet ceremony + own-node sync/pruning posture verified on the production host.
+- [ ] CI smoke gate: compose boot, /healthz over ingress, exact security headers; postgres-stop restart regression.
+- [ ] /healthz as genuine readiness (DB + Redis + feed freshness), fail-fast on missing infra.
+- [ ] Self-signed ECDSA P-384 cert with exact production onion SAN; clean-profile Tor Browser test.
+- [ ] Whonix Gateway/Workstation isolation, LUKS/firewall/Dropbear recovery drills.
+- [ ] Offline-key backup restore drill + canary/incident ownership.
+- [ ] Compose image digest pinning (mutable tags remain).
+- [ ] Register-path username enumeration review (uniform responses/timing).
+- [ ] Production rate-feed sidecar running + staleness alerting (checkout already fails closed without a fresh quote).
+- [ ] Secret rotation for production (DB/Redis passwords, deploy PAT); dev .env values must not ship.
+- [ ] Honeypot field name is public by design (open source); accepted risk, mitigated by CAPTCHA + rate limits — document, do not pretend hidden.

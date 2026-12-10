@@ -86,3 +86,9 @@ registration, order spam) is the primary threat.
 - Accessibility for screen-reader users is a known, accepted limitation rather
   than an open bug. Revisit only if a genuinely non-machine-solvable alternative
   exists that does not require JavaScript.
+
+- **PGP 2FA supersedes TOTP (2026-12-10):** second factor is a challenge encrypted to the user's PGP key; TOTP enrollment/QR removed. Backup codes are single-use.
+- **U-28 confirmations:** one policy function; invalid config fails safe to 10; mainnet refuses startup below 10; dev rehearsal keeps 3.
+- **U-29/U-30 volatility breaker:** durable maintenance flag + commercial copy; hysteresis; thresholds tunable in site_settings with a validated admin panel.
+- **U-38 least privilege:** NOLOGIN session role via AfterConnect SET ROLE; bootstrap superuser retained for ops/gates only.
+- **U-32 tooltips:** CSS-only (CSP script-src 'none'); central copy registry; header bubbles open downward, mobile top-toast.

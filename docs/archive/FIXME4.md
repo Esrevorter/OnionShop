@@ -1,3 +1,5 @@
+> **Archived 2026-12-10.** Historical backlog/spec, superseded by `STATUS.md` (consolidated report) and `PRODUCTION_READINESS.md` (live pre-mainnet checklist). Open verification items were carried into PRODUCTION_READINESS.md; nothing here is authoritative anymore.
+
 # FIXME4 — Fourth-pass audit: request pipeline + Monero RPC client (2026-12-09)
 
 Baseline: origin/main @ f144382 (commit-pinned raw fetches).

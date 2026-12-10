@@ -151,7 +151,9 @@ when Redis is unavailable; `/healthz` is exempt from limiting.
   (`CAPTCHA_TEXT_ALT=1`) and logs a loud warning; production must leave it
   unset. A screen-reader alternative was deliberately declined — see
   `docs/DECISIONS.md`.
-- Optional TOTP 2FA.
+- PGP two-factor authentication (challenge encrypted to your key) with single-use backup codes.
+- Operator alert queue (persisted ALERT / MONEY INVARIANT, severity + ack) and a volatility circuit breaker with commercial pause copy.
+- Staff (mod/admin) are commerce-excluded; explanatory CSS-only tooltips on the key concepts.
 - Optional front-door gate (`ONION_GATE=1`): a no-JS interstitial with a
   server-enforced five-second dwell and a single-use signed pass. Friction for
   naive scripts and a branded threshold — not a DDoS defense; see

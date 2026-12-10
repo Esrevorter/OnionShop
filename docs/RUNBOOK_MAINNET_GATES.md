@@ -10,3 +10,7 @@ MANUAL before mainnet:
 3. Backup restore drill with OFFLINE age identity; verify counts/balances.
 4. Tor Browser acceptance on clean profile vs real onion hostname (exact SAN, no bypass, PGP 2FA).
 5. Host firewall / Whonix Gateway isolation; swap absent or LUKS-backed.
+
+- Confirmations: mainnet refuses startup below 10 (`ConfirmationsRequired`); invalid env fails safe to 10 and alerts.
+- Fresh clones: re-apply 0041 grants after the dump pipe; app sessions run as onionshop_app.
+- Checkout fails closed without a fresh feed quote or operator rate; verify sidecar liveness before opening trade.

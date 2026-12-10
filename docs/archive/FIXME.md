@@ -1,3 +1,5 @@
+> **Archived 2026-12-10.** Historical backlog/spec, superseded by `STATUS.md` (consolidated report) and `PRODUCTION_READINESS.md` (live pre-mainnet checklist). Open verification items were carried into PRODUCTION_READINESS.md; nothing here is authoritative anymore.
+
 # FIXME — OnionShop audit backlog
 
 Ground truth: `origin/main` @ `fe5398f` (commit-pinned raw fetches; unpinned fetches may return

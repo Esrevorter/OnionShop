@@ -1,3 +1,5 @@
+> **Archived 2026-12-10.** Historical backlog/spec, superseded by `STATUS.md` (consolidated report) and `PRODUCTION_READINESS.md` (live pre-mainnet checklist). Open verification items were carried into PRODUCTION_READINESS.md; nothing here is authoritative anymore.
+
 # FIXME2 — Second-pass audit: logic / operations / security (2026-12-08)
 
 Baseline: HEAD 748d47d. All anchors verified by direct source inspection.

@@ -1,3 +1,5 @@
+> **Archived 2026-12-10.** Historical backlog/spec, superseded by `STATUS.md` (consolidated report) and `PRODUCTION_READINESS.md` (live pre-mainnet checklist). Open verification items were carried into PRODUCTION_READINESS.md; nothing here is authoritative anymore.
+
 # FIXME3 — Third-pass audit: logic / operations / security (2026-12-09)
 
 Baseline: origin/main @ f32fc58 (commit-pinned raw fetches; unpinned fetches may be cache-stale).

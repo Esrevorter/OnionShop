@@ -65,11 +65,11 @@ When deploying on Whonix, the Hidden Service **must** terminate on the **Whonix-
 
 Support-desk social engineering is the #1 account takeover vector. The policy is **no silent recovery**:
 
-- **Password reset:** only possible after authentication by any *remaining* second factor (TOTP + printable backup codes for privileged roles). There is no email/SMS path — the deployment has no email dependency (AGENTS.md: no third-party requests).
+- **Password reset:** only possible after authentication by any *remaining* second factor (PGP challenge decryption + single-use backup codes for privileged roles). There is no email/SMS path — the deployment has no email dependency (AGENTS.md: no third-party requests).
 - **Lost all access (Buyer/Vendor):** explicit **no-recovery**. The account is closed; wallet balances follow the escrow/settlement rules at closure (funds already credited to the internal balance can be withdrawn to a fresh Monero address only via PGP-signed request from the address published on the account's vendor page / prior order correspondence, reviewed by an admin). Never to an address supplied only in the recovery request itself.
 - **Privileged roles (Mod/Admin):** recovery requires a **PGP-signed** request verifiable against the pubkey fingerprint stored on the account at creation (`users.pgp_public_key`), signed from that key, plus out-of-band confirmation over a second channel (e.g., the other admin's established onion chat). An account with no registered PGP key cannot be recovered — treat it as burnable and keep spare admin accounts.
 - **Audit logging:** every step of any recovery interaction (request received, verification attempts, decision, actions taken) is recorded in the admin audit log with actor, target, and outcome; refusals are logged too, so probing attempts are visible.
-- Support staff never ask for, accept, or record a password or TOTP code. A request that contains one is refused and logged.
+- Support staff never ask for, accept, or record a password, PGP private key, or backup code. A request that contains one is refused and logged.
 
 ### 4.2 Two-step personal-phrase login (implemented)
 
@@ -141,3 +141,7 @@ onion-service proof-of-work (`deploy/torrc-pow.example`), global nginx
 connection/request backstops (`nginx/limits.conf.example`), and the app's
 identity-keyed rate limits. The interstitial adds no JavaScript and changes no
 CSP directive.
+
+- **Least-privilege DB session (U-38):** the pool `SET ROLE onionshop_app` (NOLOGIN, no superuser/createrole/bypassrls) after connect; `pg_authid` and `COPY ... PROGRAM` are refused to the app session. The bootstrap role stays superuser for ops/gates only (PG16 cannot demote it).
+- **Staff commerce exclusion (U-23/U-31):** mod and admin cannot buy, sell, hold buyer wallets, or open tickets/disputes; guards and nav enforce server-side.
+- **Volatility breaker (U-29):** auto-pause with commercial copy, hysteresis resume, manual pause never auto-cleared; trips/resumes raise operator alerts. No external alert webhooks.

@@ -1272,3 +1272,7 @@ were stale-clone artifacts, not code defects). Full go build/vet/test ./... gree
 before-broadcast, settle retry+ALERT, failed-liability retry, dailySpent fail-closed, fee
 fail-closed, DeleteCtx mirror non-fatal, single cancel owner, formatFiatWith clamp, poller
 once-guards, alerted writes, liveRates XMR, single-owner pin. Rehearsal green; pushed.
+
+## Current state & open items (2026-12-10)
+Feature-complete and gate-green: escrow/commission/overpay/stock invariants, withdrawal-legs and breaker CI regressions, confirmation policy + mainnet guard, staff commerce exclusion, alert queue + ack, volatility breaker + console panel, help content refresh, CSS-only tooltips, SQLi audit + least-privilege session role.
+Historical backlogs (AUDIT, FIXME 1-4, TASKS, COPYWRITING_TASKS, Qwen) archived to docs/archive/; PRODUCTION_READINESS.md carries the live pre-mainnet evidence checklist (wallet ceremony, CI smoke, readiness probe, cert SAN, isolation/recovery drills, digest pinning, enumeration review, feed sidecar + staleness alerting, secret rotation).
