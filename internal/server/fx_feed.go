@@ -41,21 +41,7 @@ func startRatesFeed(ctx context.Context) {
 		if err != nil {
 			return
 		}
-		var f ratesFeed
-		if json.Unmarshal(b, &f) != nil {
-			return
-		}
-		if f.XMRUSD <= 0 || f.At == 0 {
-			return
-		}
-		at := time.Unix(f.At, 0)
-		if time.Since(at) > 2*time.Hour {
-			return
-		}
-		if ratesOracle != nil {
-			ratesOracle.ApplyFeed(f.XMRUSD, f.EURUSD, f.AUDUSD, at, f.Source)
-		}
-		liveRatesStore.Store(&liveRates{XMR: f.XMRUSD, EUR: f.EURUSD, AUD: f.AUDUSD, at: at})
+		ingestRatesFeed(b)
 	}
 	go func() {
 		defer rdb.Close()
@@ -71,4 +57,24 @@ func startRatesFeed(ctx context.Context) {
 			}
 		}
 	}()
+}
+
+// ingestRatesFeed applies one published quote (U-34). Extracted so CI can drive
+// the feed deterministically without Redis or the sidecar's cadence.
+func ingestRatesFeed(b []byte) {
+	var f ratesFeed
+	if json.Unmarshal(b, &f) != nil {
+		return
+	}
+	if f.XMRUSD <= 0 || f.At == 0 {
+		return
+	}
+	at := time.Unix(f.At, 0)
+	if time.Since(at) > 2*time.Hour {
+		return
+	}
+	if ratesOracle != nil {
+		ratesOracle.ApplyFeed(f.XMRUSD, f.EURUSD, f.AUDUSD, at, f.Source)
+	}
+	liveRatesStore.Store(&liveRates{XMR: f.XMRUSD, EUR: f.EURUSD, AUD: f.AUDUSD, at: at})
 }

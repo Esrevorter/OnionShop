@@ -85,63 +85,7 @@ func (a *App) volatilityLoop() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				rate, at := ratesOracle.Snapshot()
-				if rate <= 0 || at.IsZero() || !at.After(lastAt) {
-					continue
-				}
-				lastAt = at
-				samples = append(samples, fxSample{at: at, rate: rate})
-				if len(samples) > 240 {
-					samples = samples[len(samples)-240:]
-				}
-				trip, resume, windowMin, calmTicks := 8.0, 4.0, 15, 5
-				autoOn := false
-				rows, err := pool.Query(ctx, `SELECT key, value FROM site_settings
-					WHERE key IN ('volatility_trip_pct','volatility_resume_pct','volatility_window_min','volatility_calm_ticks','maintenance_auto')`)
-				if err == nil {
-					for rows.Next() {
-						var k, v string
-						if rows.Scan(&k, &v) != nil {
-							continue
-						}
-						switch k {
-						case "volatility_trip_pct":
-							scanPositive(v, &trip)
-						case "volatility_resume_pct":
-							scanPositive(v, &resume)
-						case "volatility_window_min":
-							scanPositive(v, &windowMin)
-						case "volatility_calm_ticks":
-							scanPositive(v, &calmTicks)
-						case "maintenance_auto":
-							autoOn = v == "on"
-						}
-					}
-					rows.Close()
-				}
-				move := windowMovePct(samples, time.Duration(windowMin)*time.Minute, time.Now())
-				volatilityLastMove.Store(move)
-				log.Printf("volatility: samples=%d move=%.4f%% trip=%.4f auto=%v", len(samples), move, trip, autoOn)
-				action, ns := evaluateBreaker(move, trip, resume, st, calmTicks, autoOn)
-				st = ns
-				switch action {
-				case "trip":
-					if maintenanceCurrent().On && !autoOn {
-						continue // manual pause wins; never overwrite its message
-					}
-					setSetting(ctx, pool, "maintenance", "on")
-					setSetting(ctx, pool, "maintenance_message", volatilityMessage)
-					setSetting(ctx, pool, "maintenance_reason", "volatility")
-					setSetting(ctx, pool, "maintenance_auto", "on")
-					a.maintenanceLoad(ctx)
-					alertf("high", "ops", "volatility breaker TRIPPED: %.2f%% move in %dm window", move, windowMin)
-				case "resume":
-					setSetting(ctx, pool, "maintenance", "off")
-					setSetting(ctx, pool, "maintenance_auto", "off")
-					setSetting(ctx, pool, "maintenance_reason", "")
-					a.maintenanceLoad(ctx)
-					alertf("high", "ops", "volatility breaker resumed: %.2f%% move, %d calm ticks", move, calmTicks)
-				}
+				a.volatilityTick(ctx, pool, &samples, &st, &lastAt)
 			}
 		}
 	})
@@ -164,5 +108,72 @@ func setSetting(ctx context.Context, pool *pgxpool.Pool, k, v string) {
 	if _, err := pool.Exec(ctx, `INSERT INTO site_settings (key, value, updated_at) VALUES ($1,$2,now())
 		ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, k, v); err != nil {
 		log.Printf("server: volatility breaker setting write failed (%s): %v", k, sanitizedErr(err))
+	}
+}
+
+// volatilityTick is one breaker evaluation (U-34), extracted from the loop so a
+// regression can inject quotes and assert trip/resume without waiting on ticks.
+func (a *App) volatilityTick(ctx context.Context, pool *pgxpool.Pool, samples *[]fxSample, st *breakerState, lastAt *time.Time) {
+	rate, at := ratesOracle.Snapshot()
+	if rate <= 0 || at.IsZero() || !at.After(*lastAt) {
+		return
+	}
+	*lastAt = at
+	*samples = append(*samples, fxSample{at: at, rate: rate})
+	if len(*samples) > 240 {
+		*samples = (*samples)[len(*samples)-240:]
+	}
+	trip, resume, windowMin, calmTicks := 8.0, 4.0, 15, 5
+	autoOn := false
+	rows, err := pool.Query(ctx, `SELECT key, value FROM site_settings
+		WHERE key IN ('volatility_trip_pct','volatility_resume_pct','volatility_window_min','volatility_calm_ticks','maintenance_auto')`)
+	if err == nil {
+		for rows.Next() {
+			var k, v string
+			if rows.Scan(&k, &v) != nil {
+				return
+			}
+			switch k {
+			case "volatility_trip_pct":
+				scanPositive(v, &trip)
+			case "volatility_resume_pct":
+				scanPositive(v, &resume)
+			case "volatility_window_min":
+				scanPositive(v, &windowMin)
+			case "volatility_calm_ticks":
+				scanPositive(v, &calmTicks)
+			case "maintenance_auto":
+				autoOn = v == "on"
+			}
+		}
+		rows.Close()
+	}
+	move := windowMovePct(*samples, time.Duration(windowMin)*time.Minute, time.Now())
+	volatilityLastMove.Store(move)
+	log.Printf("volatility: *samples=%d move=%.4f%% trip=%.4f auto=%v", len(*samples), move, trip, autoOn)
+	action, ns := evaluateBreaker(move, trip, resume, *st, calmTicks, autoOn)
+	*st = ns
+	switch action {
+	case "trip":
+		// Durable read, not the 10s request-path cache: a pause an admin set
+		// seconds ago must win over the breaker (U-34).
+		var curOn, curAuto string
+		_ = pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='maintenance'`).Scan(&curOn)
+		_ = pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='maintenance_auto'`).Scan(&curAuto)
+		if curOn == "on" && curAuto != "on" {
+			return // manual pause wins; never overwrite its message
+		}
+		setSetting(ctx, pool, "maintenance", "on")
+		setSetting(ctx, pool, "maintenance_message", volatilityMessage)
+		setSetting(ctx, pool, "maintenance_reason", "volatility")
+		setSetting(ctx, pool, "maintenance_auto", "on")
+		a.maintenanceLoad(ctx)
+		alertf("high", "ops", "volatility breaker TRIPPED: %.2f%% move in %dm window", move, windowMin)
+	case "resume":
+		setSetting(ctx, pool, "maintenance", "off")
+		setSetting(ctx, pool, "maintenance_auto", "off")
+		setSetting(ctx, pool, "maintenance_reason", "")
+		a.maintenanceLoad(ctx)
+		alertf("high", "ops", "volatility breaker resumed: %.2f%% move, %d calm ticks", move, calmTicks)
 	}
 }

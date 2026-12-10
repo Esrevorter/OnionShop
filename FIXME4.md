@@ -131,3 +131,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-32b header tooltips (phrase/tier/fx) open downward so they never clip above the viewport; <=620px bubbles become a fixed top toast spanning the viewport. Live proof: all three header tips wired tip-below, flip/toast CSS served, breaker tips present.
 
 - [x] U-33 withdrawal-legs invariant extracted to UnledgeredPaidWithdrawals and regression-tested: drift created -> caught -> critical alert raised -> legs posted atomically (balance trigger is per-statement) -> drift healed.
+
+- [x] U-34 deterministic breaker CI regression (spaced rehearsed quotes; asserts trip, alert, manual-pause protection, hysteresis resume, wiring). Manual-pause guard reads durable settings, not the 10s cache.
