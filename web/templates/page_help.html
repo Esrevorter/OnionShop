@@ -19,10 +19,10 @@
       <p class="muted">Apply → pay the registration fee → approval → PGP key → shipping → listings → ship → get paid.</p>
       <span class="badge badge-success">Vendor guide</span>
     </a>
-    {{if .IsAdmin}}
+    {{if .IsStaff}}
     <a class="auth-card help-card" href="/help/admins">
       <h2>Operating</h2>
-      <p class="muted">Approvals, fees, disputes, withdrawals, automated timers, and OpSec rules.</p>
+      <p class="muted">Staff inbox, alerts, approvals, fees, disputes, withdrawals, the volatility breaker, timers, and OpSec rules.</p>
       <span class="badge badge-muted">Admin guide</span>
     </a>
     {{end}}
@@ -36,6 +36,7 @@
       <li><strong>Every order has its own payment address</strong> and an exact amount. Never reuse an old address.</li>
       <li><strong>Delivery details are encrypted</strong> to the vendor's PGP key. The site cannot read them.</li>
       <li><strong>Everything is in-app</strong>: order updates arrive in <a href="/messages">Messages</a>. No email, no tracking scripts.</li>
+      <li><strong>Trading can pause itself</strong>: if Monero prices swing too fast, checkout pauses with a status page and resumes automatically once markets settle. Escrow is never affected.</li>
     </ol>
   </div>
 

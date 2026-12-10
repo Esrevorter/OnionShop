@@ -133,3 +133,5 @@ U-09: no re-send of a failed overpay row carrying tx_hash. Behavioral suite resc
 - [x] U-33 withdrawal-legs invariant extracted to UnledgeredPaidWithdrawals and regression-tested: drift created -> caught -> critical alert raised -> legs posted atomically (balance trigger is per-statement) -> drift healed.
 
 - [x] U-34 deterministic breaker CI regression (spaced rehearsed quotes; asserts trip, alert, manual-pause protection, hysteresis resume, wiring). Manual-pause guard reads durable settings, not the 10s cache.
+
+- [x] U-35 help content review: operator guide opened to mods (gate + index card), staff-scope section, alert/maintenance/overpay rows, poller cadences, confirmation policy, withdrawal-legs invariant, typo fixes; buyer guide PGP-2FA (not TOTP), confirmations, rate lock + volatility pause, ticket lifecycle, new FAQs; vendor withdrawal-legs note; index volatility notice.

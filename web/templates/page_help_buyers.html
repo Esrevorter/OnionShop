@@ -12,7 +12,7 @@
     <ol class="help-steps">
       <li>Register with a username and a <strong>long password</strong> (10+ characters). A CAPTCHA keeps bots out.</li>
       <li>Set your <strong>anti-phishing phrase</strong> in <a href="/account">Account</a>. It appears in the header on every page — if it is missing or wrong, you are not on the real site.</li>
-      <li>Optional but recommended: enable <strong>two-factor authentication (TOTP)</strong> and save your backup codes.</li>
+      <li>Optional but recommended: enable <strong>PGP two-factor authentication</strong> in <a href="/account">Account</a> — each sign-in then asks you to decrypt a challenge with your private key. Save your single-use backup codes offline.</li>
       <li>Always verify the <code>.onion</code> address before signing in.</li>
     </ol>
   </div>
@@ -39,9 +39,10 @@
     <ol class="help-steps">
       <li>Open the order and press <strong>Pay</strong>. Click the address block to select it, then copy.</li>
       <li>Send <strong>exactly</strong> the shown XMR amount to that address. Amounts are rounded to 6 decimals so what you see is what you send.</li>
-      <li>Payment is detected automatically after the required confirmations — usually within a minute or two of the network confirming.</li>
+      <li>Payment is detected automatically after the required <strong>blockchain confirmations</strong> (operator-set; mainnet requires at least 10, roughly 20 minutes). More confirmations means stronger protection against reversals.</li>
       <li><strong>Underpaid?</strong> Send the remainder to the same address. <strong>Overpaid?</strong> The order is held for manual review — do not send more.</li>
       <li>Unpaid orders expire after <strong>12 hours</strong>. Nothing is charged.</li>
+      <li>The XMR amount is <strong>locked at checkout</strong> for the payment window — later market moves never change what you owe. If markets swing too fast, checkout pauses briefly with a status page and resumes on its own.</li>
     </ol>
     <div class="notice u-mt-1"><strong>Never reuse an address.</strong> Each order has a unique subaddress; sending to an old one cannot be matched to a new order.</div>
   </div>
@@ -63,7 +64,7 @@
       <li>Every order event lands in <a href="/messages">Messages</a>. The header link turns <strong class="text-danger">red</strong> while you have unread messages.</li>
       <li>You can hide a conversation from your inbox, restore it, or delete your own messages.</li>
       <li>Leave a <strong>review</strong> once an order is shipped or released (within the review window).</li>
-      <li>Account or platform problems: open a <a href="/tickets">support ticket</a>.</li>
+      <li>Account or platform problems: open a <a href="/tickets">support ticket</a>. Staff answer, claim and resolve tickets; you can keep replying until it is resolved or closed.</li>
     </ul>
   </div>
 
@@ -72,6 +73,8 @@
     <details><summary>Why Monero and not Bitcoin?</summary><p class="muted">Bitcoin payments are permanently linkable on a public ledger. Monero keeps your purchases private. This shop never asks for your real identity.</p></details>
     <details><summary>Can the site read my delivery address?</summary><p class="muted">No. It is encrypted to the vendor's public key before storage. Only the vendor's private key can decrypt it, offline.</p></details>
     <details><summary>Where do refunds go?</summary><p class="muted">On-chain, to the refund address you supplied at checkout.</p></details>
+    <details><summary>Why is checkout sometimes paused?</summary><p class="muted">A volatility breaker pauses new orders when Monero prices move unusually fast, so nobody is priced mid-swing. Escrow and existing orders are untouched; checkout returns automatically once prices stabilise.</p></details>
+    <details><summary>What do the little ⓘ icons mean?</summary><p class="muted">They hold short explanations of the important concepts — escrow, rate locks, tiers, confirmations. Hover, tap or keyboard-focus them; nothing runs scripts.</p></details>
     <details><summary>Why no JavaScript?</summary><p class="muted">Scripts are disabled by policy for safety. Everything works with plain forms and links, including copy-to-select address blocks.</p></details>
   </div>
 </section>

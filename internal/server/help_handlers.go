@@ -12,8 +12,7 @@ func (a *App) registerHelpRoutes(r chi.Router) {
 	r.Get("/help", a.handleHelpIndex)
 	r.Get("/help/buyers", a.handleHelpBuyers)
 	r.Get("/help/vendors", a.handleHelpVendors)
-	adminOnly := a.RequireRole("admin")
-	r.Method(http.MethodGet, "/help/admins", adminOnly(http.HandlerFunc(a.handleHelpAdmins)))
+	r.Method(http.MethodGet, "/help/admins", a.RequireRole("mod", "admin")(http.HandlerFunc(a.handleHelpAdmins)))
 }
 
 func (a *App) handleHelpIndex(w http.ResponseWriter, r *http.Request) {
