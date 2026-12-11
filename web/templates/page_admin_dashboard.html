@@ -9,20 +9,17 @@
     <p class="lede">Marketplace overview and quick actions.</p>
   </div>
 
-  <div class="admin-grid">
+  <div class="admin-grid admin-grid-stats">
     <div class="stat-card">
       <div class="stat-label">Total Users</div>
       <div class="stat-value">{{.UserCount}}</div>
       <a href="/admin/users" class="stat-link">Manage Users →</a>
-    <a class="stat-link" href="/admin/maintenance">Maintenance</a>
     </div>
-
     <div class="stat-card">
       <div class="stat-label">Vendors</div>
       <div class="stat-value">{{.VendorCount}}</div>
       <a href="/admin/vendors" class="stat-link">Vendor Queue →</a>
     </div>
-
     <div class="stat-card">
       <div class="stat-label">Pending Approvals</div>
       <div class="stat-value">{{.PendingVendors}}</div>
@@ -32,17 +29,23 @@
         <span class="stat-muted">None waiting</span>
       {{end}}
     </div>
-
     <div class="stat-card">
       <div class="stat-label">Open Orders</div>
       <div class="stat-value">{{.OrderCount}}</div>
-      <span class="stat-muted">Coming soon</span>
+      {{if gt .OrderCount 0}}
+        <a href="/admin/orders" class="stat-link">Review Orders →</a>
+      {{else}}
+        <span class="stat-muted">None open</span>
+      {{end}}
     </div>
-
     <div class="stat-card">
       <div class="stat-label">Open Disputes</div>
       <div class="stat-value">{{.DisputeCount}}</div>
-      <span class="stat-muted">Coming soon</span>
+      {{if gt .DisputeCount 0}}
+        <a href="/admin/disputes" class="stat-link">Resolve Disputes →</a>
+      {{else}}
+        <span class="stat-muted">None open</span>
+      {{end}}
     </div>
   </div>
 
@@ -52,9 +55,20 @@
       <a href="/admin/users" class="action-btn">User Management</a>
       <a href="/admin/vendors" class="action-btn">Vendor Approvals</a>
       <a href="/admin/categories" class="action-btn">Categories</a>
+      <a href="/admin/maintenance" class="action-btn">Maintenance</a>
+      <a href="/admin/maintenance/preview" class="action-btn">Preview status page</a>
     </div>
   </div>
-<div class="form-actions"><a class="btn-secondary" href="/admin/maintenance/preview">Preview maintenance page</a></div>
+
+  <div class="admin-section">
+    <h2>Console areas</h2>
+    <div class="action-grid">
+      <a href="/admin/finance" class="action-btn">Finance</a>
+      <a href="/admin/security" class="action-btn">Security</a>
+      <a href="/admin/operations" class="action-btn">Operations</a>
+      <a href="/admin/support" class="action-btn">Support</a>
+      <a href="/help/admins" class="action-btn">Admin Guide</a>
+    </div>
+  </div>
 </section>
-<div class="form-actions u-mt-2"><a class="btn-secondary" href="/admin/finance">Finance</a><a class="btn-secondary" href="/admin/security">Security</a><a class="btn-secondary" href="/admin/operations">Operations</a><a class="btn-secondary" href="/admin/support">Support</a><a class="btn-secondary" href="/help/admins">Admin Guide</a></div>
 {{end}}

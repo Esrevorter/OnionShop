@@ -79,7 +79,7 @@ func (a *App) handleAdminDashboard(w http.ResponseWriter, r *http.Request) {
 			data.PendingVendors = int64(len(pending))
 		}
 	}
-	data.OrderCount, data.DisputeCount = 0, 0
+	data.OrderCount, data.DisputeCount = dashboardCounts(ctx, pool)
 
 	a.renderAs(w, "admin_dashboard", http.StatusOK, data)
 }
@@ -519,4 +519,19 @@ func (a *App) handleAdminCategoryRenameSlug(w http.ResponseWriter, r *http.Reque
 	}
 	data.Flash = "Category slug renamed. Links to the old slug no longer resolve."
 	http.Redirect(w, r, "/admin/categories", http.StatusSeeOther)
+}
+
+// dashboardCounts reports live workload: orders still needing attention
+// (awaiting payment, in escrow, shipped) and unresolved disputes — the same
+// resolution-IS-NULL predicate the dispute console and nav badge use. Fail-soft
+// like the sibling counts: a failed query logs and leaves zero.
+func dashboardCounts(ctx context.Context, pool *pgxpool.Pool) (int64, int64) {
+	var orders, disputes int64
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM public.orders WHERE status IN ('awaiting_payment','in_escrow','shipped')`).Scan(&orders); err != nil {
+		log.Printf("server: admin open order count failed: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM public.disputes WHERE resolution IS NULL`).Scan(&disputes); err != nil {
+		log.Printf("server: admin open dispute count failed: %v", err)
+	}
+	return orders, disputes
 }

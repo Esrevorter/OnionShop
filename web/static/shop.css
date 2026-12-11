@@ -688,3 +688,8 @@ footer a{color:var(--text-dim)}
 
 /* U-49 slug rename input */
 .cat-rename-form input[name="slug"]{font-family:ui-monospace,Menlo,Consolas,monospace}
+
+/* U-50 dashboard stat row: auto-fit so five cards share the row evenly and
+   every wrapped row stretches full width — no orphan card, no dead tracks.
+   Scoped to the dashboard; other pages keep the base admin-grid. */
+.admin-grid-stats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--s4)}
