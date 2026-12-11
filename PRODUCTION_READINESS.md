@@ -134,6 +134,6 @@ the bot boundary; `CAPTCHA_TEXT_ALT` is a dev-only, opt-in escape hatch.
 - [ ] Offline-key backup restore drill + canary/incident ownership.
 - [ ] Compose image digest pinning (mutable tags remain).
 - [ ] Register-path username enumeration review (uniform responses/timing).
-- [ ] Production rate-feed sidecar running + staleness alerting (checkout already fails closed without a fresh quote).
+- [x] Feed staleness alerting (U-42): watchdog warns (high) on stale quote and announces recovery; checkout fails closed. Remaining operator step: confirm sidecar liveness monitoring on the production host.
 - [ ] Secret rotation for production (DB/Redis passwords, deploy PAT); dev .env values must not ship.
 - [ ] Honeypot field name is public by design (open source); accepted risk, mitigated by CAPTCHA + rate limits — document, do not pretend hidden.
