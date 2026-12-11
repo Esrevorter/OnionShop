@@ -70,6 +70,20 @@ hdrs /health | grep -qi '^X-Health-Redis: down' || fail "redis component not dow
 C start redis >/dev/null
 wait_app || fail "app did not recover after redis return"
 wait_health || fail "readiness did not recover"
+# Redis is deliberately non-persistent: the stop/start regression wipes the
+# sidecar's published fx:rates quote, leaving the oracle on the labeled default
+# until the next 15-min sidecar tick. Restart the sidecar (it publishes on boot)
+# and PROVE the live quote returns, so the gate leaves the stack fully ready.
+if [ -n "$(C ps -q fx-feed)" ]; then
+  C restart fx-feed >/dev/null
+  feed_back=0
+  for _ in $(seq 1 45); do
+    age=$(hdrs /health | grep -i '^X-Health-Feed-Age:' | tr -d '\r' | awk '{print $2}')
+    if [ -n "$age" ] && [ "$age" != "none" ]; then feed_back=1; break; fi
+    sleep 2
+  done
+  [ "$feed_back" = "1" ] || fail "fx feed did not republish after redis recovery"
+fi
 C stop postgres >/dev/null
 C restart app >/dev/null
 # restart: unless-stopped keeps the container "running" while it fatals in a
