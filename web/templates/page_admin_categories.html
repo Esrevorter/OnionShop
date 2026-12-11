@@ -28,6 +28,7 @@
     </form>
   </div>
 
+  <p class="form-help">Renaming a <strong>name</strong> never changes URLs. Renaming a <strong>slug</strong> changes the category address: bookmarks and hard-coded links to the old <code>/category/slug</code> stop resolving (in-app links regenerate from the current slug). Listings stay attached — products reference the category by id.</p>
   <div class="table-container">
     <table class="data-table">
       <thead>
@@ -35,13 +36,12 @@
           <th>ID</th>
           <th>Name</th>
           <th>Slug</th>
-          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {{if not .Categories}}
         <tr>
-          <td class="text-muted u-center card-pad" colspan="4">
+          <td class="text-muted u-center card-pad" colspan="3">
             No categories defined yet.
           </td>
         </tr>
@@ -49,14 +49,23 @@
         {{range .Categories}}
         <tr>
           <td>{{.ID}}</td>
-          <td><strong>{{.Name}}</strong></td>
-          <td><code>/category/{{.Slug}}</code></td>
           <td>
+            <strong>{{.Name}}</strong>
             <form method="post" action="/admin/categories/rename" class="cat-rename-form" autocomplete="off">
               <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
               <input type="hidden" name="id" value="{{.ID}}">
 {{if $.HoneypotHidden}}<div class="hp" aria-hidden="true"><label>Leave this field empty<input type="text" name="{{HoneypotField}}" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>{{end}}
               <input type="text" name="name" value="{{.Name}}" minlength="2" maxlength="50" required aria-label="New name for {{.Name}}">
+              <button type="submit" class="btn-secondary">Rename</button>
+            </form>
+          </td>
+          <td>
+            <code>/category/{{.Slug}}</code>
+            <form method="post" action="/admin/categories/rename-slug" class="cat-rename-form" autocomplete="off">
+              <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+{{if $.HoneypotHidden}}<div class="hp" aria-hidden="true"><label>Leave this field empty<input type="text" name="{{HoneypotField}}" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>{{end}}
+              <input type="text" name="slug" value="{{.Slug}}" minlength="2" maxlength="50" pattern="[a-z0-9\-]+" required aria-label="New slug for {{.Name}}">
               <button type="submit" class="btn-secondary">Rename</button>
             </form>
           </td>

@@ -685,3 +685,6 @@ footer a{color:var(--text-dim)}
 /* U-48 category rename */
 .cat-rename-form{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 .cat-rename-form input[type="text"]{min-width:10rem;max-width:16rem;padding:.35rem .5rem}
+
+/* U-49 slug rename input */
+.cat-rename-form input[name="slug"]{font-family:ui-monospace,Menlo,Consolas,monospace}

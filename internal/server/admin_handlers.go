@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -243,15 +244,9 @@ func (a *App) handleAdminCategoryCreate(w http.ResponseWriter, r *http.Request) 
 		fail("Category name must be 2-50 characters.")
 		return
 	}
-	if len(slug) < 2 || len(slug) > 50 {
-		fail("Category slug must be 2-50 characters.")
+	if err := validateCategorySlug(slug); err != nil {
+		fail(err.Error())
 		return
-	}
-	for _, c := range slug {
-		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
-			fail("Slug can only contain lowercase letters, numbers, and hyphens.")
-			return
-		}
 	}
 
 	_, err := pool.Exec(ctx, `INSERT INTO public.categories (slug, name) VALUES ($1, $2)`, slug, name)
@@ -331,6 +326,7 @@ func (a *App) registerAdminRoutes(r chi.Router) {
 	r.With(admin).Get("/admin/categories", a.handleAdminCategories)
 	r.With(admin).Post("/admin/categories", a.handleAdminCategoryCreate)
 	r.With(admin).Post("/admin/categories/rename", a.handleAdminCategoryRename)
+	r.With(admin).Post("/admin/categories/rename-slug", a.handleAdminCategoryRenameSlug)
 }
 
 // renameCategory applies a display-name change and returns the previous name
@@ -417,5 +413,110 @@ func (a *App) handleAdminCategoryRename(w http.ResponseWriter, r *http.Request) 
 		_ = a.auth.AuditAppend(ctx, *uid, "user", "category.rename", "categories:"+strconv.Itoa(id), string(details))
 	}
 	data.Flash = "Category renamed."
+	http.Redirect(w, r, "/admin/categories", http.StatusSeeOther)
+}
+
+// validateCategorySlug is the single source of slug rules for create AND
+// rename (2-50 chars, lowercase letters/digits/hyphens). Messages are preserved
+// verbatim from the original create handler so its rendered output is unchanged.
+func validateCategorySlug(slug string) error {
+	if len(slug) < 2 || len(slug) > 50 {
+		return errors.New("Category slug must be 2-50 characters.")
+	}
+	for _, c := range slug {
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+			return errors.New("Slug can only contain lowercase letters, numbers, and hyphens.")
+		}
+	}
+	return nil
+}
+
+// renameCategorySlug changes the URL identity and returns the previous slug for
+// the audit trail. The DB UNIQUE constraint is the real collision guard; the
+// SELECT only fetches the old value. Products reference categories by id, so
+// listings stay attached across a slug change.
+func renameCategorySlug(ctx context.Context, pool *pgxpool.Pool, id int, slug string) (string, error) {
+	var old string
+	if err := pool.QueryRow(ctx, `SELECT slug FROM public.categories WHERE id=$1`, id).Scan(&old); err != nil {
+		return "", err
+	}
+	tag, err := pool.Exec(ctx, `UPDATE public.categories SET slug=$1 WHERE id=$2`, slug, id)
+	if err != nil {
+		return "", err
+	}
+	if tag.RowsAffected() != 1 {
+		return "", pgx.ErrNoRows
+	}
+	return old, nil
+}
+
+func (a *App) handleAdminCategoryRenameSlug(w http.ResponseWriter, r *http.Request) {
+	pool, ok := a.adminPool()
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	ctx := r.Context()
+	_ = r.ParseForm()
+	if honeypotTriggered(r) {
+		http.Redirect(w, r, "/admin/categories", http.StatusSeeOther)
+		return
+	}
+	uid := currentUserUUID(ctx, a.sm)
+	if uid == nil {
+		writeGenericError(w)
+		return
+	}
+	data := a.baseData(r)
+	fail := func(msg string) {
+		data.Error = msg
+		if data.Captcha = a.newChallenge(w, r, "admin"); data.Captcha == nil {
+			return
+		}
+		rows, err := pool.Query(ctx, `SELECT id, slug, name FROM public.categories ORDER BY id ASC`)
+		if err == nil {
+			defer rows.Close()
+			var categories []AdminCategory
+			for rows.Next() {
+				var c AdminCategory
+				if rows.Scan(&c.ID, &c.Slug, &c.Name) == nil {
+					categories = append(categories, c)
+				}
+			}
+			a.renderAs(w, "admin_categories", http.StatusUnprocessableEntity, CategoryData{AuthData: data, Categories: categories})
+			return
+		}
+		a.renderAs(w, "admin_categories", http.StatusUnprocessableEntity, CategoryData{AuthData: data})
+	}
+	id, err := strconv.Atoi(strings.TrimSpace(r.FormValue("id")))
+	if err != nil || id <= 0 {
+		fail("Invalid category.")
+		return
+	}
+	slug := strings.ToLower(strings.TrimSpace(r.FormValue("slug")))
+	if err := validateCategorySlug(slug); err != nil {
+		fail(err.Error())
+		return
+	}
+	old, err := renameCategorySlug(ctx, pool, id, slug)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			fail("Category not found.")
+			return
+		}
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			fail("That slug is already used by another category.")
+			return
+		}
+		log.Printf("server: admin category slug rename failed: %v", err)
+		fail("Could not rename slug.")
+		return
+	}
+	if a.auth != nil {
+		details, _ := json.Marshal(map[string]string{"old": old, "new": slug})
+		_ = a.auth.AuditAppend(ctx, *uid, "user", "category.rename_slug", "categories:"+strconv.Itoa(id), string(details))
+	}
+	data.Flash = "Category slug renamed. Links to the old slug no longer resolve."
 	http.Redirect(w, r, "/admin/categories", http.StatusSeeOther)
 }

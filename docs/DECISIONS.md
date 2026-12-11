@@ -96,3 +96,7 @@ registration, order spam) is the primary threat.
 ## U-45 — Register uniqueness is not an enumeration oracle (2026-12-11)
 
 Registration returns one generic copy for every create failure (duplicate included), gates on captcha before any uniqueness touch, hashes before create so taken/fresh paths cost the same, holds a 250 ms floor and a 3/hour bucket, and exposes no availability pre-check. The login step-1 personal-phrase display is the separate, documented anti-phishing trade-off (SECURITY_AND_OPSEC.md 4.2): phrase-set accounts are distinguishable by design, rate-limited 10/5 min. Drift on any register property fails the U-45 pins.
+
+## U-49 — Category slug rename changes URL identity (2026-12-12)
+
+Slugs are the public URL identity (/category/{slug}). Renaming a slug is an explicit operator action that breaks bookmarks and hard-coded links to the old slug; no redirect shim is added (operator-controlled onion links; a silent shim would mask the breakage). In-app links regenerate from the current slug. Products reference categories by id, so listings stay attached. Name renames never touch the slug. Slug uniqueness is enforced by the DB UNIQUE constraint; collisions return a distinct failure and mutate nothing. validateCategorySlug is the single rule source for create and rename.
