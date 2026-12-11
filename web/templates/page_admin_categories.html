@@ -35,12 +35,13 @@
           <th>ID</th>
           <th>Name</th>
           <th>Slug</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {{if not .Categories}}
         <tr>
-          <td class="text-muted u-center card-pad" colspan="3">
+          <td class="text-muted u-center card-pad" colspan="4">
             No categories defined yet.
           </td>
         </tr>
@@ -50,6 +51,15 @@
           <td>{{.ID}}</td>
           <td><strong>{{.Name}}</strong></td>
           <td><code>/category/{{.Slug}}</code></td>
+          <td>
+            <form method="post" action="/admin/categories/rename" class="cat-rename-form" autocomplete="off">
+              <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+{{if $.HoneypotHidden}}<div class="hp" aria-hidden="true"><label>Leave this field empty<input type="text" name="{{HoneypotField}}" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>{{end}}
+              <input type="text" name="name" value="{{.Name}}" minlength="2" maxlength="50" required aria-label="New name for {{.Name}}">
+              <button type="submit" class="btn-secondary">Rename</button>
+            </form>
+          </td>
         </tr>
         {{end}}
         {{end}}

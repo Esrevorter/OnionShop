@@ -3,10 +3,14 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5"
 	"log"
 	"math/big"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -326,4 +330,92 @@ func (a *App) registerAdminRoutes(r chi.Router) {
 	r.With(admin).Post("/admin/users/{id}/reset-password", a.handleAdminResetPassword)
 	r.With(admin).Get("/admin/categories", a.handleAdminCategories)
 	r.With(admin).Post("/admin/categories", a.handleAdminCategoryCreate)
+	r.With(admin).Post("/admin/categories/rename", a.handleAdminCategoryRename)
+}
+
+// renameCategory applies a display-name change and returns the previous name
+// for the audit trail. The slug is the URL identity and is deliberately not
+// touched, so existing /category/{slug} links keep working.
+func renameCategory(ctx context.Context, pool *pgxpool.Pool, id int, name string) (string, error) {
+	var old string
+	if err := pool.QueryRow(ctx, `SELECT name FROM public.categories WHERE id=$1`, id).Scan(&old); err != nil {
+		return "", err
+	}
+	tag, err := pool.Exec(ctx, `UPDATE public.categories SET name=$1 WHERE id=$2`, name, id)
+	if err != nil {
+		return "", err
+	}
+	if tag.RowsAffected() != 1 {
+		return "", pgx.ErrNoRows
+	}
+	return old, nil
+}
+
+// handleAdminCategoryRename mirrors the create handler's validation and
+// fail-render pattern, adds the honeypot check used by other admin POSTs, and
+// audits the old->new transition (details is jsonb, so json-marshalled).
+func (a *App) handleAdminCategoryRename(w http.ResponseWriter, r *http.Request) {
+	pool, ok := a.adminPool()
+	if !ok {
+		writeGenericError(w)
+		return
+	}
+	ctx := r.Context()
+	_ = r.ParseForm()
+	if honeypotTriggered(r) {
+		http.Redirect(w, r, "/admin/categories", http.StatusSeeOther)
+		return
+	}
+	uid := currentUserUUID(ctx, a.sm)
+	if uid == nil {
+		writeGenericError(w)
+		return
+	}
+	data := a.baseData(r)
+	fail := func(msg string) {
+		data.Error = msg
+		if data.Captcha = a.newChallenge(w, r, "admin"); data.Captcha == nil {
+			return
+		}
+		rows, err := pool.Query(ctx, `SELECT id, slug, name FROM public.categories ORDER BY id ASC`)
+		if err == nil {
+			defer rows.Close()
+			var categories []AdminCategory
+			for rows.Next() {
+				var c AdminCategory
+				if rows.Scan(&c.ID, &c.Slug, &c.Name) == nil {
+					categories = append(categories, c)
+				}
+			}
+			a.renderAs(w, "admin_categories", http.StatusUnprocessableEntity, CategoryData{AuthData: data, Categories: categories})
+			return
+		}
+		a.renderAs(w, "admin_categories", http.StatusUnprocessableEntity, CategoryData{AuthData: data})
+	}
+	id, err := strconv.Atoi(strings.TrimSpace(r.FormValue("id")))
+	if err != nil || id <= 0 {
+		fail("Invalid category.")
+		return
+	}
+	name := strings.TrimSpace(r.FormValue("name"))
+	if len(name) < 2 || len(name) > 50 {
+		fail("Category name must be 2-50 characters.")
+		return
+	}
+	old, err := renameCategory(ctx, pool, id, name)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			fail("Category not found.")
+			return
+		}
+		log.Printf("server: admin category rename failed: %v", err)
+		fail("Could not rename category.")
+		return
+	}
+	if a.auth != nil {
+		details, _ := json.Marshal(map[string]string{"old": old, "new": name})
+		_ = a.auth.AuditAppend(ctx, *uid, "user", "category.rename", "categories:"+strconv.Itoa(id), string(details))
+	}
+	data.Flash = "Category renamed."
+	http.Redirect(w, r, "/admin/categories", http.StatusSeeOther)
 }
