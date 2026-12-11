@@ -72,12 +72,19 @@ wait_app || fail "app did not recover after redis return"
 wait_health || fail "readiness did not recover"
 C stop postgres >/dev/null
 C restart app >/dev/null
-sleep 8
 # restart: unless-stopped keeps the container "running" while it fatals in a
-# loop; the proof is that nothing serves 200 and the boot refusal is logged.
-hz=$(health /health)
-[ "$hz" != "200" ] || fail "app still serving 200 without postgres"
-C logs --tail=25 app 2>&1 | grep -q "refusing to start without a database" || fail "no fail-fast refusal logged"
+# backoff loop, and the SIGTERM drain takes up to 10s. Poll for the proof
+# instead of racing a fixed sleep: nothing serves 200 AND the refusal is logged.
+refusal_seen=0
+for _ in $(seq 1 30); do
+  hz=$(health /health || true)
+  if [ "$hz" != "200" ] && C logs --tail=50 app 2>&1 | grep -q "refusing to start without a database"; then
+    refusal_seen=1
+    break
+  fi
+  sleep 2
+done
+[ "$refusal_seen" = "1" ] || fail "app survived postgres loss or no fail-fast refusal logged"
 C start postgres >/dev/null
 C restart app >/dev/null
 wait_app || fail "app did not recover after postgres return"

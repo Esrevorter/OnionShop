@@ -43,7 +43,7 @@ func maintenanceCurrent() maintenanceInfo {
 func maintenanceStore(m maintenanceInfo) { maintenanceCache.Store(m) }
 
 func maintenanceExempt(path string) bool {
-	for _, p := range []string{"/healthz", "/health", "/static/", "/captcha/", "/login", "/auth/"} {
+	for _, p := range []string{"/healthz", "/health", "/static/", "/captcha/", "/login", "/auth/", "/canary"} {
 		if strings.HasPrefix(path, p) {
 			return true
 		}

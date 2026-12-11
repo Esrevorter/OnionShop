@@ -488,7 +488,7 @@ func TestRouterWiring(t *testing.T) {
 	if _, err := New(Config{Addr: "127.0.0.1:8080"}, Deps{}, nil); err == nil {
 		t.Error("New accepted nil session store")
 	}
-	if _, err := New(Config{Addr: "8.8.8.8:80"}, Deps{}, newTestSessions(t).Store); err == nil {
+	if _, err := New(Config{Addr: "203.0.113.1:80"}, Deps{}, newTestSessions(t).Store); err == nil {
 		t.Error("New accepted routable bind")
 	}
 }

@@ -1,0 +1,38 @@
+{{template "layout" .}}
+{{define "title"}}Canary · Operator · OnionShop{{end}}
+{{define "body"}}
+<section class="auth-layout">
+  <div class="auth-intro">
+    <p class="eyebrow">Operator console</p>
+    <h1>Canary &amp; incident stop</h1>
+    <p class="lede">Publish a new offline-signed canary, or engage the emergency incident stop. The server verifies the canary against the pinned offline public key; it never signs.</p>
+    {{if .CanaryError}}<p><span class="badge badge-danger">{{.CanaryError}}</span></p>{{end}}
+    {{if eq .CanaryState "fresh"}}<p><span class="badge badge-success">Current</span> due {{.CanaryDeadline}}</p>
+    {{else if eq .CanaryState "expired"}}<p><span class="badge badge-warning">Lapsed — grace window</span></p>
+    {{else if eq .CanaryState "shutdown"}}<p><span class="badge badge-danger">Lapsed beyond grace — market paused</span></p>
+    {{else}}<p><span class="badge badge-muted">No canary published</span></p>{{end}}
+    {{if .CanaryFingerprint}}<p class="form-help">Pinned key: <code>{{.CanaryFingerprint}}</code></p>{{else}}<p class="form-help">No pinned key configured (CANARY_PGP_PUBKEY). Publishing is disabled until one is set.</p>{{end}}
+  </div>
+  <div class="auth-card">
+    <h2>Publish canary</h2>
+    <form method="post" action="/admin/canary" autocomplete="off">
+      {{template "friction" .}}
+      <label>Offline-signed clearsigned statement
+        <textarea name="statement" rows="12" placeholder="-----BEGIN PGP SIGNED MESSAGE-----&#10;...&#10;Issued: YYYY-MM-DD&#10;Next-Update: YYYY-MM-DD&#10;-----BEGIN PGP SIGNATURE-----&#10;..."></textarea>
+      </label>
+      <p class="form-help">Must be clearsigned by the pinned offline key and contain a <code>Next-Update:</code> date. Verified before storage; a bad signature is rejected.</p>
+      <div class="form-actions"><button type="submit" class="button">Verify &amp; publish</button></div>
+    </form>
+  </div>
+  <div class="auth-card">
+    <h2>Emergency incident stop</h2>
+    <p class="form-help">Type the exact secret sentence to engage a hard market shutdown (reason: incident). This does not destroy keys; key destruction is a separate, explicitly-confirmed runbook step on disposable infrastructure.</p>
+    <form method="post" action="/admin/canary/panic" autocomplete="off">
+      {{template "friction" .}}
+      <label>Secret sentence<input type="text" name="sentence" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="form-actions"><button type="submit" class="btn-danger">Engage incident stop</button></div>
+    </form>
+    <p class="form-help"><a class="btn-secondary" href="/admin/maintenance">Maintenance console</a> <a class="btn-secondary" href="/canary">Public canary</a></p>
+  </div>
+</section>
+{{end}}

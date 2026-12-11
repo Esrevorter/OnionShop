@@ -131,6 +131,8 @@
       
       </div></div>
     </header>
+{{if .CanaryBanner}}<div class="canary-banner {{if .CanaryShutdown}}canary-banner-critical{{else}}canary-banner-warn{{end}}" role="alert"><strong>Operator canary lapsed.</strong> {{if .CanaryShutdown}}The market is paused until a fresh canary is published.{{else}}A fresh canary is overdue; the market pauses in {{.CanaryDaysLeft}} day(s) if it is not renewed.{{end}} <a href="/canary">View canary</a></div>{{end}}
+
 <main class="page-shell" id="main">
   {{if .Error}}<div class="error" role="alert"><strong>Hold up — that didn't work</strong><br>{{.Error}}</div>{{end}}
   {{if .Flash}}<div class="flash" role="status">{{.Flash}}</div>{{end}}

@@ -90,6 +90,9 @@ type AuthData struct {
 	MyTier                   TierInfo
 	FxNote                   string
 	MaintenanceOn            bool
+	CanaryBanner             bool
+	CanaryShutdown           bool
+	CanaryDaysLeft           int
 	PGPChallenge             string
 	PGP2FAEnabled            bool
 }
@@ -1555,6 +1558,11 @@ func (a *App) baseData(r *http.Request) AuthData {
 		d.FxNote = ratesOracle.InvoiceNote()
 	}
 	d.MaintenanceOn = maintenanceCurrent().On
+	if cb := canaryBannerCurrent(); cb.Active {
+		d.CanaryBanner = true
+		d.CanaryShutdown = cb.Shutdown
+		d.CanaryDaysLeft = cb.DaysLeft
+	}
 	return d
 }
 

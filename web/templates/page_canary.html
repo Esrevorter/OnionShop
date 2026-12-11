@@ -1,0 +1,25 @@
+{{template "layout" .}}
+{{define "title"}}Canary · OnionShop{{end}}
+{{define "body"}}
+<section class="auth-layout">
+  <div class="auth-intro">
+    <p class="eyebrow">Warrant canary statement</p>
+    <h1>Warrant canary</h1>
+    <p class="lede">A monthly, offline-signed statement that the operator is free of gag orders and compromise and controls the signing keys and infrastructure. The server only verifies and displays it — it never holds the signing key.</p>
+    {{if eq .CanaryState "fresh"}}<p><span class="badge badge-success">Current</span> Next update due {{.CanaryDeadline}}.</p>
+    {{else if eq .CanaryState "expired"}}<p><span class="badge badge-warning">Lapsed</span> A fresh canary is overdue. The market pauses if it is not renewed within the grace window.</p>
+    {{else if eq .CanaryState "shutdown"}}<p><span class="badge badge-danger">Lapsed beyond grace</span> The market is paused until a fresh canary is published.</p>
+    {{else}}<p><span class="badge badge-muted">Not yet published</span></p>{{end}}
+    {{if .CanaryOwner}}<p class="form-help">Owner: {{.CanaryOwner}}</p>{{end}}
+    {{if .CanaryBackup}}<p class="form-help">Backup custodian: {{.CanaryBackup}}</p>{{end}}
+    {{if .CanaryFingerprint}}<p class="form-help">Signing key fingerprint: <code>{{.CanaryFingerprint}}</code></p>{{end}}
+  </div>
+  {{if .CanaryText}}
+  <div class="auth-card">
+    <h2>Signed statement</h2>
+    <pre class="canary-text">{{.CanaryText}}</pre>
+    <p class="form-help"><a href="/canary.txt">Raw clearsigned canary.txt</a></p>
+  </div>
+  {{end}}
+</section>
+{{end}}

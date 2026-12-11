@@ -647,3 +647,10 @@ footer a{color:var(--text-dim)}
   .tip-below:hover .tip-bubble,.tip-below:focus-visible .tip-bubble,.tip-below:focus-within .tip-bubble{transform:none}
   .tip-bubble::after,.tip-below .tip-bubble::after{display:none}
 }
+
+/* U-43 canary banner + statement */
+.canary-banner{padding:.7rem 1rem;margin:0 0 1rem;border-radius:8px;font-size:.95rem;line-height:1.4}
+.canary-banner a{color:inherit;text-decoration:underline;font-weight:600}
+.canary-banner-warn{background:#3a2e10;border:1px solid #ffc857;color:#ffe6a8}
+.canary-banner-critical{background:#3a1414;border:1px solid #f87171;color:#ffd7d7}
+.canary-text{white-space:pre-wrap;word-break:break-word;background:#0c1512;border:1px solid #22423a;border-radius:8px;padding:1rem;font-size:.85rem;color:#e8f3ee;overflow-x:auto}

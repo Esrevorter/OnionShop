@@ -202,6 +202,7 @@ func newApp(cfg Config, deps Deps, sessionStore scs.Store, withRateLimit bool) (
 	a.registerAdminOrderRoutes(r)
 	a.registerAdminSessionRoutes(r)
 	a.registerMaintenanceRoutes(r)
+	a.registerCanaryRoutes(r)
 	a.registerShipsFromRoutes(r)
 	a.registerAdminUserAdminRoutes(r)
 	a.registerShippingRoutes(r)

@@ -131,7 +131,7 @@ the bot boundary; `CAPTCHA_TEXT_ALT` is a dev-only, opt-in escape hatch.
 - [x] /healthz genuine readiness (U-40): DB+Redis pings with X-Health-DB/Redis/Feed-Age component headers; postgres loss fatals at boot (refusal logged); redis loss reports 503 while sessions fall back to Postgres.
 - [x] Self-signed ECDSA P-384 cert, SHA-384 signature, exact ONION_HOST SAN; TLS 1.3 AES-256-GCM/P-384 proven by live negotiation in smoke (U-41). Remaining operator step: clean-profile Tor Browser test on the production hostname.
 - [ ] Whonix Gateway/Workstation isolation, LUKS/firewall/Dropbear recovery drills.
-- [ ] Offline-key backup restore drill + canary/incident ownership.
+- [x] Canary/incident ownership + mechanism (U-43). Remaining operator steps: generate offline canary key, pin pubkey, publish first canary, run offline-key backup restore drill.
 - [ ] Compose image digest pinning (mutable tags remain).
 - [ ] Register-path username enumeration review (uniform responses/timing).
 - [x] Feed staleness alerting (U-42): watchdog warns (high) on stale quote and announces recovery; checkout fails closed. Remaining operator step: confirm sidecar liveness monitoring on the production host.
