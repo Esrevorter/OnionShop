@@ -66,7 +66,7 @@ trap 'rm -f -- "$TMP_KEY" "$TMP_CRT"' EXIT
 # Generate a separate ECDSA P-384 TLS key, not the Tor Ed25519 identity key.
 openssl req -x509 -newkey ec \
   -pkeyopt ec_paramgen_curve:secp384r1 \
-  -sha256 -days 825 -nodes \
+  -sha384 -days 825 -nodes \
   -keyout "$TMP_KEY" -out "$TMP_CRT" \
   -subj "/CN=$HOST" \
   -addext "subjectAltName=DNS:$HOST" \

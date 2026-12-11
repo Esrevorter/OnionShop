@@ -83,4 +83,13 @@ C restart app >/dev/null
 wait_app || fail "app did not recover after postgres return"
 nginx_fresh || fail "nginx did not recover after postgres return"
 wait_health || fail "final readiness not 200"
+# U-41: strongest TLS 1.3 posture, proven by live negotiation, not config grep.
+ONION_HOST=$(grep -E '^ONION_HOST=' .env | cut -d= -f2 | tr -d '"' | tr -d "'")
+NEG=$(curl -kv "https://$BIND_IP:8443/health" 2>&1 | grep -o 'TLSv1.3 / [A-Z0-9_]* / [A-Za-z0-9]*' | head -1)
+echo "negotiated: $NEG"
+echo "$NEG" | grep -q 'TLS_AES_256_GCM_SHA384 / secp384r1' || fail "TLS negotiation not AES-256-GCM/P-384: $NEG"
+SAN=$(openssl s_client -connect "$BIND_IP:8443" -servername "$ONION_HOST" </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName 2>/dev/null)
+echo "$SAN" | grep -q "DNS:$ONION_HOST" || fail "cert SAN does not match ONION_HOST"
+CURVE=$(openssl s_client -connect "$BIND_IP:8443" -servername "$ONION_HOST" </dev/null 2>/dev/null | openssl x509 -noout -text 2>/dev/null | grep -o 'NIST CURVE: P-384')
+[ -n "$CURVE" ] || fail "cert key not P-384"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
