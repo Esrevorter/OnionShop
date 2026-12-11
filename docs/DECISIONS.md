@@ -92,3 +92,7 @@ registration, order spam) is the primary threat.
 - **U-29/U-30 volatility breaker:** durable maintenance flag + commercial copy; hysteresis; thresholds tunable in site_settings with a validated admin panel.
 - **U-38 least privilege:** NOLOGIN session role via AfterConnect SET ROLE; bootstrap superuser retained for ops/gates only.
 - **U-32 tooltips:** CSS-only (CSP script-src 'none'); central copy registry; header bubbles open downward, mobile top-toast.
+
+## U-45 — Register uniqueness is not an enumeration oracle (2026-12-11)
+
+Registration returns one generic copy for every create failure (duplicate included), gates on captcha before any uniqueness touch, hashes before create so taken/fresh paths cost the same, holds a 250 ms floor and a 3/hour bucket, and exposes no availability pre-check. The login step-1 personal-phrase display is the separate, documented anti-phishing trade-off (SECURITY_AND_OPSEC.md 4.2): phrase-set accounts are distinguishable by design, rate-limited 10/5 min. Drift on any register property fails the U-45 pins.
