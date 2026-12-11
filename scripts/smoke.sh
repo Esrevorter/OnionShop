@@ -104,6 +104,23 @@ C restart app >/dev/null
 wait_app || fail "app did not recover after postgres return"
 nginx_fresh || fail "nginx did not recover after postgres return"
 wait_health || fail "final readiness not 200"
+# U-46: resolved compose config must be digest-pinned (catches env overrides).
+# Local images are exempt by structure: any service with a build section, and
+# any service reusing an image a build section produces (fx-feed rides the app
+# image). Everything else must carry @sha256:.
+UNPINNED=$(C config --format json | python3 -c '
+import json,sys
+cfg=json.load(sys.stdin)
+svcs=cfg.get("services",{})
+local={s.get("image","") for s in svcs.values() if s.get("build")}
+bad=[]
+for name,svc in sorted(svcs.items()):
+    img=svc.get("image","")
+    if svc.get("build") or img in local: continue
+    if "@sha256:" not in img: bad.append(name+": "+(img or "MISSING"))
+print("\n".join(bad))
+')
+[ -z "$UNPINNED" ] || fail "unpinned external images in resolved compose config: $UNPINNED"
 # U-41: strongest TLS 1.3 posture, proven by live negotiation, not config grep.
 ONION_HOST=$(grep -E '^ONION_HOST=' .env | cut -d= -f2 | tr -d '"' | tr -d "'")
 NEG=$(curl -kv "https://$BIND_IP:8443/health" 2>&1 | grep -o 'TLSv1.3 / [A-Z0-9_]* / [A-Za-z0-9]*' | head -1)

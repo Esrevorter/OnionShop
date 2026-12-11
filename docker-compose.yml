@@ -114,7 +114,7 @@ services:
       start_period: 10s
 
   postgres:
-    image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663 # tag-only; verify/pin digest before production
+    image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663 # digest pinned; bump deliberately after review
     <<: *default-hardening
     user: "999:999"
     mem_limit: 2000m
@@ -143,7 +143,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe # tag-only; verify/pin digest before production
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe # digest pinned; bump deliberately after review
     <<: *default-hardening
     mem_limit: 512m
     pids_limit: 256

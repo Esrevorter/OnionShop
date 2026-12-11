@@ -132,7 +132,7 @@ the bot boundary; `CAPTCHA_TEXT_ALT` is a dev-only, opt-in escape hatch.
 - [x] Self-signed ECDSA P-384 cert, SHA-384 signature, exact ONION_HOST SAN; TLS 1.3 AES-256-GCM/P-384 proven by live negotiation in smoke (U-41). Remaining operator step: clean-profile Tor Browser test on the production hostname.
 - [ ] Whonix Gateway/Workstation isolation, LUKS/firewall/Dropbear recovery drills.
 - [x] Canary/incident ownership + mechanism (U-43). Remaining operator steps: generate offline canary key, pin pubkey, publish first canary, run offline-key backup restore drill.
-- [ ] Compose image digest pinning (mutable tags remain).
+- [x] Compose image digest pinning (mutable tags remain). (U-46: registry-verified digests + source/resolved-config drift pins.)
 - [x] Register-path username enumeration review (uniform responses/timing). (U-45: pins + live parity probe; copy reveals nothing, friction-first, floor+bucket held.)
 - [x] Feed staleness alerting (U-42): watchdog warns (high) on stale quote and announces recovery; checkout fails closed. Remaining operator step: confirm sidecar liveness monitoring on the production host.
 - [ ] Secret rotation for production (DB/Redis passwords, deploy PAT); dev .env values must not ship.

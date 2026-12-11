@@ -145,3 +145,7 @@ CSP directive.
 - **Least-privilege DB session (U-38):** the pool `SET ROLE onionshop_app` (NOLOGIN, no superuser/createrole/bypassrls) after connect; `pg_authid` and `COPY ... PROGRAM` are refused to the app session. The bootstrap role stays superuser for ops/gates only (PG16 cannot demote it).
 - **Staff commerce exclusion (U-23/U-31):** mod and admin cannot buy, sell, hold buyer wallets, or open tickets/disputes; guards and nav enforce server-side.
 - **Volatility breaker (U-29):** auto-pause with commercial copy, hysteresis resume, manual pause never auto-cleared; trips/resumes raise operator alerts. No external alert webhooks.
+
+## Image supply chain (U-46)
+
+Every external compose image is pinned by registry digest (`image:tag@sha256:…`; the tag is for humans, the digest is authoritative). Local images — produced by any service's `build:` section (app, backup) and reused by build-less services (fx-feed rides the app image) — are the sanctioned exceptions. Refresh procedure: pull the new tag deliberately, resolve its digest (`docker manifest inspect`), review the upstream change, update the pin in docker-compose.yml, run the smoke gate, commit. Never `latest`, never tag-only. `WALLET_RPC_IMAGE` overrides must also carry `@sha256:` — the smoke gate checks the resolved config, not just the source. Drift fails the U-46 pins.
