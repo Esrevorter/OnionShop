@@ -1,0 +1,25 @@
+{{template "layout" .}}
+{{define "title"}}Support · Admin · OnionShop{{end}}
+{{define "body"}}
+<section class="admin-layout">
+  <div class="admin-header hub-header hub-support">
+    <div class="hub-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></div>
+    <p class="eyebrow">Operator console</p>
+    <h1>Support</h1>
+    <p class="lede">People before ledgers — customer tickets and dispute resolution, with friction on every destructive action.</p>
+  </div>
+  <div class="hub-grid hub-support">
+    <a class="hub-card" href="/admin/tickets">
+      <span class="hub-card-top"><span class="hub-card-title">Tickets</span></span>
+      <span class="hub-card-desc">Staff inbox: customer support threads, resolve and close with friction.</span>
+      <span class="hub-card-go">Open support inbox →</span>
+    </a>
+    <a class="hub-card" href="/admin/disputes">
+      <span class="hub-card-top"><span class="hub-card-title">Disputes</span></span>
+      <span class="hub-card-desc">Resolve buyer/vendor disputes; refunds and releases with a full audit trail.</span>
+      <span class="hub-card-go">Open disputes →</span>
+    </a>
+  </div>
+  <div class="form-actions u-mt-2"><a class="btn-secondary" href="/admin">← Dashboard</a><a class="btn-secondary" href="/admin/finance">Finance</a><a class="btn-secondary" href="/admin/security">Security</a><a class="btn-secondary" href="/admin/operations">Operations</a></div>
+</section>
+{{end}}

@@ -1,0 +1,35 @@
+{{template "layout" .}}
+{{define "title"}}Security · Admin · OnionShop{{end}}
+{{define "body"}}
+<section class="admin-layout">
+  <div class="admin-header hub-header hub-security">
+    <div class="hub-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+    <p class="eyebrow">Operator console</p>
+    <h1>Security</h1>
+    <p class="lede">Trust anchors and operator accountability — the canary, the audit trail, alerts, and who holds access.</p>
+  </div>
+  <div class="hub-grid hub-security">
+    <a class="hub-card" href="/admin/canary">
+      <span class="hub-card-top"><span class="hub-card-title">Canary &amp; incident stop</span>{{if .CanaryBanner}}<span class="hub-chip hub-chip-danger">{{if .CanaryShutdown}}Market paused{{else}}Canary lapsed{{end}}</span>{{end}}</span>
+      <span class="hub-card-desc">Publish the offline-signed warrant canary; exact-sentence emergency stop.</span>
+      <span class="hub-card-go">Open canary console →</span>
+    </a>
+    <a class="hub-card" href="/admin/audit">
+      <span class="hub-card-top"><span class="hub-card-title">Audit log</span></span>
+      <span class="hub-card-desc">Append-only operator actions: who changed what, and when.</span>
+      <span class="hub-card-go">Read the trail →</span>
+    </a>
+    <a class="hub-card" href="/admin/alerts">
+      <span class="hub-card-top"><span class="hub-card-title">Alerts</span></span>
+      <span class="hub-card-desc">Deduped operator queue: money invariants, feed staleness, canary events.</span>
+      <span class="hub-card-go">Open alert queue →</span>
+    </a>
+    <a class="hub-card" href="/admin/users">
+      <span class="hub-card-top"><span class="hub-card-title">Users &amp; sessions</span></span>
+      <span class="hub-card-desc">Roles, bans, password resets; revoke live sessions per user.</span>
+      <span class="hub-card-go">Manage users →</span>
+    </a>
+  </div>
+  <div class="form-actions u-mt-2"><a class="btn-secondary" href="/admin">← Dashboard</a><a class="btn-secondary" href="/admin/finance">Finance</a><a class="btn-secondary" href="/admin/operations">Operations</a><a class="btn-secondary" href="/admin/support">Support</a></div>
+</section>
+{{end}}

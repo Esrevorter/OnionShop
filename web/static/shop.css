@@ -654,3 +654,30 @@ footer a{color:var(--text-dim)}
 .canary-banner-warn{background:#3a2e10;border:1px solid #ffc857;color:#ffe6a8}
 .canary-banner-critical{background:#3a1414;border:1px solid #f87171;color:#ffd7d7}
 .canary-text{white-space:pre-wrap;word-break:break-word;background:#0c1512;border:1px solid #22423a;border-radius:8px;padding:1rem;font-size:.85rem;color:#e8f3ee;overflow-x:auto}
+
+/* U-47 admin hubs — per-hub accent, card grid, nav color cues */
+.nav-hub-finance{--hub-accent:#3ddc84}
+.nav-hub-security{--hub-accent:#e879f9}
+.nav-hub-operations{--hub-accent:#ffc857}
+.nav-hub-support{--hub-accent:#38bdf8}
+.site-nav details.nav-hub>summary::before{content:"";display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--hub-accent);margin-right:.45em;vertical-align:middle}
+.site-nav .nav-hub-home{font-weight:800;color:var(--hub-accent)}
+.site-nav .nav-dashboard{font-weight:800}
+.hub-finance{--hub-accent:#3ddc84}
+.hub-security{--hub-accent:#e879f9}
+.hub-operations{--hub-accent:#ffc857}
+.hub-support{--hub-accent:#38bdf8}
+.hub-header{border-left:3px solid var(--hub-accent);padding-left:1.1rem;position:relative}
+.hub-mark{color:var(--hub-accent);margin-bottom:.35rem}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem;margin:1.4rem 0}
+.hub-card{display:flex;flex-direction:column;gap:.5rem;padding:1.1rem 1.2rem;border:1px solid #22423a;border-radius:12px;background:linear-gradient(160deg,#0c1512,#070b09);text-decoration:none;color:#e8f3ee;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.hub-card:hover,.hub-card:focus-visible{transform:translateY(-2px);border-color:var(--hub-accent);box-shadow:0 8px 26px -14px var(--hub-accent);outline:none}
+.hub-card-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.hub-card-title{font-weight:800;font-size:1.02rem;color:var(--hub-accent)}
+.hub-card-desc{color:#9fb3ab;font-size:.9rem;line-height:1.5}
+.hub-card-go{margin-top:auto;font-weight:700;font-size:.85rem;color:#e8f3ee;opacity:.85}
+.hub-chip{font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:.18rem .5rem;border-radius:999px;white-space:nowrap}
+.hub-chip-ok{background:rgba(61,220,132,.14);color:#3ddc84;border:1px solid rgba(61,220,132,.4)}
+.hub-chip-warn{background:rgba(255,200,87,.14);color:#ffc857;border:1px solid rgba(255,200,87,.4)}
+.hub-chip-danger{background:rgba(248,113,113,.14);color:#f87171;border:1px solid rgba(248,113,113,.4)}
+@media (max-width:640px){.hub-grid{grid-template-columns:1fr}}

@@ -1,0 +1,40 @@
+{{template "layout" .}}
+{{define "title"}}Operations · Admin · OnionShop{{end}}
+{{define "body"}}
+<section class="admin-layout">
+  <div class="admin-header hub-header hub-operations">
+    <div class="hub-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h13M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18.5" cy="17" r="2"/></svg></div>
+    <p class="eyebrow">Operator console</p>
+    <h1>Operations</h1>
+    <p class="lede">Keep the market running — maintenance, the volatility breaker, taxonomy, settings and the vendor queue.</p>
+  </div>
+  <div class="hub-grid hub-operations">
+    <a class="hub-card" href="/admin/maintenance">
+      <span class="hub-card-top"><span class="hub-card-title">Maintenance &amp; volatility</span>{{if .MaintenanceOn}}<span class="hub-chip hub-chip-warn">Paused</span>{{else}}<span class="hub-chip hub-chip-ok">Live</span>{{end}}</span>
+      <span class="hub-card-desc">Pause the market for visitors; breaker trip/resume thresholds and hysteresis.</span>
+      <span class="hub-card-go">Open maintenance console →</span>
+    </a>
+    <a class="hub-card" href="/admin/maintenance/preview">
+      <span class="hub-card-top"><span class="hub-card-title">Maintenance preview</span></span>
+      <span class="hub-card-desc">See the exact 503 status page visitors get while the market is paused.</span>
+      <span class="hub-card-go">Preview status page →</span>
+    </a>
+    <a class="hub-card" href="/admin/categories">
+      <span class="hub-card-top"><span class="hub-card-title">Categories</span></span>
+      <span class="hub-card-desc">Marketplace taxonomy: create and rename the categories listings live in.</span>
+      <span class="hub-card-go">Edit categories →</span>
+    </a>
+    <a class="hub-card" href="/admin/settings">
+      <span class="hub-card-top"><span class="hub-card-title">Settings</span></span>
+      <span class="hub-card-desc">Site-wide settings and operational knobs read by the running app.</span>
+      <span class="hub-card-go">Open settings →</span>
+    </a>
+    <a class="hub-card" href="/admin/vendors">
+      <span class="hub-card-top"><span class="hub-card-title">Vendor queue</span></span>
+      <span class="hub-card-desc">Approve or reject vendor applications; registration fees and bonds.</span>
+      <span class="hub-card-go">Review applications →</span>
+    </a>
+  </div>
+  <div class="form-actions u-mt-2"><a class="btn-secondary" href="/admin">← Dashboard</a><a class="btn-secondary" href="/admin/finance">Finance</a><a class="btn-secondary" href="/admin/security">Security</a><a class="btn-secondary" href="/admin/support">Support</a></div>
+</section>
+{{end}}

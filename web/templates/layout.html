@@ -75,15 +75,44 @@
         </details>
         {{end}}
         {{if .IsAdmin}}
-        <details class="nav-group">
-          <summary>Admin</summary>
+        <a href="/admin" class="nav-dashboard">Dashboard</a>
+        <details class="nav-group nav-hub nav-hub-finance">
+          <summary>Finance</summary>
           <div class="nav-menu">
-          <a href="/admin/settings">Settings</a>
-          <a href="/admin/vendors">Vendors</a>
-          <a href="/admin/withdrawals">Withdrawals</a>
-          <a href="/admin/maintenance" title="{{if .MaintenanceOn}}Maintenance mode is ON — visitors see the status page{{else}}Site is live — pause the marketplace{{end}}">Maintenance<span class="nav-dot" data-on="{{if .MaintenanceOn}}1{{else}}0{{end}}" aria-hidden="true"></span><span class="nav-dot-label">{{if .MaintenanceOn}}Paused{{else}}Live{{end}}</span><span class="sr-only">{{if .MaintenanceOn}}maintenance on{{else}}site live{{end}}</span></a>
-            <a href="/help/admins">Admin Guide</a>
-          <a href="/admin">Dashboard</a><a href="/admin/audit">Audit log</a><a href="/admin/canary">Canary</a><a href="/admin/categories">Categories</a><a href="/admin/disputes">Disputes</a><a href="/admin/maintenance/preview">Maintenance preview</a><a href="/admin/orders">Orders</a><a href="/admin/overpay">Overpay refunds</a><a href="/admin/tickets">Tickets</a><a href="/admin/users">Users</a></div>
+            <a href="/admin/finance" class="nav-hub-home">Finance overview</a>
+            <a href="/admin/orders">Orders</a>
+            <a href="/admin/overpay">Overpay refunds</a>
+            <a href="/admin/withdrawals">Withdrawals</a>
+          </div>
+        </details>
+        <details class="nav-group nav-hub nav-hub-security">
+          <summary>Security</summary>
+          <div class="nav-menu">
+            <a href="/admin/security" class="nav-hub-home">Security overview</a>
+            <a href="/admin/canary">Canary &amp; incident stop</a>
+            <a href="/admin/audit">Audit log</a>
+            <a href="/admin/alerts">Alerts</a>
+            <a href="/admin/users">Users &amp; sessions</a>
+          </div>
+        </details>
+        <details class="nav-group nav-hub nav-hub-operations">
+          <summary>Operations</summary>
+          <div class="nav-menu">
+            <a href="/admin/operations" class="nav-hub-home">Operations overview</a>
+            <a href="/admin/maintenance" title="{{if .MaintenanceOn}}Maintenance mode is ON — visitors see the status page{{else}}Site is live — pause the marketplace{{end}}">Maintenance<span class="nav-dot" data-on="{{if .MaintenanceOn}}1{{else}}0{{end}}" aria-hidden="true"></span><span class="nav-dot-label">{{if .MaintenanceOn}}Paused{{else}}Live{{end}}</span><span class="sr-only">{{if .MaintenanceOn}}maintenance on{{else}}site live{{end}}</span></a>
+            <a href="/admin/maintenance/preview">Maintenance preview</a>
+            <a href="/admin/categories">Categories</a>
+            <a href="/admin/settings">Settings</a>
+            <a href="/admin/vendors">Vendor queue</a>
+          </div>
+        </details>
+        <details class="nav-group nav-hub nav-hub-support">
+          <summary>Support</summary>
+          <div class="nav-menu">
+            <a href="/admin/support" class="nav-hub-home">Support overview</a>
+            <a href="/admin/tickets">Tickets</a>
+            <a href="/admin/disputes">Disputes</a>
+          </div>
         </details>
         {{end}}
         <details class="nav-group">
