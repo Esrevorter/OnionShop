@@ -130,4 +130,121 @@ SAN=$(openssl s_client -connect "$BIND_IP:8443" -servername "$ONION_HOST" </dev/
 echo "$SAN" | grep -q "DNS:$ONION_HOST" || fail "cert SAN does not match ONION_HOST"
 CURVE=$(openssl s_client -connect "$BIND_IP:8443" -servername "$ONION_HOST" </dev/null 2>/dev/null | openssl x509 -noout -text 2>/dev/null | grep -o 'NIST CURVE: P-384')
 [ -n "$CURVE" ] || fail "cert key not P-384"
+# --- U-59 buyer escrow-extension replay -------------------------------------
+# Permanent HTTP-level regression for the U-58 money rule: the buyer's
+# "extend escrow" form must ADD seven days to the existing deadline (never
+# replace it), and a second attempt must leave the row byte-identical. Runs
+# against the live stack via vetlib; self-fixtures so an empty DB still fails.
+# Requires CAPTCHA_TEXT_ALT=1 in .env (sr-only prompt for solve_captcha).
+echo "smoke: buyer escrow-extension replay (U-59)"
+if ! grep -q '^CAPTCHA_TEXT_ALT=1' .env 2>/dev/null; then
+    echo "smoke: SKIP U-59 replay — CAPTCHA_TEXT_ALT=1 not set in .env" >&2
+elif [ ! -f vet/roles.json ]; then
+    echo "smoke: SKIP U-59 replay — vet/roles.json fixture absent (CI has no buyer creds)" >&2
+else
+U59_RC=0
+python3 - << 'U59PY' || U59_RC=$?
+import os, re, subprocess, sys, datetime, time
+sys.path.insert(0, "vet")
+from vetlib import Client, load_creds, solve_captcha
+
+BASE, ROLES = load_creds("vet/roles.json")
+buyer = ROLES.get("buyer")
+if not buyer:
+    print("  no buyer role in vet/roles.json"); sys.exit(1)
+
+env = open(".env").read()
+def envget(k, d):
+    m = re.search(r'^' + k + r'=(.*)$', env, re.M)
+    if not m: return d
+    v = m.group(1).strip().strip("\"'")
+    return v if v else d
+U = envget("DB_USER", "onionshop")
+N = envget("DB_NAME", "onionshop")
+UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+
+def raw(q):
+    r = subprocess.run(["docker","compose","exec","-T","postgres","psql","-U",U,"-d",N,"-tAc",q],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("  psql failed:", r.stderr.strip()[:200]); sys.exit(1)
+    return r.stdout
+def one(q): return raw(q).strip()
+
+c = Client(BASE)
+ok, note = c.login(buyer["user"], buyer["pass"], buyer.get("totp_secret"))
+if not ok:
+    print("  buyer login failed:", note); sys.exit(1)
+
+buyer_id = one(f"SELECT id::text FROM users WHERE username='{buyer['user']}'")
+if not buyer_id:
+    print("  buyer user not in DB"); sys.exit(1)
+vendor_id = one("SELECT id::text FROM vendors WHERE approved LIMIT 1")
+if not vendor_id:
+    print("  no approved vendor"); sys.exit(1)
+
+oid_raw = raw(f"""INSERT INTO orders (checkout_ref, customer_id, vendor_id, status,
+    total_usd_cents, xmr_amount_piconero, shipped_at, auto_release_at, extended)
+    VALUES (gen_random_uuid(), '{buyer_id}', '{vendor_id}', 'shipped', 1, 1,
+        now(), now() + interval '30 days', false)
+    RETURNING id::text""")
+m = UUID.search(oid_raw)
+if not m:
+    print("  fixture insert failed:", oid_raw[:120]); sys.exit(1)
+oid = m.group(0)
+
+def cleanup():
+    one(f"DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref='{oid}')")
+    one(f"DELETE FROM threads WHERE order_ref='{oid}'")
+    one(f"DELETE FROM ledger_entries WHERE order_id='{oid}'")
+    one(f"DELETE FROM orders WHERE id='{oid}'")
+
+def deadline(o):
+    v = one(f"SELECT to_char(auto_release_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US') FROM orders WHERE id='{o}'")
+    return datetime.datetime.strptime(v, "%Y-%m-%d %H:%M:%S.%f")
+
+def extended(o): return one(f"SELECT extended FROM orders WHERE id='{o}'")
+
+fails = []
+def check(name, good, detail=""):
+    print(("  PASS " if good else "  FAIL ") + name + ((" :: " + detail) if detail else ""))
+    if not good: fails.append(name)
+
+try:
+    before = deadline(oid)
+    pg = c.get("/orders/" + oid)
+    check("extend form rendered", pg.status == 200 and f'/orders/{oid}/extend' in pg.body, str(pg.status))
+    ans, prompt = solve_captcha(pg.body)
+    check("friction prompt solvable", ans is not None, (prompt or "")[:60])
+    r, note = c.submit(pg, f"/orders/{oid}/extend")
+    if r is None:
+        check("extend POST submitted", False, str(note)); sys.exit(1)
+    after = deadline(oid)
+    delta = (after - before).total_seconds()
+    check("deadline moved by exactly +7 days", abs(delta - 7*86400) < 1.0, f"{delta/86400:.4f}d")
+    check("deadline never shortened", after > before and after > datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(days=7))
+    check("extended flag set", extended(oid) == "t")
+
+    # Second attempt: form is hidden (extended=true), so submit returns None.
+    # But a direct POST must still be refused at the handler.
+    page2 = c.get("/orders/" + oid)
+    csrf2 = re.search(r'name="csrf_token"\s+value="([^"]+)"', page2.body)
+    csrf2 = csrf2.group(1) if csrf2 else ""
+    r2 = c.post(f"/orders/{oid}/extend", {"csrf_token": csrf2})
+    check("second POST refused (400)", r2.status == 400, f"status={r2.status}")
+    check("second POST leaves deadline unchanged", deadline(oid) == after)
+    check("second POST does not re-flag", extended(oid) == "t")
+finally:
+    cleanup()
+
+if fails:
+    print("  U-59 replay FAILED:", ", ".join(fails)); sys.exit(1)
+print("  U-59 replay: extension adds 7 days, refuses a second, state verified")
+U59PY
+if [ "$U59_RC" != "0" ]; then
+  echo "SMOKE FAIL: buyer escrow-extension replay (U-59)" >&2
+  exit 1
+fi
+fi
+
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
