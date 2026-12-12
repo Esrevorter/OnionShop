@@ -247,4 +247,33 @@ if [ "$U59_RC" != "0" ]; then
 fi
 fi
 
+# --- U-61 migration chain replays from scratch -------------------------------
+# The chain must build an EMPTY database. 0028 had been archived out of
+# db/migrations while 0029 still read the site_flags table it created, so every
+# fresh install and CI replay aborted at 0029. Invisible locally: the boot loop
+# above only runs when public.users is absent. Replay into a throwaway database
+# on every gate so the chain can never silently rot again.
+REPLAY_DB=onionshop_smoke_replay
+RU="${DB_USER:-onionshop}"
+RN="${DB_NAME:-onionshop}"
+C exec -T postgres psql -U "$RU" -d "$RN" -c "DROP DATABASE IF EXISTS $REPLAY_DB" >/dev/null || fail "replay: cannot drop scratch db"
+C exec -T postgres psql -U "$RU" -d "$RN" -c "CREATE DATABASE $REPLAY_DB" >/dev/null || fail "replay: cannot create scratch db"
+replay_ok=1
+for f in $(ls db/migrations/*.up.sql | sort); do
+  if ! C exec -T postgres psql -U "$RU" -d "$REPLAY_DB" -v ON_ERROR_STOP=1 -f - < "$f" >/dev/null 2>&1; then
+    echo "replay aborted at $f:" >&2
+    C exec -T postgres psql -U "$RU" -d "$REPLAY_DB" -v ON_ERROR_STOP=1 -f - < "$f" 2>&1 | tail -4 >&2 || true
+    replay_ok=0
+    break
+  fi
+done
+if [ "$replay_ok" = "1" ]; then
+  RT=$(C exec -T postgres psql -U "$RU" -d "$REPLAY_DB" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('users','vendors','orders','ledger_entries','site_settings','operator_alerts')")
+  [ "$RT" = "6" ] || { echo "replay: core tables present=$RT want 6" >&2; replay_ok=0; }
+  SF=$(C exec -T postgres psql -U "$RU" -d "$REPLAY_DB" -tAc "SELECT COALESCE(to_regclass('public.site_flags')::text,'ABSENT')")
+  [ "$SF" = "ABSENT" ] || { echo "replay: site_flags survived consolidation" >&2; replay_ok=0; }
+fi
+C exec -T postgres psql -U "$RU" -d "$RN" -c "DROP DATABASE IF EXISTS $REPLAY_DB" >/dev/null || true
+[ "$replay_ok" = "1" ] || fail "migration chain does not replay from scratch"
+echo "smoke: migration chain replays from scratch (U-61)"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
