@@ -308,6 +308,7 @@ services:
       context: .
       dockerfile: Dockerfile.backup
     restart: unless-stopped
+    stop_grace_period: 120s   # let an in-flight dump/encrypt cycle finish on graceful stop
     <<: *default-hardening
     mem_limit: 1500m
     pids_limit: 128

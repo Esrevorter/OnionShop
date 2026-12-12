@@ -41,8 +41,21 @@ run_once() {
   log "done: $ENC"
 }
 
+# U-53: ash as PID 1 has no default SIGTERM action — without a handler docker
+# stop burned the full grace period and SIGKILLed (exit 137). Trap TERM/INT;
+# the idle sleep runs in background + wait so the signal interrupts at once.
+# A foreground backup cycle finishes before the trap runs (ash defers traps
+# until the foreground command completes), so pg_dump/age are never killed
+# mid-write by a graceful stop.
+shutdown() {
+  log "shutdown signal received — exiting cleanly"
+  exit 0
+}
+trap shutdown TERM INT
+
 log "backup runner started (interval=${INTERVAL}s, retention=${RETENTION_DAYS}d)"
 while :; do
   run_once || log "ERROR: backup cycle failed"
-  sleep "$INTERVAL"
+  sleep "$INTERVAL" &
+  wait $! || true
 done
