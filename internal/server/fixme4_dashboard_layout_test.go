@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -79,6 +80,12 @@ func TestFixme4U50DashboardCountsWired(t *testing.T) {
 // the open-order count to move by exactly one; same for a resolved dispute
 // reopened to NULL. No fixture-presence greens: an empty orders table fails.
 func TestFixme4U50DashboardCountsLive(t *testing.T) {
+	// U-51: both deltas are unconditional and side-effect-free. A fixture order
+	// and dispute are created inside a transaction that ALWAYS rolls back, so no
+	// real rehearsal row is mutated and no resolved-dispute fixture is required.
+	// The resolution vocabulary is read from the live CHECK constraint, never
+	// invented. An empty orders table fails loudly (FK values are borrowed from
+	// an existing order).
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		t.Skip("DATABASE_URL unset")
@@ -89,51 +96,86 @@ func TestFixme4U50DashboardCountsLive(t *testing.T) {
 		t.Skipf("clone unreachable: %v", err)
 	}
 	defer p.Close()
-	var total int
-	if err := p.QueryRow(ctx, `SELECT count(*) FROM public.orders`).Scan(&total); err != nil {
+	var cust, vend string
+	if err := p.QueryRow(ctx, `SELECT customer_id::text, vendor_id::text FROM public.orders LIMIT 1`).Scan(&cust, &vend); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			t.Fatal("U-51: money_test has no orders to borrow FK values from — the delta proof needs the rehearsal fixture")
+		}
 		t.Fatal(err)
 	}
-	if total == 0 {
-		t.Fatal("U-50: money_test has no orders — the delta proof needs the rehearsal fixture")
+	var condef string
+	if err := p.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='public.disputes'::regclass AND conname='disputes_resolution_check'`).Scan(&condef); err != nil {
+		t.Fatalf("U-51: cannot read resolution CHECK: %v", err)
+	}
+	m := regexp.MustCompile(`ARRAY\[([^\]]*)\]`).FindStringSubmatch(condef)
+	if m == nil {
+		t.Fatalf("U-51: resolution CHECK is not an ARRAY literal: %s", condef)
+	}
+	allowed := map[string]bool{}
+	for _, v := range regexp.MustCompile(`'([^']+)'`).FindAllStringSubmatch(m[1], -1) {
+		allowed[v[1]] = true
+	}
+	if !allowed["refunded"] {
+		t.Fatalf("U-51: resolution vocabulary changed (no 'refunded'): %v", allowed)
 	}
 	beforeO, beforeD := dashboardCounts(ctx, p)
-	var id, st string
-	if err := p.QueryRow(ctx, `SELECT id, status FROM public.orders
-		ORDER BY (status IN ('awaiting_payment','in_escrow','shipped')) ASC LIMIT 1`).Scan(&id, &st); err != nil {
+	tx, err := p.Begin(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	isOpen := st == "awaiting_payment" || st == "in_escrow" || st == "shipped"
-	target, want := "in_escrow", beforeO+1
-	if isOpen {
-		target, want = "released", beforeO-1
-	}
-	if _, err := p.Exec(ctx, `UPDATE public.orders SET status=$1 WHERE id=$2`, target, id); err != nil {
+	defer tx.Rollback(ctx)
+	var oid string
+	if err := tx.QueryRow(ctx, `INSERT INTO public.orders (checkout_ref, customer_id, vendor_id, status, total_usd_cents)
+		VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 'awaiting_payment', 1) RETURNING id::text`, cust, vend).Scan(&oid); err != nil {
 		t.Fatal(err)
 	}
-	defer p.Exec(ctx, `UPDATE public.orders SET status=$1 WHERE id=$2`, st, id)
-	afterO, _ := dashboardCounts(ctx, p)
-	if afterO != want {
-		t.Fatalf("U-50: open-order count did not track the state change: before=%d after=%d want=%d", beforeO, afterO, want)
-	}
-	var dSQL int64
-	if err := p.QueryRow(ctx, `SELECT count(*) FROM public.disputes WHERE resolution IS NULL`).Scan(&dSQL); err != nil {
+	var did string
+	if err := tx.QueryRow(ctx, `INSERT INTO public.disputes (order_id, opened_by, reason)
+		VALUES ($1::uuid, $2::uuid, 'U-51 fixture dispute for the dashboard count delta proof') RETURNING id::text`, oid, cust).Scan(&did); err != nil {
 		t.Fatal(err)
 	}
-	if beforeD != dSQL {
-		t.Fatalf("U-50: dispute count disagrees with the resolution-IS-NULL predicate: %d vs %d", beforeD, dSQL)
+	o, d := dashboardCounts(ctx, tx)
+	if o != beforeO+1 || d != beforeD+1 {
+		t.Fatalf("U-51: fixture insert not counted: orders %d->%d (want +1), disputes %d->%d (want +1)", beforeO, o, beforeD, d)
 	}
-	var did, res string
-	err = p.QueryRow(ctx, `SELECT id, resolution FROM public.disputes WHERE resolution IS NOT NULL LIMIT 1`).Scan(&did, &res)
-	if err == nil {
-		if _, err := p.Exec(ctx, `UPDATE public.disputes SET resolution=NULL WHERE id=$1`, did); err != nil {
+	for _, st := range []string{"in_escrow", "shipped"} {
+		if _, err := tx.Exec(ctx, `UPDATE public.orders SET status=$1 WHERE id=$2::uuid`, st, oid); err != nil {
 			t.Fatal(err)
 		}
-		defer p.Exec(ctx, `UPDATE public.disputes SET resolution=$1 WHERE id=$2`, res, did)
-		_, afterD := dashboardCounts(ctx, p)
-		if afterD != dSQL+1 {
-			t.Fatalf("U-50: reopened dispute not counted: before=%d after=%d", dSQL, afterD)
+		if o, _ := dashboardCounts(ctx, tx); o != beforeO+1 {
+			t.Fatalf("U-51: %s must still count as open: got %d want %d", st, o, beforeO+1)
 		}
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	}
+	if _, err := tx.Exec(ctx, `UPDATE public.orders SET status='released' WHERE id=$1::uuid`, oid); err != nil {
 		t.Fatal(err)
+	}
+	if o, _ := dashboardCounts(ctx, tx); o != beforeO {
+		t.Fatalf("U-51: released order must drop from open count: got %d want %d", o, beforeO)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE public.disputes SET resolution='refunded', resolved_at=now() WHERE id=$1::uuid`, did); err != nil {
+		t.Fatal(err)
+	}
+	if _, d := dashboardCounts(ctx, tx); d != beforeD {
+		t.Fatalf("U-51: resolved dispute must drop from open count: got %d want %d", d, beforeD)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE public.disputes SET resolution=NULL, resolved_at=NULL WHERE id=$1::uuid`, did); err != nil {
+		t.Fatal(err)
+	}
+	if _, d := dashboardCounts(ctx, tx); d != beforeD+1 {
+		t.Fatalf("U-51: reopened dispute must count again: got %d want %d", d, beforeD+1)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM public.orders WHERE id=$1::uuid`, oid).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("U-51: fixture order leaked after rollback: n=%d err=%v", n, err)
+	}
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM public.disputes WHERE id=$1::uuid`, did).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("U-51: fixture dispute leaked after rollback: n=%d err=%v", n, err)
+	}
+	afterO, afterD := dashboardCounts(ctx, p)
+	if afterO != beforeO || afterD != beforeD {
+		t.Fatalf("U-51: counts not restored after rollback: orders %d->%d, disputes %d->%d", beforeO, afterO, beforeD, afterD)
 	}
 }

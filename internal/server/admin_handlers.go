@@ -521,16 +521,24 @@ func (a *App) handleAdminCategoryRenameSlug(w http.ResponseWriter, r *http.Reque
 	http.Redirect(w, r, "/admin/categories", http.StatusSeeOther)
 }
 
+// dashboardQuerier is the read surface dashboardCounts needs. *pgxpool.Pool
+// and pgx.Tx both satisfy it: production reads the pool; the delta regression
+// reads its own transaction, because Read Committed hides uncommitted fixture
+// rows from every other connection (pool reads made the assertions vacuous).
+type dashboardQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
 // dashboardCounts reports live workload: orders still needing attention
 // (awaiting payment, in escrow, shipped) and unresolved disputes — the same
 // resolution-IS-NULL predicate the dispute console and nav badge use. Fail-soft
 // like the sibling counts: a failed query logs and leaves zero.
-func dashboardCounts(ctx context.Context, pool *pgxpool.Pool) (int64, int64) {
+func dashboardCounts(ctx context.Context, q dashboardQuerier) (int64, int64) {
 	var orders, disputes int64
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM public.orders WHERE status IN ('awaiting_payment','in_escrow','shipped')`).Scan(&orders); err != nil {
+	if err := q.QueryRow(ctx, `SELECT count(*) FROM public.orders WHERE status IN ('awaiting_payment','in_escrow','shipped')`).Scan(&orders); err != nil {
 		log.Printf("server: admin open order count failed: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM public.disputes WHERE resolution IS NULL`).Scan(&disputes); err != nil {
+	if err := q.QueryRow(ctx, `SELECT count(*) FROM public.disputes WHERE resolution IS NULL`).Scan(&disputes); err != nil {
 		log.Printf("server: admin open dispute count failed: %v", err)
 	}
 	return orders, disputes
