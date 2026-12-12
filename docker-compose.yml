@@ -167,9 +167,9 @@ services:
   # Own node is mandatory for OpSec. Syncs via host's Tor daemon to protect IP.
   monerod:
     entrypoint: ["monerod"]
-    # TODO: REPLACE PLACEHOLDER DIGEST with actual digest from registry.
-    # Run: docker pull ghcr.io/sethforprivacy/simple-monerod:v0.18.3.3
-    # Run: docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/sethforprivacy/simple-monerod:v0.18.3.3
+    # Digest verified against the registry manifest in U-46 (not a placeholder).
+    # Bump deliberately: pull the new tag, resolve its digest, review, update the
+    # pin, run the smoke gate. See SECURITY_AND_OPSEC.md "Image supply chain".
     image: ghcr.io/sethforprivacy/simple-monerod@sha256:d0e5c768e38870ccd22a9a07b3ebe4b2d0f12988388bab499cfa45d08273d4b1
     user: "1000:1000"
     security_opt:

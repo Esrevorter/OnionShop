@@ -16,6 +16,17 @@ import (
 // eta_days to compute the auto-release deadline.
 const escrowGraceDays = 3
 
+// autoReleaseDeadline is the single source of the buyer-inspection window:
+// the shipping option's eta_days (fallback 14, clamped 1..60) PLUS the grace.
+// A 30-day eta therefore yields 33 days — the original schema comment's
+// "shipped_at + 14d" described only the fallback eta and omitted the grace.
+func autoReleaseDeadline(now time.Time, etaDays int) time.Time {
+	if etaDays < 1 || etaDays > 60 {
+		etaDays = 14
+	}
+	return now.UTC().AddDate(0, 0, etaDays+escrowGraceDays)
+}
+
 func (a *App) registerOrderActionRoutes(r chi.Router) {
 	buyer := a.RequireRole("customer", "vendor")
 	vendor := a.RequireRole("vendor", "admin")
@@ -64,10 +75,7 @@ func (a *App) handleOrderShip(w http.ResponseWriter, r *http.Request) {
 		SELECT COALESCE(so.eta_days, 14)
 		FROM orders o LEFT JOIN shipping_options so ON so.id = o.shipping_option_id
 		WHERE o.id=$1`, id).Scan(&etaDays)
-	if etaDays < 1 || etaDays > 60 {
-		etaDays = 14
-	}
-	autoRelease := time.Now().UTC().AddDate(0, 0, etaDays+escrowGraceDays)
+	autoRelease := autoReleaseDeadline(time.Now(), etaDays)
 
 	if _, err := pool.Exec(r.Context(), `
 		UPDATE orders SET status='shipped', shipped_at=now(), auto_release_at=$1, updated_at=now()
