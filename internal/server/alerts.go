@@ -45,3 +45,27 @@ func alertf(severity, kind, format string, args ...any) {
 		alertf("high", "ops", "alert persistence failed (queue blind): %v", sanitizedErr(err))
 	}
 }
+
+// alertOnce raises an operator alert that stays singular until acknowledged.
+// alertf dedupes only within 10 minutes, so an hourly cron retrying a stuck
+// refund would emit ~24 rows a day. Money failures must be loud but not noisy:
+// one unacked row per stable key, and a fresh row only after an operator acks.
+func alertOnce(severity, kind, key, format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	log.Print("ALERT: " + msg)
+	if alertPool == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	sum := sha256.Sum256([]byte(kind + "|" + key))
+	dk := hex.EncodeToString(sum[:16])
+	if _, err := alertPool.Exec(ctx, `
+		INSERT INTO operator_alerts (severity, kind, message, dedupe_key)
+		SELECT $1,$2,$3,$4
+		WHERE NOT EXISTS (
+		  SELECT 1 FROM operator_alerts WHERE dedupe_key=$4 AND acked_at IS NULL)`,
+		severity, kind, msg, dk); err != nil {
+		log.Printf("server: alertOnce persistence failed (queue blind): %v", sanitizedErr(err))
+	}
+}

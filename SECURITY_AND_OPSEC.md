@@ -285,3 +285,13 @@ this, so destinations must be validated app-side (U-56). A crash also loses
 the wallet's record of its own unconfirmed spends while the daemon keeps them
 in its pool; with mining stopped those inputs stay spent and later sends are
 rejected as double-spends. Keep the rehearsal chain mining.
+
+## Definite vs ambiguous money failures (U-56)
+
+Ambiguous send failures (timeout/EOF/reset) latch the order and raise a high
+alert; automatic retry is disabled until an operator reconciles. DEFINITE
+failures (daemon rejection, insufficient funds) leave the order in escrow and
+the hourly cron retries. Those used to log only; they now raise one unacked
+alert per order (alertOnce), which re-arms after an operator acknowledges it.
+Check /admin/alerts for 'refund send failed' — a persistently stuck refund shows
+as a single unacked row, not a flood.

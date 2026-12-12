@@ -156,6 +156,12 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 		if AmbiguousBroadcast(err) {
 			_, _ = pool.Exec(moneyCtx, `UPDATE orders SET payment_flag='refund_unknown', updated_at=now() WHERE id=$1`, orderID)
 			alertf("high", "ops", "order %s refund broadcast ambiguous (%v); automatic retry disabled", uuidString(orderID), err)
+		} else {
+			// U-56: a DEFINITE failure clears nothing and retries hourly, but used to
+			// leave only a log line — the queue kept showing the stale ambiguity alert
+			// and the stuck refund was invisible. One unacked alert per order.
+			alertOnce("high", "ops", "refund-definite-failure:"+uuidString(orderID),
+				"order %s refund send failed (%v); cron retries hourly until it succeeds", uuidString(orderID), err)
 		}
 		return fmt.Errorf("refund broadcast failed for order %s: %w", uuidString(orderID), err)
 	}
