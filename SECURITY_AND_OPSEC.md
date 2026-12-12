@@ -274,6 +274,10 @@ reconcile surface on /admin/orders (Finance hub):
 
 Both decisions are audited (jsonb details) and announce an info ops alert.
 
+A rehearsal with zero latched orders is not a proof: create latched fixtures
+(a settle-found fixture matching a real wallet out-transfer, and a unique-amount
+rebroadcast fixture) so both paths are always exercised.
+
 Rehearsal lessons: monero-wallet-rpc v0.18.3.4 aborts on an unparseable
 destination (logs "Invalid address format", falls back to OpenAlias DNSSEC,
 dies on an egress-less network) — a mainnet address on a testnet wallet does
