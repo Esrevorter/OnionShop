@@ -37,20 +37,23 @@ func TestFixme4U55ReconcileSettleOnly(t *testing.T) {
 	if err != nil {
 		t.Skipf("clone unreachable: %v", err)
 	}
-	defer p.Close()
-	var cust, vend string
-	if err := p.QueryRow(ctx, `SELECT customer_id::text, vendor_id::text FROM orders LIMIT 1`).Scan(&cust, &vend); err != nil {
-		t.Fatalf("U-55: needs an existing order to borrow FK values: %v", err)
-	}
+	t.Cleanup(p.Close)
+	cust, vend := u62Party(t, p)
 	var oid string
 	if err := p.QueryRow(ctx, `INSERT INTO orders (checkout_ref, customer_id, vendor_id, status, total_usd_cents, xmr_amount_piconero, refund_address, payment_flag)
 		VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 'in_escrow', 1, 4242, 'u55-fixture-addr', 'refund_unknown') RETURNING id::text`, cust, vend).Scan(&oid); err != nil {
 		t.Fatal(err)
 	}
-	defer p.Exec(ctx, `DELETE FROM ledger_entries WHERE order_id=$1::uuid`, oid)
-	defer p.Exec(ctx, `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1::uuid)`, oid)
-	defer p.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, oid)
-	defer p.Exec(ctx, `DELETE FROM threads WHERE order_ref=$1::uuid`, oid)
+	// Cleanup is best-effort BY DESIGN: settle posts COMMITTED ledger legs and
+	// ledger_entries forbids DELETE as well as UPDATE (append-only). Those legs
+	// therefore survive, and the order/party rows they reference cannot be
+	// removed either. Deleting in FK order still clears everything deletable.
+	t.Cleanup(func() {
+		p.Exec(ctx, `DELETE FROM ledger_entries WHERE order_id=$1::uuid`, oid)
+		p.Exec(ctx, `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1::uuid)`, oid)
+		p.Exec(ctx, `DELETE FROM threads WHERE order_ref=$1::uuid`, oid)
+		p.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, oid)
+	})
 	id := parseUUIDText(oid)
 
 	// Wallet cannot confirm: nothing may change.

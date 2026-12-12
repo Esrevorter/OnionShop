@@ -2,13 +2,11 @@ package server
 
 import (
 	"context"
-	"errors"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -95,14 +93,8 @@ func TestFixme4U50DashboardCountsLive(t *testing.T) {
 	if err != nil {
 		t.Skipf("clone unreachable: %v", err)
 	}
-	defer p.Close()
-	var cust, vend string
-	if err := p.QueryRow(ctx, `SELECT customer_id::text, vendor_id::text FROM public.orders LIMIT 1`).Scan(&cust, &vend); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			t.Fatal("U-51: money_test has no orders to borrow FK values from — the delta proof needs the rehearsal fixture")
-		}
-		t.Fatal(err)
-	}
+	t.Cleanup(p.Close)
+	cust, vend := u62Party(t, p)
 	var condef string
 	if err := p.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='public.disputes'::regclass AND conname='disputes_resolution_check'`).Scan(&condef); err != nil {
 		t.Fatalf("U-51: cannot read resolution CHECK: %v", err)

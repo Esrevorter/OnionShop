@@ -54,13 +54,14 @@ func TestFixme4U58ExtendOrderDeadlineRow(t *testing.T) {
 	if err != nil {
 		t.Skipf("clone unreachable: %v", err)
 	}
-	defer p.Close()
+	t.Cleanup(p.Close)
+	cust, vend := u62Party(t, p)
 	mk := func(deadline any) string {
 		var id string
 		if err := p.QueryRow(ctx, `
 			INSERT INTO orders (checkout_ref,customer_id,vendor_id,status,total_usd_cents,xmr_amount_piconero,shipped_at,auto_release_at,extended)
-			SELECT gen_random_uuid(),customer_id,vendor_id,'shipped',1,1,now(),$1,false FROM orders LIMIT 1 RETURNING id::text`, deadline).Scan(&id); err != nil {
-			t.Fatalf("U-58: fixture needs an existing order to borrow FKs: %v", err)
+			VALUES (gen_random_uuid(),$2::uuid,$3::uuid,'shipped',1,1,now(),$1,false) RETURNING id::text`, deadline, cust, vend).Scan(&id); err != nil {
+			t.Fatalf("U-58: order fixture: %v", err)
 		}
 		t.Cleanup(func() { p.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, id) })
 		return id

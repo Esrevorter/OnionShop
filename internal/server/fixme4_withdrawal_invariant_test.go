@@ -20,14 +20,15 @@ func TestFixme4U33WithdrawalLegsInvariant(t *testing.T) {
 	if err != nil {
 		t.Skipf("clone unreachable: %v", err)
 	}
-	defer p.Close()
+	t.Cleanup(p.Close)
+	_, vid := u62Party(t, p)
+	if _, err := p.Exec(ctx, `INSERT INTO accounts (name,kind) VALUES ('vendor_'||$1,'liability') ON CONFLICT (name) DO NOTHING`, vid); err != nil {
+		t.Fatalf("U-33: vendor account: %v", err)
+	}
+	t.Cleanup(func() { p.Exec(ctx, `DELETE FROM accounts WHERE name='vendor_'||$1`, vid) })
 	base, err := UnledgeredPaidWithdrawals(ctx, p)
 	if err != nil {
 		t.Fatal(err)
-	}
-	var vid string
-	if err := p.QueryRow(ctx, `SELECT id::text FROM vendors LIMIT 1`).Scan(&vid); err != nil {
-		t.Fatal("clone needs a vendor:", err)
 	}
 	var wid string
 	if err := p.QueryRow(ctx, `
@@ -50,8 +51,8 @@ func TestFixme4U33WithdrawalLegsInvariant(t *testing.T) {
 	}
 	defer p.Exec(ctx, `DELETE FROM operator_alerts WHERE message LIKE '%no ledger legs%'`)
 	var acct int
-	if err := p.QueryRow(ctx, `SELECT id FROM accounts WHERE name LIKE 'vendor\_%' LIMIT 1`).Scan(&acct); err != nil {
-		t.Fatal("clone needs a vendor account:", err)
+	if err := p.QueryRow(ctx, `SELECT id FROM accounts WHERE name='vendor_'||$1`, vid).Scan(&acct); err != nil {
+		t.Fatalf("U-33: own vendor account missing: %v", err)
 	}
 	// The balance trigger fires per statement: both legs must post atomically.
 	if _, err := p.Exec(ctx, `

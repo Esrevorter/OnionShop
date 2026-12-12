@@ -217,8 +217,54 @@ func TestMoneyUnbalancedAndAppendOnly(t *testing.T) {
 	if err == nil {
 		t.Fatal("unbalanced transaction accepted")
 	}
-	if _, err := pool.Exec(ctx, `UPDATE ledger_entries SET memo='tamper' WHERE id=(SELECT id FROM ledger_entries LIMIT 1)`); err == nil {
-		t.Fatal("append-only ledger allowed an UPDATE")
+	// U-62: the old assertion targeted (SELECT id ... LIMIT 1), which is NULL on
+	// an empty table: zero rows matched, no error, and the test passed without
+	// ever attempting a mutation. Seed a real balanced pair inside a transaction
+	// and target that row, so the guard is genuinely exercised. A savepoint lets
+	// us continue after the expected error; the rollback leaves no rows behind
+	// (ledger_entries forbids DELETE as well as UPDATE, so committed legs could
+	// never be cleaned up).
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	var seedRef pgtype.UUID
+	if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&seedRef); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO ledger_entries (tx_ref, idempotency_key, account_id, amount_piconero, direction, memo)
+		VALUES ($1,'u62-appendonly:'||gen_random_uuid()::text,(SELECT id FROM accounts WHERE name='escrow'),7,'debit','u62 original'),
+		       ($1,'u62-appendonly:'||gen_random_uuid()::text,(SELECT id FROM accounts WHERE name='refund'),7,'credit','u62 original')`,
+		seedRef); err != nil {
+		t.Fatalf("U-62: seed legs: %v", err)
+	}
+	var legID int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM ledger_entries WHERE tx_ref=$1 AND direction='debit'`, seedRef).Scan(&legID); err != nil {
+		t.Fatalf("U-62: seeded leg not found: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `SAVEPOINT u62`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE ledger_entries SET memo='tamper' WHERE id=$1`, legID); err == nil {
+		t.Fatal("U-62: append-only ledger allowed an UPDATE of a real row")
+	}
+	if _, err := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT u62`); err != nil {
+		t.Fatal(err)
+	}
+	var memo string
+	if err := tx.QueryRow(ctx, `SELECT memo FROM ledger_entries WHERE id=$1`, legID).Scan(&memo); err != nil {
+		t.Fatal(err)
+	}
+	if memo != "u62 original" {
+		t.Fatalf("U-62: memo was mutated: %q", memo)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM ledger_entries WHERE id=$1`, legID); err == nil {
+		t.Fatal("U-62: append-only ledger allowed a DELETE")
+	}
+	if _, err := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT u62`); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -35,7 +35,7 @@ func TestFixme4U60ExtendHTTPAddsSevenDays(t *testing.T) {
 	if err != nil {
 		t.Skipf("database unreachable: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	suffix := time.Now().UnixNano()
 	var buyerID, vendorID string
