@@ -149,3 +149,107 @@ CSP directive.
 ## Image supply chain (U-46)
 
 Every external compose image is pinned by registry digest (`image:tag@sha256:…`; the tag is for humans, the digest is authoritative). Local images — produced by any service's `build:` section (app, backup) and reused by build-less services (fx-feed rides the app image) — are the sanctioned exceptions. Refresh procedure: pull the new tag deliberately, resolve its digest (`docker manifest inspect`), review the upstream change, update the pin in docker-compose.yml, run the smoke gate, commit. Never `latest`, never tag-only. `WALLET_RPC_IMAGE` overrides must also carry `@sha256:` — the smoke gate checks the resolved config, not just the source. Drift fails the U-46 pins.
+
+## Canary operations runbook (U-54)
+
+The server is verify-only: it holds a pinned PUBLIC key, never signs, never
+auto-refreshes. The signing key lives offline, airgapped. Owner identities and
+the panic sentence live in .env only. This runbook is the whole procedure.
+
+### 1. One-time setup (airgapped machine)
+
+    gpg --quick-gen-key "OnionShop Canary (operator)" ed25519 sign 1y
+
+GUARD: the fingerprint MUST be 40 hex chars (v4). 64 hex means a v6 key, which
+the server's verifier cannot parse. Ed448 forces v6 — do not use it, and never
+pass --rfc9580. Check:
+
+    gpg --list-keys --with-colons <FPR> | awk -F: '/^fpr:/{print length($10)" hex: "$10; exit}'
+
+Export the PUBLIC key and pin it on the server as ONE line:
+
+    gpg --armor --export <FPR> > canary-pub.asc
+    base64 -w0 canary-pub.asc     # paste as CANARY_PGP_PUBKEY=<that line> in .env
+
+Also set in .env: OWNER, THEBACKUPOWNER, PANIC_SENTENCE. The sentence must
+contain no '$' or '#' and no trailing space (compose interpolates; the panic
+compare is exact, constant-time). Keep an offline copy of the sentence.
+
+Reload by RECREATE, never 'compose restart' (env is baked at create time):
+
+    docker compose up -d app
+    docker compose exec -T nginx nginx -s reload
+
+Verify: Admin > Canary must show the pinned fingerprint, character-for-character
+equal to the airgapped one. If no fingerprint renders while .env is set, the
+value is unreadable (truncated base64, raw multi-line armor, or a v6 key).
+
+### 2. Monthly publication
+
+Statement template (the parser requires the exact Issued:/Next-Update: lines,
+YYYY-MM-DD; cadence ~30 days):
+
+    OnionShop Operator Canary — <YYYY-MM-DD>
+
+    As of the date below, the operator of OnionShop states that:
+    - I am not under any gag order, subpoena, or legal compulsion to conceal information.
+    - The service has not been compromised, seized, or covertly controlled.
+    - I retain sole control of the signing keys and the service infrastructure.
+    - All escrow funds are accounted for and no orders have been interfered with.
+
+    Issued: <YYYY-MM-DD>
+    Next-Update: <YYYY-MM-DD + ~30 days>
+
+Sign and round-trip on the airgapped machine:
+
+    gpg --clearsign --digest-algo SHA512 -u <FPR> canary-<month>.txt
+    gpg --verify canary-<month>.txt.asc
+
+Paste the whole clearsigned blob into Admin > Canary > Verify & publish. The
+server verifies against the pinned key BEFORE storing: tampered text, wrong
+key, or a missing Next-Update line is rejected (422) and nothing is stored.
+Then confirm /canary renders the statement and /canary.txt serves the exact
+bytes (curl -ks https://<NGINX_BIND_IP>:8443/canary.txt).
+
+### 3. If the deadline passes (dead-man's-switch)
+
+Next-Update lapses -> sitewide banner for 7 days -> durable maintenance
+shutdown (reason=canary). Visitors see the status page; staff keep access.
+Publishing a fresh statement clears ONLY the canary pause. It never clears an
+incident stop or a manual maintenance pause.
+
+### 4. Panic (compromise or gag order)
+
+Admin > Canary > panic form: type PANIC_SENTENCE exactly. A wrong sentence is
+a 422 with no action and no oracle. The exact sentence engages a hard stop
+(reason=incident), an audit entry, and a critical alert. It does NOT destroy
+keys — scripts/panic-wipe.sh is a separate, explicitly confirmed runbook step.
+Recovery from incident is manual: investigate, then clear maintenance via
+/admin/maintenance. A fresh canary alone will not resume the market.
+
+### 5. Annual rotation (quantum hygiene)
+
+Signatures cannot be broken retroactively; a future quantum adversary could
+only forge FUTURE statements while a key stays pinned. The mitigation is
+rotation, not exotic curves: before the 1-year expiry, generate a new v4
+Ed25519 key, update CANARY_PGP_PUBKEY, recreate the app, publish the new
+fingerprint out-of-band, and immediately publish a statement signed with the
+new key. AES256 + SHA512 remain the symmetric choices (~128-bit post-quantum).
+
+### 6. Private-key custody
+
+The private key never touches the server. Back it up offline only:
+
+    gpg --armor --export-secret-keys <FPR> | age -r <offline-recipient> -o canary-priv.age
+
+The offline-key restore drill remains a PRODUCTION_READINESS gate.
+
+### 7. Troubleshooting
+
+- 64-hex fingerprint / parse error 'first packet was not a public/private key'
+  -> v6 key (Ed448 or --rfc9580). Regenerate as v4 Ed25519 sign-only.
+- No fingerprint on the console although .env is set -> unreadable pin: use
+  base64 -w0 (unwrapped); raw armor cannot survive a line-based .env.
+- Changed .env but nothing changed -> you used 'compose restart'; use up -d.
+- Panic sentence never matches -> '$'/'#' interpolation or trailing whitespace
+  in .env; re-set the value and re-test on disposable infrastructure.
