@@ -16,6 +16,48 @@ import (
 // eta_days to compute the auto-release deadline.
 const escrowGraceDays = 3
 
+// escrowExtendDays is the buyer's one-time inspection extension.
+const escrowExtendDays = 7
+
+// extendDeadline grants seven MORE days, not a fresh seven-day window. The
+// original code set now+7, which SHORTENED the deadline whenever the remaining
+// window exceeded a week (a day-1 extension on a 33-day window released the
+// vendor's money 25 days early). The now+7 floor covers an overdue order whose
+// deadline has passed but whose cron tick has not run yet: adding to a stale
+// deadline could still land in the past and buy the buyer nothing.
+func extendDeadline(now, current time.Time) time.Time {
+	floor := now.UTC().AddDate(0, 0, escrowExtendDays)
+	if current.IsZero() {
+		return floor
+	}
+	if next := current.UTC().AddDate(0, 0, escrowExtendDays); next.After(floor) {
+		return next
+	}
+	return floor
+}
+
+// extendOrderDeadline applies the extension once. The SQL guard refuses a
+// second extension AND any write that would move the deadline backwards, so a
+// shortening can never reach the row even if the caller computes it wrongly.
+func extendOrderDeadline(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UUID, now time.Time) (time.Time, bool, error) {
+	var current pgtype.Timestamptz
+	if err := pool.QueryRow(ctx, `SELECT auto_release_at FROM orders WHERE id=$1`, orderID).Scan(&current); err != nil {
+		return time.Time{}, false, err
+	}
+	next := extendDeadline(now, current.Time)
+	tag, err := pool.Exec(ctx, `
+		UPDATE orders SET extended=true, auto_release_at=$1, updated_at=now()
+		WHERE id=$2 AND status='shipped' AND extended=false
+		  AND (auto_release_at IS NULL OR $1 > auto_release_at)`, next, orderID)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if tag.RowsAffected() != 1 {
+		return time.Time{}, false, nil
+	}
+	return next, true, nil
+}
+
 // autoReleaseDeadline is the single source of the buyer-inspection window:
 // the shipping option's eta_days (fallback 14, clamped 1..60) PLUS the grace.
 // A 30-day eta therefore yields 33 days — the original schema comment's
@@ -123,9 +165,14 @@ func (a *App) handleOrderExtend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	newRelease := time.Now().UTC().AddDate(0, 0, 7)
-	if _, err := pool.Exec(r.Context(), `UPDATE orders SET extended=true, auto_release_at=$1, updated_at=now() WHERE id=$2 AND status='shipped' AND extended=false`, newRelease, id); err != nil {
+	newRelease, ok, err := extendOrderDeadline(r.Context(), pool, id, time.Now())
+	if err != nil {
+		log.Printf("server: extend deadline failed for order %s: %v", uuidString(id), err)
 		writeGenericError(w)
+		return
+	}
+	if !ok {
+		http.Error(w, "cannot extend", http.StatusBadRequest)
 		return
 	}
 	msg := fmt.Sprintf("New deadline: %s", newRelease.Format("2006-01-02"))

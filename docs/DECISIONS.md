@@ -100,3 +100,13 @@ Registration returns one generic copy for every create failure (duplicate includ
 ## U-49 — Category slug rename changes URL identity (2026-12-12)
 
 Slugs are the public URL identity (/category/{slug}). Renaming a slug is an explicit operator action that breaks bookmarks and hard-coded links to the old slug; no redirect shim is added (operator-controlled onion links; a silent shim would mask the breakage). In-app links regenerate from the current slug. Products reference categories by id, so listings stay attached. Name renames never touch the slug. Slug uniqueness is enforced by the DB UNIQUE constraint; collisions return a distinct failure and mutate nothing. validateCategorySlug is the single rule source for create and rename.
+
+## U-58 — Inspection extension adds to the deadline (2026-12-12)
+
+'The buyer gave order seven more days in escrow' means existing deadline + 7,
+not a fresh now + 7. Replacing the deadline shortened the buyer's inspection
+window whenever more than a week remained, auto-releasing vendor funds early.
+The extension is max(existing + 7d, now + 7d): the floor exists so extending an
+overdue order (deadline passed, cron not yet ticked) still buys a week rather
+than landing in the past. One extension per order; the UPDATE refuses both a
+second extension and any backwards move of auto_release_at.
