@@ -253,3 +253,31 @@ The offline-key restore drill remains a PRODUCTION_READINESS gate.
 - Changed .env but nothing changed -> you used 'compose restart'; use up -d.
 - Panic sentence never matches -> '$'/'#' interpolation or trailing whitespace
   in .env; re-set the value and re-test on disposable infrastructure.
+
+## Ambiguous refund reconciliation (U-55)
+
+A refund send can fail ambiguously (timeout/EOF/reset after the request was
+written): the wallet may or may not have broadcast. The order is latched
+payment_flag='refund_unknown', automatic retry is disabled, and a high ops
+alert is raised. Force Cancel cannot clear it. The only exit is the admin
+reconcile surface on /admin/orders (Finance hub):
+
+1. Check wallet & settle — searches the wallet's out, pending AND pool
+   transfers for an exact destination+amount match. An unconfirmed broadcast
+   is still a broadcast. If found it records the tx, posts the balanced refund
+   legs, restores stock, notifies the buyer and marks the order refunded. It
+   NEVER sends. A wallet lookup error fails closed.
+2. Re-broadcast refund — only after the settle check found nothing and you
+   have verified out-transfers yourself. Type REBROADCAST exactly; the latch
+   clears and the single money path (refundOrder) sends once. Fresh ambiguity
+   re-arms the latch; refund_tx and the ledger legs guard any double send.
+
+Both decisions are audited (jsonb details) and announce an info ops alert.
+
+Rehearsal lessons: monero-wallet-rpc v0.18.3.4 aborts on an unparseable
+destination (logs "Invalid address format", falls back to OpenAlias DNSSEC,
+dies on an egress-less network) — a mainnet address on a testnet wallet does
+this, so destinations must be validated app-side (U-56). A crash also loses
+the wallet's record of its own unconfirmed spends while the daemon keeps them
+in its pool; with mining stopped those inputs stay spent and later sends are
+rejected as double-spends. Keep the rehearsal chain mining.

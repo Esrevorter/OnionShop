@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"os"
@@ -66,16 +67,21 @@ func pinnedCanaryKey() string {
 	return v
 }
 
-func canaryFingerprint() string {
+// canaryFingerprint returns the pinned key's fingerprint and whether a key is
+// configured but unreadable. The parse error is logged server-side; the console
+// must distinguish "unset" from "set but unreadable" — conflating them sent an
+// operator chasing the env var when the real fault was a v6 key.
+func canaryFingerprint() (string, bool) {
 	arm := pinnedCanaryKey()
 	if arm == "" {
-		return ""
+		return "", false
 	}
 	ring, err := openpgp.ReadArmoredKeyRing(strings.NewReader(arm))
 	if err != nil || len(ring) == 0 {
-		return ""
+		log.Printf("canary: pinned CANARY_PGP_PUBKEY is set but unreadable: %v", err)
+		return "", true
 	}
-	return strings.ToUpper(fmt.Sprintf("%x", ring[0].PrimaryKey.Fingerprint))
+	return strings.ToUpper(fmt.Sprintf("%x", ring[0].PrimaryKey.Fingerprint)), false
 }
 
 func parseCanary(b []byte) (canaryInfo, error) {
@@ -237,19 +243,20 @@ func (a *App) registerCanaryRoutes(r chi.Router) {
 
 type canaryPageData struct {
 	AuthData
-	CanaryText        string
-	CanaryState       string
-	CanaryDeadline    string
-	CanaryIssued      string
-	CanaryFingerprint string
-	CanaryOwner       string
-	CanaryBackup      string
-	CanaryError       string
+	CanaryText          string
+	CanaryState         string
+	CanaryDeadline      string
+	CanaryIssued        string
+	CanaryFingerprint   string
+	CanaryKeyUnreadable bool
+	CanaryOwner         string
+	CanaryBackup        string
+	CanaryError         string
 }
 
 func (a *App) canaryData(r *http.Request) canaryPageData {
 	d := canaryPageData{AuthData: a.baseData(r)}
-	d.CanaryFingerprint = canaryFingerprint()
+	d.CanaryFingerprint, d.CanaryKeyUnreadable = canaryFingerprint()
 	d.CanaryOwner = os.Getenv("OWNER")
 	d.CanaryBackup = os.Getenv("THEBACKUPOWNER")
 	pool, _ := a.deps.Pool.(*pgxpool.Pool)

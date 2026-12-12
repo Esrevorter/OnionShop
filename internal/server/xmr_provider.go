@@ -25,6 +25,9 @@ type MoneroProvider interface {
 	ObservedAmount(ctx context.Context, orderID pgtype.UUID, address string) (amount int64, txHash string, confirmations int, found bool, err error)
 	GetBalance(ctx context.Context) (int64, error)
 	SendTransaction(ctx context.Context, destAddr string, piconero int64) (txHash string, err error)
+	// RefundTransfer reports an outgoing wallet transfer paying exactly piconero
+	// to destAddr. Wallet truth for ambiguous-broadcast reconcile; never sends.
+	RefundTransfer(ctx context.Context, destAddr string, piconero int64) (txHash string, found bool, err error)
 }
 
 // RPCProvider implements MoneroProvider using monero-wallet-rpc JSON-RPC.
@@ -320,6 +323,9 @@ func (m *MockProvider) GetBalance(ctx context.Context) (int64, error) { return 0
 func (m *MockProvider) SendTransaction(ctx context.Context, destAddr string, piconero int64) (string, error) {
 	return "mock_tx_hash", nil
 }
+func (m *MockProvider) RefundTransfer(ctx context.Context, destAddr string, piconero int64) (string, bool, error) {
+	return "", false, nil
+}
 
 // NewMoneroProvider factory: returns RPC or Mock based on XMR_MODE env var.
 func NewMoneroProvider() MoneroProvider {
@@ -373,6 +379,10 @@ func (failClosedProvider) GetBalance(ctx context.Context) (int64, error) {
 func (failClosedProvider) SendTransaction(ctx context.Context, destAddr string, piconero int64) (txHash string, err error) {
 	log.Printf("server: monero provider fail-closed (production without RPC); SendTransaction refused")
 	return "", errProviderClosed
+}
+func (failClosedProvider) RefundTransfer(ctx context.Context, destAddr string, piconero int64) (txHash string, found bool, err error) {
+	log.Printf("server: monero provider fail-closed (production without RPC); RefundTransfer refused")
+	return "", false, errProviderClosed
 }
 
 // observedTotals sums incoming transfers and reports the MIN confirmations across them
@@ -439,4 +449,50 @@ func ConfirmationsRequired() int {
 		confVal = n
 	})
 	return confVal
+}
+
+// outTransfer is one outgoing wallet entry. Destinations carries the actual
+// payees; the top-level amount is not a reliable per-destination figure.
+type outTransfer struct {
+	TxID         string `json:"txid"`
+	Amount       int64  `json:"amount"`
+	Destinations []struct {
+		Address string `json:"address"`
+		Amount  int64  `json:"amount"`
+	} `json:"destinations"`
+}
+
+// RefundTransfer is the wallet-truth lookup for ambiguous refund broadcasts:
+// an outgoing transfer paying exactly piconero to destAddr. Read-only; it
+// never sends. A lookup error is returned as an error so callers fail closed
+// rather than treating "cannot see the wallet" as "nothing was sent".
+func (p *RPCProvider) RefundTransfer(ctx context.Context, destAddr string, piconero int64) (string, bool, error) {
+	// out alone is not wallet truth: a broadcast that never confirmed lives in
+	// pending/pool. Missing it would tell an operator "nothing was sent" and
+	// invite a second refund, so all three states are searched.
+	result, err := p.callRPC(ctx, "get_transfers", map[string]interface{}{
+		"out": true, "pending": true, "pool": true,
+		"account_index": 0, "filter_by_height": false,
+	})
+	if err != nil {
+		return "", false, fmt.Errorf("get_transfers out/pending/pool: %w", err)
+	}
+	var resp struct {
+		Out     []outTransfer `json:"out"`
+		Pending []outTransfer `json:"pending"`
+		Pool    []outTransfer `json:"pool"`
+	}
+	if err := json.Unmarshal(result, &resp); err != nil {
+		return "", false, err
+	}
+	for _, group := range [][]outTransfer{resp.Out, resp.Pending, resp.Pool} {
+		for _, t := range group {
+			for _, d := range t.Destinations {
+				if d.Address == destAddr && d.Amount == piconero {
+					return t.TxID, true, nil
+				}
+			}
+		}
+	}
+	return "", false, nil
 }

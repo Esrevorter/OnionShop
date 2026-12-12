@@ -17,7 +17,20 @@
           <td><span class="badge {{statusBadge .Status}}">{{.Status}}</span></td>
           <td>{{.CreatedAt}}</td>
           <td>
-            {{if or (eq .Status "awaiting_payment") (eq .Status "in_escrow")}}
+            {{if eq .PaymentFlag "refund_unknown"}}
+            <div class="muted u-mb-1">Refund broadcast ambiguous — automatic retry disabled.</div>
+            <form method="post" action="/admin/orders/{{.IDStr}}/reconcile-refund" class="u-inline">
+              <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+              <input type="hidden" name="decision" value="settle">
+              <button type="submit" class="btn-secondary btn-sm">Check wallet &amp; settle</button>
+            </form>
+            <form method="post" action="/admin/orders/{{.IDStr}}/reconcile-refund" class="u-inline">
+              <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+              <input type="hidden" name="decision" value="rebroadcast">
+              <input type="text" name="confirm" placeholder="type REBROADCAST" autocomplete="off" aria-label="Type REBROADCAST to attest nothing was sent">
+              <button type="submit" class="btn-danger btn-sm">Re-broadcast refund</button>
+            </form>
+            {{else if or (eq .Status "awaiting_payment") (eq .Status "in_escrow")}}
             <form method="post" action="/admin/orders/{{.IDStr}}/cancel" class="u-inline">
               <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
               <button type="submit" class="btn-danger btn-sm">Force Cancel</button>

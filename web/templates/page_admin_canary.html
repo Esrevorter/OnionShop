@@ -11,7 +11,7 @@
     {{else if eq .CanaryState "expired"}}<p><span class="badge badge-warning">Lapsed — grace window</span></p>
     {{else if eq .CanaryState "shutdown"}}<p><span class="badge badge-danger">Lapsed beyond grace — market paused</span></p>
     {{else}}<p><span class="badge badge-muted">No canary published</span></p>{{end}}
-    {{if .CanaryFingerprint}}<p class="form-help">Pinned key: <code>{{.CanaryFingerprint}}</code></p>{{else}}<p class="form-help">No pinned key configured (CANARY_PGP_PUBKEY). Publishing is disabled until one is set.</p>{{end}}
+    {{if .CanaryFingerprint}}<p class="form-help">Pinned key: <code>{{.CanaryFingerprint}}</code></p>{{else if .CanaryKeyUnreadable}}<p class="form-help">A pinned key is configured but unreadable (bad base64/armor, or an unsupported v6 key). The parse error is in the server log; publishing is disabled until the pin is fixed.</p>{{else}}<p class="form-help">No pinned key configured (CANARY_PGP_PUBKEY). Publishing is disabled until one is set.</p>{{end}}
   </div>
   <div class="auth-card">
     <h2>Publish canary</h2>
