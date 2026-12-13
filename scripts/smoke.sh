@@ -326,6 +326,14 @@ case "$GO_PIN" in *.x) fail "go job uses floating go-version $GO_PIN" ;; esac
 [ "$GO_PIN" = "$VULN_PIN" ] || fail "go job pins go$GO_PIN but vuln job pins go$VULN_PIN"
 [ "go$GO_PIN" = "$SHIPPED_GO" ] || fail "go job tests go$GO_PIN but the shipped binary is $SHIPPED_GO"
 echo "smoke: go job, vuln job and shipped binary all on $SHIPPED_GO"
+# U-73: the assertion must accept its own pin. It was built by prefixing "go1"
+# and then appending the full semver, yielding the pattern go1\.1\.26\.12, which
+# matched nothing — CI rejected its own correctly installed toolchain and SKIPPED
+# the test step. Parity of the pins alone did not catch it, so compare the literal.
+ASSERT_GO=$(sed -n '/^  go:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go env GOVERSION' | sed -E 's/.*!= *"(go[^"]+)".*/\1/')
+[ -n "$ASSERT_GO" ] || fail "cannot read the go job toolchain assertion (expected an exact GOVERSION comparison)"
+[ "$ASSERT_GO" = "go$GO_PIN" ] || fail "go job asserts $ASSERT_GO but pins go$GO_PIN — the assertion would reject its own toolchain"
+echo "smoke: go job toolchain assertion accepts its pin ($ASSERT_GO)"
 # U-70: an advisory must be able to fail CI. Under continue-on-error the RUN
 # still reported success while the govulncheck STEP failed, which is how a
 # red scan hid behind a green tick. Keep the job blocking.

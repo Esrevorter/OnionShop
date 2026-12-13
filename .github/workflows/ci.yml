@@ -44,8 +44,8 @@ jobs:
         run: |
           go version
           go env GOTOOLCHAIN GOVERSION GOMODCACHE GOCACHE
-          if ! go version | grep -q "go1\.1\.26\.12"; then
-            echo "::error::CI must run the exact Go the image is built with (1.26.12) — golangci-lint v2 needs it for export-data parity" >&2
+          if [ "$(go env GOVERSION)" != "go1.26.12" ]; then
+            echo "::error::CI must run the exact Go the image is built with (go1.26.12) — golangci-lint v2 needs it for export-data parity" >&2
             exit 1
           fi
       - name: vet
