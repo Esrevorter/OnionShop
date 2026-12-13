@@ -245,7 +245,7 @@ func (a *App) handleAdminCategoryCreate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := validateCategorySlug(slug); err != nil {
-		fail(err.Error())
+		fail(categorySlugError(err))
 		return
 	}
 
@@ -419,16 +419,38 @@ func (a *App) handleAdminCategoryRename(w http.ResponseWriter, r *http.Request) 
 // validateCategorySlug is the single source of slug rules for create AND
 // rename (2-50 chars, lowercase letters/digits/hyphens). Messages are preserved
 // verbatim from the original create handler so its rendered output is unchanged.
+// U-74: ST1005 requires Go-convention error strings (lowercase, no trailing
+// punctuation), but these two errors are shown verbatim to admins. The validator
+// returns sentinels; categorySlugError restores the sentence-case UI copy, so the
+// user-visible text is byte-identical to what it was before U-74.
+var (
+	errSlugLength  = errors.New("slug must be 2-50 characters")
+	errSlugCharset = errors.New("slug may contain only lowercase letters, numbers, and hyphens")
+)
+
 func validateCategorySlug(slug string) error {
 	if len(slug) < 2 || len(slug) > 50 {
-		return errors.New("Category slug must be 2-50 characters.")
+		return errSlugLength
 	}
 	for _, c := range slug {
-		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
-			return errors.New("Slug can only contain lowercase letters, numbers, and hyphens.")
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return errSlugCharset
 		}
 	}
 	return nil
+}
+
+// categorySlugError maps validator errors to the admin UI copy. Unknown errors
+// pass through verbatim, exactly as fail(err.Error()) did before.
+func categorySlugError(err error) string {
+	switch {
+	case errors.Is(err, errSlugLength):
+		return "Category slug must be 2-50 characters."
+	case errors.Is(err, errSlugCharset):
+		return "Slug can only contain lowercase letters, numbers, and hyphens."
+	default:
+		return err.Error()
+	}
 }
 
 // renameCategorySlug changes the URL identity and returns the previous slug for
@@ -495,7 +517,7 @@ func (a *App) handleAdminCategoryRenameSlug(w http.ResponseWriter, r *http.Reque
 	}
 	slug := strings.ToLower(strings.TrimSpace(r.FormValue("slug")))
 	if err := validateCategorySlug(slug); err != nil {
-		fail(err.Error())
+		fail(categorySlugError(err))
 		return
 	}
 	old, err := renameCategorySlug(ctx, pool, id, slug)

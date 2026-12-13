@@ -37,7 +37,7 @@ var honeypotField = func() string {
 		safe := true
 		for i := 0; i < len(v); i++ {
 			c := v[i]
-			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_') {
+			if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' {
 				safe = false
 				break
 			}

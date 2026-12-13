@@ -6,14 +6,14 @@
 # build, so the go job, the vuln job and the Dockerfile builder now pin the SAME
 # exact patch; smoke asserts three-way parity against the shipped binary.
 #
-# Coverage is deliberately held at the v1.64 contract: v1 'staticcheck' (SA*) plus
-# v1 'gosimple' (S1*), which v2 merged into a single linter. v2's staticcheck also
-# enables ST* (stylecheck) and QF* (quickfix) by default; those were NEVER enabled
-# here, and switching them on is a separate coverage decision, not part of a
-# toolchain upgrade. Measured delta if enabled: 10 findings (QF1001 x6, QF1003 x2,
-# ST1005 x2) — recorded in STATUS.md. Two ST1005 sites are user-facing validation
-# copy and one QF1001 site is the username charset validator, so "fixing" them
-# changes UI text / touches the auth path.
+# U-74: coverage now adopts the pinned v2.16.0 DEFAULT staticcheck checks
+# (SA* + S1* + ST* + QF*, minus upstream's doc/naming exclusions ST1000,
+# ST1003, ST1016, ST1020-ST1023). The deferred 10 findings were fixed in code:
+# six De Morgan rewrites (both charset validators proven equivalent by an
+# exhaustive scan of every rune; canary/alert predicates by truth tables),
+# two tagged-switch conversions with bodies preserved verbatim, and two
+# ST1005 punctuation fixes in admin slug-validation copy (trailing periods
+# removed; consumers checked). Defaults are deterministic: the binary is pinned.
 #
 # v2 ignores run.timeout (timeout is disabled by default); the CI step passes
 # --timeout explicitly instead.
@@ -33,12 +33,6 @@ linters:
     - ineffassign
     - staticcheck
     - unused
-  settings:
-    staticcheck:
-      # SA* = v1 staticcheck, S1* = v1 gosimple. ST*/QF* intentionally excluded.
-      checks:
-        - SA*
-        - S1*
   exclusions:
     # No presets: the v1 contract set exclude-use-default: false (show everything).
     generated: lax

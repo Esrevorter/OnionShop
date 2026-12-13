@@ -179,7 +179,7 @@ func canaryApply(ctx context.Context, pool *pgxpool.Pool, deadline, now time.Tim
 	_ = pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='maintenance'`).Scan(&on)
 	_ = pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='maintenance_reason'`).Scan(&reason)
 	if state == "shutdown" {
-		if reason != "incident" && !(on == "on" && reason == "canary") {
+		if reason != "incident" && (on != "on" || reason != "canary") {
 			canarySetMaintenance(ctx, pool, "on", "canary", "Market paused: the operator canary has lapsed beyond its grace window. See /canary.")
 			alertf("critical", "canary", "canary lapsed beyond grace window: market shutdown enforced")
 		}

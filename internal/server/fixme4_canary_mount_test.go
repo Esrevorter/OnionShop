@@ -26,7 +26,7 @@ func TestFixme4U43CanaryRoutesMounted(t *testing.T) {
 	if rec.Code == http.StatusSeeOther {
 		t.Fatal("U-43: /canary.txt not mounted (anonymous NotFound redirect)")
 	}
-	if rec.Code != http.StatusOK && !(rec.Code == http.StatusNotFound && strings.Contains(rec.Body.String(), "no canary published")) {
+	if rec.Code != http.StatusOK && (rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "no canary published")) {
 		t.Fatalf("U-43: /canary.txt unexpected response code=%d body=%q", rec.Code, rec.Body.String())
 	}
 }

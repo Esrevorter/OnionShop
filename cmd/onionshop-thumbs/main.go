@@ -26,7 +26,7 @@ func main() {
 		if strings.Contains(lo, "_thumb.") {
 			continue
 		}
-		if !(strings.HasSuffix(lo, ".jpg") || strings.HasSuffix(lo, ".jpeg") || strings.HasSuffix(lo, ".png")) {
+		if !strings.HasSuffix(lo, ".jpg") && !strings.HasSuffix(lo, ".jpeg") && !strings.HasSuffix(lo, ".png") {
 			continue
 		}
 		ok, err := server.EnsureThumbOnDisk(filepath.Join(dir, n))

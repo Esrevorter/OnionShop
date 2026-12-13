@@ -127,9 +127,11 @@ func (a *App) handleCartAction(w http.ResponseWriter, r *http.Request) {
 		writeGenericError(w)
 		return
 	}
-	if action == "remove" {
+	switch action {
+	case "remove":
 		delete(cart, productID)
-	} else if action == "update" {
+
+	case "update":
 		qtyStr := r.FormValue("qty")
 		qty, err := strconv.Atoi(qtyStr)
 		if qty > 999 {
@@ -141,6 +143,7 @@ func (a *App) handleCartAction(w http.ResponseWriter, r *http.Request) {
 			item.Qty = int64(qty)
 			cart[productID] = item
 		}
+
 	}
 	if err := SaveCart(ctx, a.deps.RDB, uid, cart); err != nil {
 		log.Printf("server: save cart failed: %v", err)

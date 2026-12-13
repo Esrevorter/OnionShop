@@ -85,12 +85,15 @@ func (e *ExchangeRates) Format(usdCents int64, currency string) string {
 
 	mult := 1.0
 	symbol := "$"
-	if currency == "EUR" {
+	switch currency {
+	case "EUR":
 		mult = e.rates["EUR_USD"]
 		symbol = "€"
-	} else if currency == "AUD" {
+
+	case "AUD":
 		mult = e.rates["AUD_USD"]
 		symbol = "A$"
+
 	}
 	if currency != "USD" && mult <= 0 {
 		return "—" // display fail-closed: never render a guessed fiat price

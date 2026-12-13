@@ -71,7 +71,7 @@ func TestFixme4U56DefiniteFailureWired(t *testing.T) {
 	amb := strings.Index(body, "if AmbiguousBroadcast(err) {")
 	els := strings.Index(body, "} else {")
 	once := strings.Index(body, "alertOnce(")
-	if amb < 0 || els < 0 || once < 0 || !(amb < els && els < once) {
+	if amb < 0 || els < 0 || once < 0 || amb >= els || els >= once {
 		t.Fatal("U-56: alertOnce must sit in the ELSE branch (definite), not the ambiguity branch")
 	}
 }
