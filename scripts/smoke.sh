@@ -317,6 +317,15 @@ SHIPPED_GO=$(C exec -T app sh -c "grep -ao 'go1\.[0-9]\{1,\}\.[0-9]\{1,\}' /usr/
 [ -n "$SHIPPED_GO" ] || fail "cannot read the Go version embedded in the shipped binary"
 [ "$SHIPPED_GO" = "go$VULN_PIN" ] || fail "vuln job scans go$VULN_PIN but the shipped binary is built with $SHIPPED_GO"
 echo "smoke: vuln scan toolchain equals shipped binary ($SHIPPED_GO)"
+# U-71: the go job must analyse the same stdlib it ships. It was pinned to 1.25
+# because golangci-lint v1.64.8 could not parse Go 1.26 export data, so tests ran
+# against a different stdlib than the artifact. All three must now agree.
+GO_PIN=$(sed -n '/^  go:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go-version:' | sed -E 's/.*go-version: *"([^"]+)".*/\1/')
+[ -n "$GO_PIN" ] || fail "cannot read the go job's go-version"
+case "$GO_PIN" in *.x) fail "go job uses floating go-version $GO_PIN" ;; esac
+[ "$GO_PIN" = "$VULN_PIN" ] || fail "go job pins go$GO_PIN but vuln job pins go$VULN_PIN"
+[ "go$GO_PIN" = "$SHIPPED_GO" ] || fail "go job tests go$GO_PIN but the shipped binary is $SHIPPED_GO"
+echo "smoke: go job, vuln job and shipped binary all on $SHIPPED_GO"
 # U-70: an advisory must be able to fail CI. Under continue-on-error the RUN
 # still reported success while the govulncheck STEP failed, which is how a
 # red scan hid behind a green tick. Keep the job blocking.

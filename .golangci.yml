@@ -1,32 +1,52 @@
-# Pinned lint contract for CI (golangci-lint v1.64.8 — see .github/workflows/ci.yml).
+# Pinned lint contract for CI (golangci-lint v2.16.0 — see .github/workflows/ci.yml).
 #
-# Rationale: the action previously ran with version: latest, so lint behavior
-# drifted with every upstream release and results were not reproducible across
-# runs. This file pins the *behavior* deterministically against the pinned
-# binary version: explicit standard linters (matching golangci-lint's default
-# set at v1.64) and tests included, independent of whatever "latest" enables.
+# U-71: v1.64.8 could not parse export data produced by Go 1.26, which forced the
+# go job to stay on 1.25 while the shipped binary was built with 1.26 — the tests
+# analysed a different stdlib than the artifact. v2.16.0 requires Go >= 1.26 to
+# build, so the go job, the vuln job and the Dockerfile builder now pin the SAME
+# exact patch; smoke asserts three-way parity against the shipped binary.
+#
+# Coverage is deliberately held at the v1.64 contract: v1 'staticcheck' (SA*) plus
+# v1 'gosimple' (S1*), which v2 merged into a single linter. v2's staticcheck also
+# enables ST* (stylecheck) and QF* (quickfix) by default; those were NEVER enabled
+# here, and switching them on is a separate coverage decision, not part of a
+# toolchain upgrade. Measured delta if enabled: 10 findings (QF1001 x6, QF1003 x2,
+# ST1005 x2) — recorded in STATUS.md. Two ST1005 sites are user-facing validation
+# copy and one QF1001 site is the username charset validator, so "fixing" them
+# changes UI text / touches the auth path.
+#
+# v2 ignores run.timeout (timeout is disabled by default); the CI step passes
+# --timeout explicitly instead.
+version: "2"
+
 run:
-  # Lint test files too (default true — stated explicitly so an upstream
-  # default flip can never silently reduce coverage).
+  # Lint test files too, stated explicitly so an upstream default flip can never
+  # silently reduce coverage.
   tests: true
-  # Keep timeout generous for cold module caches on runners.
-  timeout: 5m
 
 linters:
-  # NOT enable-all: stay on the deterministic default set plus unused, which
-  # already caught the dead-code regressions in cmd/onionshop/main.go.
-  disable-all: true
+  # NOT default: all — stay on the deterministic set the v1 contract pinned.
+  default: none
   enable:
     - errcheck
-    - gosimple
     - govet
     - ineffassign
     - staticcheck
     - unused
+  settings:
+    staticcheck:
+      # SA* = v1 staticcheck, S1* = v1 gosimple. ST*/QF* intentionally excluded.
+      checks:
+        - SA*
+        - S1*
+  exclusions:
+    # No presets: the v1 contract set exclude-use-default: false (show everything).
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
 
 issues:
-  # Show everything; do not hide findings behind default exclude patterns,
-  # so CI failures are fully visible and reproducible.
-  exclude-use-default: false
   max-issues-per-linter: 0
   max-same-issues: 0
