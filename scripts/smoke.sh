@@ -317,4 +317,10 @@ SHIPPED_GO=$(C exec -T app sh -c "grep -ao 'go1\.[0-9]\{1,\}\.[0-9]\{1,\}' /usr/
 [ -n "$SHIPPED_GO" ] || fail "cannot read the Go version embedded in the shipped binary"
 [ "$SHIPPED_GO" = "go$VULN_PIN" ] || fail "vuln job scans go$VULN_PIN but the shipped binary is built with $SHIPPED_GO"
 echo "smoke: vuln scan toolchain equals shipped binary ($SHIPPED_GO)"
+# U-70: an advisory must be able to fail CI. Under continue-on-error the RUN
+# still reported success while the govulncheck STEP failed, which is how a
+# red scan hid behind a green tick. Keep the job blocking.
+VULN_COE=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'continue-on-error:' | sed -E 's/.*continue-on-error: *([a-z]+).*/\1/')
+[ "$VULN_COE" != "true" ] || fail "vuln job is informational (continue-on-error: true) — advisories cannot fail CI"
+echo "smoke: vuln scan is blocking"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"

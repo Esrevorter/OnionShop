@@ -83,18 +83,18 @@ jobs:
         env:
           GOTOOLCHAIN: local
         run: go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8 run --timeout 5m ./...
-  # Vulnerability scanning runs on the CURRENT supported Go release rather
-  # than the lint-pinned 1.23.12: stdlib findings (crypto/x509, net/http) are
-  # only fixed in the 1.26.x line, and the module graph now requires Go >=
-  # 1.25 anyway (pgx v5.9.0 / x/text v0.41.0 carry the patched deps).
-  # Informational (continue-on-error) until the runtime base image is bumped
-  # to a current Go release as part of the pending Dockerfile polish.
+  # U-70: BLOCKING. The builder and this job were bumped together to go1.26.12
+  # (all stdlib advisories were fixed only in the 1.26.x line; none in 1.25.x),
+  # and a clean scan was observed in CI before this flipped from informational.
+  # The patch is pinned EXACTLY, never a floating .x: setup-go once resolved
+  # "1.26.x" to go1.26.11 while the builder carried go1.26.12. smoke asserts the
+  # pin equals the Go version embedded in the shipped binary, so a future bump
+  # must move builder and scanner together or the gate fails.
+  # The go job above stays on 1.25.x: golangci-lint v1.64.8 cannot parse newer
+  # export data, and go.mod stays 'go 1.25.0'.
   vuln:
     runs-on: ubuntu-latest
-    # U-68: scans the SAME Go minor as the Dockerfile builder (smoke asserts parity),
-    # so a green scan describes the artifact we actually ship. Still informational for
-    # one run: flips to blocking once a clean 1.26 scan is observed in CI.
-    continue-on-error: true
+    continue-on-error: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
