@@ -26,7 +26,7 @@ func TestFixme4U56AlertOnceUntilAcked(t *testing.T) {
 	SetAlertPool(p)
 	defer SetAlertPool(prev)
 	key := "u56-test-key"
-	defer p.Exec(ctx, `DELETE FROM operator_alerts WHERE message LIKE 'u56 alertOnce probe%'`)
+	defer func() { _, _ = p.Exec(ctx, `DELETE FROM operator_alerts WHERE message LIKE 'u56 alertOnce probe%'`) }()
 	n := func() int {
 		var c int
 		if err := p.QueryRow(ctx, `SELECT count(*) FROM operator_alerts WHERE message LIKE 'u56 alertOnce probe%'`).Scan(&c); err != nil {

@@ -28,7 +28,7 @@ func SplitCartIntoVendorOrders(ctx context.Context, pool *pgxpool.Pool, customer
 	if err != nil {
 		return pgtype.UUID{}, nil, fmt.Errorf("server: begin tx: %w", err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 
 	var checkoutRef pgtype.UUID
 	if err := tx.QueryRow(ctx, "SELECT gen_random_uuid()").Scan(&checkoutRef); err != nil {

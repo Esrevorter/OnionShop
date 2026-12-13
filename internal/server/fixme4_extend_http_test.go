@@ -44,13 +44,13 @@ func TestFixme4U60ExtendHTTPAddsSevenDays(t *testing.T) {
 		fmt.Sprintf("u60buyer%d", suffix)).Scan(&buyerID); err != nil {
 		t.Fatalf("U-60: buyer fixture: %v", err)
 	}
-	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1::uuid`, buyerID) })
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE id=$1::uuid`, buyerID) })
 	if err := pool.QueryRow(ctx, `INSERT INTO vendors (user_id, shop_name, approved)
 		VALUES ($1::uuid,$2,true) RETURNING id::text`,
 		buyerID, fmt.Sprintf("u60shop%d", suffix)).Scan(&vendorID); err != nil {
 		t.Fatalf("U-60: vendor fixture: %v", err)
 	}
-	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM vendors WHERE id=$1::uuid`, vendorID) })
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM vendors WHERE id=$1::uuid`, vendorID) })
 
 	mkOrder := func(days int) string {
 		var id string
@@ -63,10 +63,10 @@ func TestFixme4U60ExtendHTTPAddsSevenDays(t *testing.T) {
 			t.Fatalf("U-60: order fixture: %v", err)
 		}
 		t.Cleanup(func() {
-			pool.Exec(ctx, `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1::uuid)`, id)
-			pool.Exec(ctx, `DELETE FROM threads WHERE order_ref=$1::uuid`, id)
-			pool.Exec(ctx, `DELETE FROM ledger_entries WHERE order_id=$1::uuid`, id)
-			pool.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, id)
+			_, _ = pool.Exec(ctx, `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1::uuid)`, id)
+			_, _ = pool.Exec(ctx, `DELETE FROM threads WHERE order_ref=$1::uuid`, id)
+			_, _ = pool.Exec(ctx, `DELETE FROM ledger_entries WHERE order_id=$1::uuid`, id)
+			_, _ = pool.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, id)
 		})
 		return id
 	}

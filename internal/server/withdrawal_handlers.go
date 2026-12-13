@@ -44,28 +44,6 @@ func (a *App) RegisterWithdrawalRoutes(r chi.Router, store WithdrawalStore) {
 	r.Method(http.MethodPost, "/admin/withdrawals/{id}/review", adminOnly(http.HandlerFunc(a.handleAdminReviewWithdrawal)))
 }
 
-func (a *App) handleWallet(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	data := a.baseData(r)
-	uid := currentUserUUID(ctx, a.sm)
-	if uid == nil {
-		writeGenericError(w)
-		return
-	}
-
-	// Check if user is a vendor
-	if a.auth != nil {
-		if v, _ := a.auth.VendorGetByUser(ctx, *uid); v != nil && v.Approved {
-			data.VendorState = v
-		}
-	}
-
-	if data.Captcha = a.newChallenge(w, r, "account"); data.Captcha == nil {
-		return
-	}
-	a.render(w, "wallet", http.StatusOK, data)
-}
-
 func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	_ = r.ParseForm()

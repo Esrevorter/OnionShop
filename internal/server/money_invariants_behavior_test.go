@@ -139,10 +139,10 @@ func TestBehaviorRefundWritesProof(t *testing.T) {
 		t.Fatalf("order fixture failed: %v", err)
 	}
 	t.Cleanup(func() {
-		p.Exec(context.Background(), `DELETE FROM ledger_entries WHERE order_id=$1`, oid)
-		p.Exec(context.Background(), `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1)`, oid)
-		p.Exec(context.Background(), `DELETE FROM threads WHERE order_ref=$1`, oid)
-		p.Exec(context.Background(), `DELETE FROM orders WHERE id=$1`, oid)
+		_, _ = p.Exec(context.Background(), `DELETE FROM ledger_entries WHERE order_id=$1`, oid)
+		_, _ = p.Exec(context.Background(), `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1)`, oid)
+		_, _ = p.Exec(context.Background(), `DELETE FROM threads WHERE order_ref=$1`, oid)
+		_, _ = p.Exec(context.Background(), `DELETE FROM orders WHERE id=$1`, oid)
 	})
 	if err := refundOrder(ctx, p, &MockProvider{}, oid); err != nil {
 		t.Fatalf("refundOrder: %v", err)

@@ -24,7 +24,7 @@ func TestFixme4U38RoleLeastPrivilege(t *testing.T) {
 	if _, err := p.Exec(ctx, `SET ROLE onionshop_app`); err != nil {
 		t.Fatal("U-38: session role missing (migration 0041):", err)
 	}
-	defer p.Exec(ctx, `RESET ROLE`)
+	defer func() { _, _ = p.Exec(ctx, `RESET ROLE`) }()
 	var super, createrole, bypass bool
 	if err := p.QueryRow(ctx, `SELECT rolsuper, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = current_user`).Scan(&super, &createrole, &bypass); err != nil {
 		t.Fatal(err)

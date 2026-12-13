@@ -171,7 +171,7 @@ func (a *App) adminTicketStaffEvent(w http.ResponseWriter, r *http.Request, ev T
 		writeGenericError(w)
 		return
 	}
-	defer tx.Rollback(r.Context())
+	defer func() { _ = tx.Rollback(r.Context()) }()
 	var current string
 	if err := tx.QueryRow(r.Context(), `SELECT status FROM tickets WHERE id=$1 FOR UPDATE`, id).Scan(&current); err != nil {
 		http.NotFound(w, r)

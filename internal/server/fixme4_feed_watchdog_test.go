@@ -26,8 +26,8 @@ func TestFixme4U42FeedWatchdog(t *testing.T) {
 	if _, err := p.Exec(ctx, `INSERT INTO site_settings (key,value) VALUES ('feed_stale_min','30') ON CONFLICT (key) DO UPDATE SET value='30'`); err != nil {
 		t.Fatal(err)
 	}
-	defer p.Exec(ctx, `DELETE FROM site_settings WHERE key='feed_stale_min'`)
-	defer p.Exec(ctx, `DELETE FROM operator_alerts WHERE kind='feed'`)
+	defer func() { _, _ = p.Exec(ctx, `DELETE FROM site_settings WHERE key='feed_stale_min'`) }()
+	defer func() { _, _ = p.Exec(ctx, `DELETE FROM operator_alerts WHERE kind='feed'`) }()
 	if _, err := p.Exec(ctx, `DELETE FROM operator_alerts WHERE kind='feed'`); err != nil {
 		t.Fatal(err)
 	}

@@ -45,9 +45,9 @@ func TestFixme4U34BreakerTripResumeCI(t *testing.T) {
 	}
 	defer func() {
 		for _, k := range []string{"volatility_trip_pct", "volatility_resume_pct", "volatility_window_min", "volatility_calm_ticks"} {
-			p.Exec(ctx, `DELETE FROM site_settings WHERE key=$1`, k)
+			_, _ = p.Exec(ctx, `DELETE FROM site_settings WHERE key=$1`, k)
 		}
-		p.Exec(ctx, `DELETE FROM operator_alerts WHERE message LIKE 'volatility breaker%'`)
+		_, _ = p.Exec(ctx, `DELETE FROM operator_alerts WHERE message LIKE 'volatility breaker%'`)
 		setting(ctx, p, "maintenance", "off")
 		setting(ctx, p, "maintenance_auto", "off")
 		setting(ctx, p, "maintenance_reason", "")

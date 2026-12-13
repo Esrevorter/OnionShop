@@ -77,9 +77,9 @@ func cloneOrder(t *testing.T, ctx context.Context, pool *pgxpool.Pool, status st
 		}
 		src = parseUUIDText(srcText)
 		t.Cleanup(func() {
-			pool.Exec(ctx, `DELETE FROM order_items WHERE order_id=$1::uuid`, srcText)
-			pool.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, srcText)
-			pool.Exec(ctx, `DELETE FROM products WHERE id=$1::uuid`, pid)
+			_, _ = pool.Exec(ctx, `DELETE FROM order_items WHERE order_id=$1::uuid`, srcText)
+			_, _ = pool.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, srcText)
+			_, _ = pool.Exec(ctx, `DELETE FROM products WHERE id=$1::uuid`, pid)
 		})
 	}
 	c := cols(ctx, pool, "orders")
@@ -250,7 +250,7 @@ func TestMoneyUnbalancedAndAppendOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 	var seedRef pgtype.UUID
 	if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&seedRef); err != nil {
 		t.Fatal(err)

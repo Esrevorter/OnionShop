@@ -177,9 +177,8 @@ func (a *App) registerMaintenanceRoutes(r chi.Router) {
 }
 
 func (a *App) handleAdminMaintenance(w http.ResponseWriter, r *http.Request) {
-	m := maintenanceCurrent()
 	a.maintenanceLoad(r.Context())
-	m = maintenanceCurrent()
+	m := maintenanceCurrent()
 	data := AdminMaintenanceData{AuthData: a.baseData(r), On: m.On, Message: m.Message}
 	if !m.ETA.IsZero() {
 		data.ETA = m.ETA.UTC().Format("2006-01-02 15:04 UTC")

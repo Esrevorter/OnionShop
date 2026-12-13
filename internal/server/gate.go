@@ -44,7 +44,7 @@ func gateKey() []byte {
 // a pass mature up to a second early and made the boundary untestable.
 func gateToken(session string, issued int64) string {
 	m := hmac.New(sha256.New, gateKey())
-	fmt.Fprintf(m, "%s|%d", session, issued)
+	_, _ = fmt.Fprintf(m, "%s|%d", session, issued)
 	return strconv.FormatInt(issued, 10) + "." + hex.EncodeToString(m.Sum(nil))
 }
 

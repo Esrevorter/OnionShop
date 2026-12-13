@@ -29,7 +29,7 @@ func canaryTestKey(t *testing.T) (*openpgp.Entity, string) {
 	if err := ent.Serialize(aw); err != nil {
 		t.Fatal(err)
 	}
-	aw.Close()
+	_ = aw.Close()
 	return ent, pub.String()
 }
 
@@ -121,8 +121,10 @@ func TestFixme4U43CanaryApply(t *testing.T) {
 	defer p.Close()
 	SetAlertPool(p)
 	defer SetAlertPool(nil)
-	defer p.Exec(ctx, `DELETE FROM site_settings WHERE key IN ('maintenance','maintenance_reason','maintenance_auto','maintenance_message')`)
-	defer p.Exec(ctx, `DELETE FROM operator_alerts WHERE kind IN ('canary','incident')`)
+	defer func() {
+		_, _ = p.Exec(ctx, `DELETE FROM site_settings WHERE key IN ('maintenance','maintenance_reason','maintenance_auto','maintenance_message')`)
+	}()
+	defer func() { _, _ = p.Exec(ctx, `DELETE FROM operator_alerts WHERE kind IN ('canary','incident')`) }()
 	now := time.Now()
 	deadline := now.Add(-8 * 24 * time.Hour) // beyond grace
 	if st := canaryApply(ctx, p, deadline, now); st != "shutdown" {

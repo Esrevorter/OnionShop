@@ -29,7 +29,7 @@ func TestFixme4U48CategoryRename(t *testing.T) {
 		ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name`); err != nil {
 		t.Fatal(err)
 	}
-	defer p.Exec(ctx, `DELETE FROM public.categories WHERE slug LIKE 'u48-rename-%'`)
+	defer func() { _, _ = p.Exec(ctx, `DELETE FROM public.categories WHERE slug LIKE 'u48-rename-%'`) }()
 	var id int
 	var slug string
 	if err := p.QueryRow(ctx, `SELECT id, slug FROM public.categories WHERE slug='u48-rename-a'`).Scan(&id, &slug); err != nil {

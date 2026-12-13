@@ -49,10 +49,10 @@ func TestFixme4U55ReconcileSettleOnly(t *testing.T) {
 	// therefore survive, and the order/party rows they reference cannot be
 	// removed either. Deleting in FK order still clears everything deletable.
 	t.Cleanup(func() {
-		p.Exec(ctx, `DELETE FROM ledger_entries WHERE order_id=$1::uuid`, oid)
-		p.Exec(ctx, `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1::uuid)`, oid)
-		p.Exec(ctx, `DELETE FROM threads WHERE order_ref=$1::uuid`, oid)
-		p.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, oid)
+		_, _ = p.Exec(ctx, `DELETE FROM ledger_entries WHERE order_id=$1::uuid`, oid)
+		_, _ = p.Exec(ctx, `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1::uuid)`, oid)
+		_, _ = p.Exec(ctx, `DELETE FROM threads WHERE order_ref=$1::uuid`, oid)
+		_, _ = p.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, oid)
 	})
 	id := parseUUIDText(oid)
 

@@ -226,7 +226,7 @@ func handleImageUploads(r *http.Request, existingPaths string) (string, error) {
 		// Bound raw upload size and declared dimensions before decoding to
 		// blunt decompression-bomb style memory exhaustion.
 		buf, err := io.ReadAll(io.LimitReader(file, maxUploadBytes+1))
-		file.Close()
+		_ = file.Close()
 		if err != nil || int64(len(buf)) > maxUploadBytes {
 			return "", fmt.Errorf("image file too large")
 		}
@@ -263,25 +263,25 @@ func handleImageUploads(r *http.Request, existingPaths string) (string, error) {
 			return "", fmt.Errorf("failed to create destination file")
 		}
 		err = encodeScaled(dst, img, outExt, fullMaxEdge, 90)
-		dst.Close()
+		_ = dst.Close()
 		if err != nil {
-			os.Remove(destPath)
+			_ = os.Remove(destPath)
 			return "", fmt.Errorf("failed to re-encode and scrub image metadata")
 		}
 		thumbName := strings.TrimSuffix(safeName, outExt) + "_thumb" + outExt
 		thumbPath := filepath.Join(uploadDir, thumbName)
 		tdst, err := os.Create(thumbPath)
 		if err != nil {
-			os.Remove(destPath)
+			_ = os.Remove(destPath)
 			return "", fmt.Errorf("failed to create thumbnail file")
 		}
 		if err := encodeScaled(tdst, img, outExt, thumbMaxEdge, 82); err != nil {
-			tdst.Close()
-			os.Remove(thumbPath)
-			os.Remove(destPath)
+			_ = tdst.Close()
+			_ = os.Remove(thumbPath)
+			_ = os.Remove(destPath)
 			return "", fmt.Errorf("failed to build thumbnail")
 		}
-		tdst.Close()
+		_ = tdst.Close()
 		newPaths = append(newPaths, safeName)
 	}
 

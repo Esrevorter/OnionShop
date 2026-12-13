@@ -24,23 +24,6 @@ const (
 	maxDecodePixels = 2048 * 2048 // N-15: ~16MB RGBA worst case per decode, not ~67MB
 )
 
-// decodeImageSized decodes an image only if its declared dimensions are within
-// maxDecodePixels. It reads from r, which must be a fresh reader positioned at
-// the start of the image data.
-func decodeImageSized(r io.Reader) (image.Image, string, error) {
-	cfg, _, err := image.DecodeConfig(r)
-	if err != nil {
-		return nil, "", err
-	}
-	if cfg.Width <= 0 || cfg.Height <= 0 {
-		return nil, "", errors.New("server: invalid image dimensions")
-	}
-	if int64(cfg.Width)*int64(cfg.Height) > maxDecodePixels {
-		return nil, "", errors.New("server: image dimensions too large")
-	}
-	return image.Decode(r)
-}
-
 // deriveThumb maps a stored public full path to its thumbnail path.
 func deriveThumb(p string) string {
 	if p == "" || !strings.HasPrefix(p, "/uploads/") {
@@ -142,7 +125,7 @@ func EnsureThumbOnDisk(fullPath string) (bool, error) {
 		return false, err
 	}
 	img, _, err := decodeImageSizedSeekable(f)
-	f.Close()
+	_ = f.Close()
 	if err != nil {
 		return false, err
 	}
@@ -152,13 +135,13 @@ func EnsureThumbOnDisk(fullPath string) (bool, error) {
 		return false, err
 	}
 	if err := encodeScaled(dst, img, lo, thumbMaxEdge, 82); err != nil {
-		dst.Close()
-		os.Remove(tmp)
+		_ = dst.Close()
+		_ = os.Remove(tmp)
 		return false, err
 	}
-	dst.Close()
+	_ = dst.Close()
 	if err := os.Rename(tmp, thumb); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return false, err
 	}
 	return true, nil

@@ -101,7 +101,7 @@ func (p *RPCProvider) doRPC(ctx context.Context, method string, params interface
 	if err != nil {
 		return nil, fmt.Errorf("rpc call failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("rpc: HTTP status %d", resp.StatusCode)
 	}

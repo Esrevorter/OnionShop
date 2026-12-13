@@ -34,9 +34,9 @@ func u62Party(t *testing.T, p *pgxpool.Pool) (buyerID, vendorID string) {
 		t.Fatalf("u62Party: vendor: %v", err)
 	}
 	t.Cleanup(func() {
-		p.Exec(ctx, `DELETE FROM vendors WHERE id=$1::uuid`, vendorID)
-		p.Exec(ctx, `DELETE FROM users WHERE id=$1::uuid`, buyerID)
-		p.Exec(ctx, `DELETE FROM users WHERE id=$1::uuid`, ownerID)
+		_, _ = p.Exec(ctx, `DELETE FROM vendors WHERE id=$1::uuid`, vendorID)
+		_, _ = p.Exec(ctx, `DELETE FROM users WHERE id=$1::uuid`, buyerID)
+		_, _ = p.Exec(ctx, `DELETE FROM users WHERE id=$1::uuid`, ownerID)
 	})
 	return buyerID, vendorID
 }

@@ -43,7 +43,7 @@ func fetch(ctx context.Context, url string) (feedPayload, error) {
 	if err != nil {
 		return out, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return out, fmt.Errorf("fx: upstream status %d", resp.StatusCode)
 	}
@@ -89,7 +89,7 @@ func main() {
 		log.Fatal("fx: REDIS_URL malformed")
 	} // never log the URL: it carries the password
 	rdb := redis.NewClient(opt)
-	defer rdb.Close()
+	defer func() { _ = rdb.Close() }()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

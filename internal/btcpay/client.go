@@ -47,7 +47,7 @@ func (c *Client) GetInvoice(ctx context.Context, storeID, invoiceID string) (*In
 	if err != nil {
 		return nil, fmt.Errorf("btcpay: do request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("btcpay: unexpected status %d", resp.StatusCode)

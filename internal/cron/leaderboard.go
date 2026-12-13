@@ -31,16 +31,14 @@ const DefaultInterval = time.Hour
 
 // Leaderboard periodically refreshes the top-vendors snapshot. Zero value is
 // not usable; construct with NewLeaderboard. Run blocks until the context is
-// cancelled; Stop is safe to call from another goroutine (or via context
-// cancellation alone — both paths converge).
+// cancelled. Cancelling that context is the only stop path; Run closes done on
+// exit. There is no Stop method.
 type Leaderboard struct {
 	store    Refreshable
 	interval time.Duration
 	limit    int
 
-	mu     sync.Mutex
-	closed bool
-	done   chan struct{}
+	done chan struct{}
 }
 
 // NewLeaderboard wires the worker. interval <= 0 falls back to

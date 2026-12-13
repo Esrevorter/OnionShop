@@ -12,16 +12,16 @@ func TestFixme4U55CanaryPinState(t *testing.T) {
 	old, had := os.LookupEnv("CANARY_PGP_PUBKEY")
 	defer func() {
 		if had {
-			os.Setenv("CANARY_PGP_PUBKEY", old)
+			_ = os.Setenv("CANARY_PGP_PUBKEY", old)
 		} else {
-			os.Unsetenv("CANARY_PGP_PUBKEY")
+			_ = os.Unsetenv("CANARY_PGP_PUBKEY")
 		}
 	}()
-	os.Unsetenv("CANARY_PGP_PUBKEY")
+	_ = os.Unsetenv("CANARY_PGP_PUBKEY")
 	if fpr, unreadable := canaryFingerprint(); fpr != "" || unreadable {
 		t.Fatalf("U-55: unset must be (\"\", false), got (%q, %v)", fpr, unreadable)
 	}
-	os.Setenv("CANARY_PGP_PUBKEY", "bm90IGEga2V5") // base64 of "not a key"
+	_ = os.Setenv("CANARY_PGP_PUBKEY", "bm90IGEga2V5") // base64 of "not a key"
 	if fpr, unreadable := canaryFingerprint(); fpr != "" || !unreadable {
 		t.Fatalf("U-55: unreadable pin must be (\"\", true), got (%q, %v)", fpr, unreadable)
 	}

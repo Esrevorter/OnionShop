@@ -704,14 +704,7 @@ func (a *App) sessionTokenForRequest(r *http.Request) string {
 	}
 	return ""
 }
-func (a *App) rotateToFreshToken(ctx context.Context) error {
-	token, _, err := a.sm.Commit(ctx)
-	if err != nil {
-		return err
-	}
-	a.sm.Put(ctx, pendingTokenKey, token)
-	return nil
-}
+
 func (a *App) recordPendingToken(ctx context.Context) {
 	if pending := a.sm.GetString(ctx, pendingTokenKey); pending != "" {
 		if _, _, err := a.sm.Commit(ctx); err != nil {

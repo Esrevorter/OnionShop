@@ -25,7 +25,7 @@ func TestFixme4U33WithdrawalLegsInvariant(t *testing.T) {
 	if _, err := p.Exec(ctx, `INSERT INTO accounts (name,kind) VALUES ('vendor_'||$1,'liability') ON CONFLICT (name) DO NOTHING`, vid); err != nil {
 		t.Fatalf("U-33: vendor account: %v", err)
 	}
-	t.Cleanup(func() { p.Exec(ctx, `DELETE FROM accounts WHERE name='vendor_'||$1`, vid) })
+	t.Cleanup(func() { _, _ = p.Exec(ctx, `DELETE FROM accounts WHERE name='vendor_'||$1`, vid) })
 	base, err := UnledgeredPaidWithdrawals(ctx, p)
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestFixme4U33WithdrawalLegsInvariant(t *testing.T) {
 		RETURNING id::text`, vid).Scan(&wid); err != nil {
 		t.Fatal(err)
 	}
-	defer p.Exec(ctx, `DELETE FROM withdrawals WHERE id=$1::uuid`, wid)
+	defer func() { _, _ = p.Exec(ctx, `DELETE FROM withdrawals WHERE id=$1::uuid`, wid) }()
 	n, err := UnledgeredPaidWithdrawals(ctx, p)
 	if err != nil || n != base+1 {
 		t.Fatalf("U-33: drift not caught: n=%d base=%d err=%v", n, base, err)
@@ -49,7 +49,7 @@ func TestFixme4U33WithdrawalLegsInvariant(t *testing.T) {
 	if err := p.QueryRow(ctx, `SELECT count(*) FROM operator_alerts WHERE severity='critical' AND message LIKE '%no ledger legs%'`).Scan(&alerts); err != nil || alerts < 1 {
 		t.Fatalf("U-33: invariant did not raise critical alert: %d %v", alerts, err)
 	}
-	defer p.Exec(ctx, `DELETE FROM operator_alerts WHERE message LIKE '%no ledger legs%'`)
+	defer func() { _, _ = p.Exec(ctx, `DELETE FROM operator_alerts WHERE message LIKE '%no ledger legs%'`) }()
 	var acct int
 	if err := p.QueryRow(ctx, `SELECT id FROM accounts WHERE name='vendor_'||$1`, vid).Scan(&acct); err != nil {
 		t.Fatalf("U-33: own vendor account missing: %v", err)
@@ -62,7 +62,9 @@ func TestFixme4U33WithdrawalLegsInvariant(t *testing.T) {
 		wid, "withdraw:"+wid+":debit", acct, "withdraw:"+wid+":credit"); err != nil {
 		t.Fatal(err)
 	}
-	defer p.Exec(ctx, `DELETE FROM ledger_entries WHERE idempotency_key LIKE 'withdraw:'||$1||':%'`, wid)
+	defer func() {
+		_, _ = p.Exec(ctx, `DELETE FROM ledger_entries WHERE idempotency_key LIKE 'withdraw:'||$1||':%'`, wid)
+	}()
 	n, err = UnledgeredPaidWithdrawals(ctx, p)
 	if err != nil || n != base {
 		t.Fatalf("U-33: healed drift still reported: n=%d base=%d err=%v", n, base, err)

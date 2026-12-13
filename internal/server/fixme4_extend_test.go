@@ -63,7 +63,7 @@ func TestFixme4U58ExtendOrderDeadlineRow(t *testing.T) {
 			VALUES (gen_random_uuid(),$2::uuid,$3::uuid,'shipped',1,1,now(),$1,false) RETURNING id::text`, deadline, cust, vend).Scan(&id); err != nil {
 			t.Fatalf("U-58: order fixture: %v", err)
 		}
-		t.Cleanup(func() { p.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, id) })
+		t.Cleanup(func() { _, _ = p.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, id) })
 		return id
 	}
 	read := func(id string) time.Time {

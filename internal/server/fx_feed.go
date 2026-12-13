@@ -44,7 +44,7 @@ func startRatesFeed(ctx context.Context) {
 		ingestRatesFeed(b)
 	}
 	go func() {
-		defer rdb.Close()
+		defer func() { _ = rdb.Close() }()
 		load()
 		t := time.NewTicker(time.Minute)
 		defer t.Stop()

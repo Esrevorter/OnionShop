@@ -72,14 +72,6 @@ func listLimit(r *http.Request) int {
 	return defaultListSize
 }
 
-func (d *CatalogData) paginationData() {
-	d.PrevOffset = d.Offset - d.Limit
-	if d.PrevOffset < 0 {
-		d.PrevOffset = 0
-	}
-	d.NextOffset = d.Offset + d.Limit
-}
-
 func listOffset(r *http.Request) int {
 	if v := r.URL.Query().Get("offset"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {

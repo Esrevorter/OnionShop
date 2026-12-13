@@ -164,7 +164,7 @@ func (a *App) adminDisputeResolve(w http.ResponseWriter, r *http.Request, event 
 		writeGenericError(w)
 		return
 	}
-	defer tx.Rollback(r.Context())
+	defer func() { _ = tx.Rollback(r.Context()) }()
 	var orderID interface{}
 	var currentOrder string
 	err = tx.QueryRow(r.Context(), `

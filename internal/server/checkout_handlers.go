@@ -431,7 +431,7 @@ func (a *App) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		for _, l := range lines {
 			tag, uerr := pool.Exec(ctx, `UPDATE products SET stock = stock - $1 WHERE id=$2 AND stock >= $1`, l.qty, l.pid)
 			if uerr == nil && tag.RowsAffected() == 1 {
-				decremented = append(decremented, stockLine{l.pid, l.qty})
+				decremented = append(decremented, stockLine(l))
 			}
 			if uerr != nil || tag.RowsAffected() == 0 {
 				rollbackCheckout(ctx, pool, checkoutRef, decremented)

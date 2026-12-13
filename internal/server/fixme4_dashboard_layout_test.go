@@ -115,7 +115,7 @@ func TestFixme4U50DashboardCountsLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 	var oid string
 	if err := tx.QueryRow(ctx, `INSERT INTO public.orders (checkout_ref, customer_id, vendor_id, status, total_usd_cents)
 		VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 'awaiting_payment', 1) RETURNING id::text`, cust, vend).Scan(&oid); err != nil {

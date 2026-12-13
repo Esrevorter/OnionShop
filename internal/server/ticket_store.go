@@ -30,7 +30,7 @@ func CreateTicket(ctx context.Context, pool *pgxpool.Pool, userID pgtype.UUID, c
 	if err != nil {
 		return id, fmt.Errorf("server: begin ticket tx: %w", err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 	err = tx.QueryRow(ctx, `
 		INSERT INTO tickets (user_id, category, subject, status, priority)
 		VALUES ($1,$2,$3,'open','normal') RETURNING id`, userID, category, subject).Scan(&id)
@@ -116,7 +116,7 @@ func UserTicketEvent(ctx context.Context, pool *pgxpool.Pool, id, userID pgtype.
 	if err != nil {
 		return fmt.Errorf("server: begin ticket event tx: %w", err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 	var current string
 	if err := tx.QueryRow(ctx, `SELECT status FROM tickets WHERE id=$1 AND user_id=$2`, id, userID).Scan(&current); err != nil {
 		return fmt.Errorf("server: load ticket status: %w", err)
