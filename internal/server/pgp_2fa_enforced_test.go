@@ -1,6 +1,7 @@
 package server
 
 import (
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -11,6 +12,12 @@ import (
 // asserts both directions through the real harness: a full login MUST report that it
 // solved a PGP challenge, and a password-only attempt MUST NOT authenticate.
 func TestPGPSecondFactorEnforced(t *testing.T) {
+	if _, err := os.Stat("../../vet/roles.json"); err != nil {
+		if os.Getenv("ONIONSHOP_REQUIRE_LIVE_VET") == "1" {
+			t.Fatalf("%s: live vet fixture vet/roles.json is required but missing: %v", t.Name(), err)
+		}
+		t.Skip("LIVE-STACK ONLY: vet/roles.json absent — this run does NOT check it (dev gate sets ONIONSHOP_REQUIRE_LIVE_VET=1 to enforce)")
+	}
 	out, err := exec.Command("bash", "-c",
 		`cd "$(git rev-parse --show-toplevel)" && python3 - <<'PY'
 import sys

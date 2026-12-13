@@ -64,6 +64,7 @@ jobs:
         run: go test ./... -count=1
 
       - name: Purge stale golangci-lint / Go build caches
+        if: always()  # U-65: a red test must never hide lint findings
         # Defense-in-depth against cache staleness: even with skip-cache,
         # deeper binary/module caches (~/.cache/golangci-lint, GOCACHE) can
         # serve stale typecheck findings from a previous broken-go.mod state.
@@ -73,6 +74,7 @@ jobs:
           rm -rf ~/.cache/golangci-lint "${RUNNER_TEMP}/golangci-lint-cache" || true
           go clean -cache -testcache
       - name: golangci-lint
+        if: always()  # U-65: a red test must never hide lint findings
         # Raw `go run` (no action wrapper) executes in exactly the same
         # toolchain env as the passing vet step; @v1.64.8 pins the binary;
         # behavior pinned by .golangci.yml. GOTOOLCHAIN=local forbids any
