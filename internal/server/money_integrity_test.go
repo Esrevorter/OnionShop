@@ -58,7 +58,29 @@ func cloneOrder(t *testing.T, ctx context.Context, pool *pgxpool.Pool, status st
 	t.Helper()
 	var src pgtype.UUID
 	if err := pool.QueryRow(ctx, `SELECT id FROM orders ORDER BY created_at LIMIT 1`).Scan(&src); err != nil {
-		t.Skipf("no source order to clone: %v", err)
+		// U-62: never decline to run for want of a rehearsal row. Build a source
+		// order with its own parties, product and line item, so the clone and the
+		// stock-restore proofs have real data on a migrations-only database.
+		buyer, vend := u62Party(t, pool)
+		var pid, srcText string
+		if e := pool.QueryRow(ctx, `INSERT INTO products (vendor_id,title,description,price_usd_cents,stock,status)
+			VALUES ($1::uuid,'u62 source product','fixture product',100,5,'active') RETURNING id::text`, vend).Scan(&pid); e != nil {
+			t.Fatalf("cloneOrder: synthetic product: %v", e)
+		}
+		if e := pool.QueryRow(ctx, `INSERT INTO orders (checkout_ref,customer_id,vendor_id,status,total_usd_cents,xmr_amount_piconero)
+			VALUES (gen_random_uuid(),$1::uuid,$2::uuid,'in_escrow',100,500000000000) RETURNING id::text`, buyer, vend).Scan(&srcText); e != nil {
+			t.Fatalf("cloneOrder: synthetic source order: %v", e)
+		}
+		if _, e := pool.Exec(ctx, `INSERT INTO order_items (order_id,product_id,product_title,qty,unit_price_usd_cents)
+			VALUES ($1::uuid,$2::uuid,'u62 source product',1,100)`, srcText, pid); e != nil {
+			t.Fatalf("cloneOrder: synthetic line item: %v", e)
+		}
+		src = parseUUIDText(srcText)
+		t.Cleanup(func() {
+			pool.Exec(ctx, `DELETE FROM order_items WHERE order_id=$1::uuid`, srcText)
+			pool.Exec(ctx, `DELETE FROM orders WHERE id=$1::uuid`, srcText)
+			pool.Exec(ctx, `DELETE FROM products WHERE id=$1::uuid`, pid)
+		})
 	}
 	c := cols(ctx, pool, "orders")
 	ov := map[string]string{"id": "gen_random_uuid()", "status": "'" + status + "'", "stock_restored": "false",

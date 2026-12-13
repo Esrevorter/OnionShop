@@ -74,20 +74,25 @@ func TestBehaviorWithdrawalLifecycleLegs(t *testing.T) {
 	var uid pgtype.UUID
 	if err := p.QueryRow(ctx, `INSERT INTO users (username,password_hash,role,status) VALUES ($1,'x','vendor','active') RETURNING id`,
 		"inv_w_"+strconv.FormatUint(randSeq(), 10)).Scan(&uid); err != nil {
-		t.Skipf("fixture insert failed: %v", err)
+		t.Fatalf("fixture insert failed: %v", err)
 	}
 	var vid pgtype.UUID
 	if err := p.QueryRow(ctx, `INSERT INTO vendors (user_id,shop_name,approved) VALUES ($1,'inv shop',true) RETURNING id`, uid).Scan(&vid); err != nil {
-		t.Skipf("vendor fixture failed: %v", err)
+		t.Fatalf("vendor fixture failed: %v", err)
 	}
 	const amt = int64(400000000000)
 	var seedRef pgtype.UUID
 	_ = p.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&seedRef)
+	// The vendor ledger account is created by the release/payout paths, not by
+	// migrations; a fresh database has only escrow/platform_fee/refund.
+	if _, err := p.Exec(ctx, `INSERT INTO accounts (name,kind) VALUES ($1,'liability') ON CONFLICT (name) DO NOTHING`, vendorAccountName(vid)); err != nil {
+		t.Fatalf("vendor account fixture: %v", err)
+	}
 	if err := NewLedgerService(p).RecordLedgerTx(ctx, seedRef, "inv-seed:"+uuidString(vid), nil, "seed credit", []LedgerLeg{
 		{AccountName: vendorAccountName(vid), AmountPiconero: amt, Direction: "credit"},
 		{AccountName: "escrow", AmountPiconero: amt, Direction: "debit"},
 	}); err != nil {
-		t.Skipf("seed ledger failed: %v", err)
+		t.Fatalf("seed ledger failed: %v", err)
 	}
 	store := NewPGCatalogStore(p)
 	if err := store.CreateWithdrawalRequest(ctx, vid, amt/2, "inv-address"); err != nil {
@@ -124,16 +129,21 @@ func TestBehaviorRefundWritesProof(t *testing.T) {
 	var uid, vid, oid pgtype.UUID
 	if err := p.QueryRow(ctx, `INSERT INTO users (username,password_hash,role,status) VALUES ($1,'x','customer','active') RETURNING id`,
 		"inv_r_"+strconv.FormatUint(randSeq(), 10)).Scan(&uid); err != nil {
-		t.Skipf("fixture insert failed: %v", err)
+		t.Fatalf("fixture insert failed: %v", err)
 	}
-	if err := p.QueryRow(ctx, `SELECT id FROM vendors LIMIT 1`).Scan(&vid); err != nil {
-		t.Skipf("no vendor fixture: %v", err)
-	}
+	_, vidStr := u62Party(t, p)
+	vid = parseUUIDText(vidStr)
 	if err := p.QueryRow(ctx, `
-		INSERT INTO orders (customer_id,vendor_id,status,total_usd_cents,xmr_amount_piconero,refund_address)
-		VALUES ($1,$2,'in_escrow',100,1000000000000,'inv-refund-address') RETURNING id`, uid, vid).Scan(&oid); err != nil {
-		t.Skipf("order fixture failed: %v", err)
+		INSERT INTO orders (checkout_ref,customer_id,vendor_id,status,total_usd_cents,xmr_amount_piconero,refund_address)
+		VALUES (gen_random_uuid(),$1,$2,'in_escrow',100,1000000000000,'inv-refund-address') RETURNING id`, uid, vid).Scan(&oid); err != nil {
+		t.Fatalf("order fixture failed: %v", err)
 	}
+	t.Cleanup(func() {
+		p.Exec(context.Background(), `DELETE FROM ledger_entries WHERE order_id=$1`, oid)
+		p.Exec(context.Background(), `DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE order_ref=$1)`, oid)
+		p.Exec(context.Background(), `DELETE FROM threads WHERE order_ref=$1`, oid)
+		p.Exec(context.Background(), `DELETE FROM orders WHERE id=$1`, oid)
+	})
 	if err := refundOrder(ctx, p, &MockProvider{}, oid); err != nil {
 		t.Fatalf("refundOrder: %v", err)
 	}
