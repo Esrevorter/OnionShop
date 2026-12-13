@@ -303,12 +303,18 @@ NEWEST=$(ls db/migrations/*.up.sql | sed 's#.*/##' | cut -c1-4 | sort -n | tail 
 LEDGER=$(C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -tAc "SELECT COALESCE(max(version),0) FROM schema_migrations" | tr -d '[:space:]')
 [ "$((10#$LEDGER))" = "$((10#$NEWEST))" ] || fail "schema_migrations max=$LEDGER but newest migration is $NEWEST (ledger drift)"
 echo "smoke: schema ledger at head ($LEDGER)"
-# U-68: the vulnerability scanner must analyse the toolchain that BUILDS the
-# shipped binary. Scanning a newer Go than the builder would report green over
-# a still-vulnerable artifact, so the two minors are pinned to each other.
-BUILDER_MINOR=$(grep -m1 '^FROM golang:' Dockerfile | sed -E 's/^FROM golang:([0-9]+\.[0-9]+).*/\1/')
-VULN_MINOR=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go-version:' | sed -E 's/.*"([0-9]+\.[0-9]+)\.x".*/\1/')
-[ -n "$BUILDER_MINOR" ] && [ -n "$VULN_MINOR" ] || fail "cannot read builder/vuln Go minors"
-[ "$BUILDER_MINOR" = "$VULN_MINOR" ] || fail "vuln job scans Go $VULN_MINOR but the image builds with Go $BUILDER_MINOR"
-echo "smoke: vuln scan toolchain matches builder (Go $BUILDER_MINOR)"
+# U-69: minor parity was NOT enough. The builder image carried go1.26.12 while
+# setup-go resolved the floating "1.26.x" to go1.26.11, so the scanner reported
+# five advisories the shipped binary had already fixed. The vuln job must pin an
+# EXACT patch, and it must equal the Go version actually embedded in the shipped
+# binary — read from the artifact, not inferred from an image tag.
+VULN_PIN=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go-version:' | sed -E 's/.*go-version: *"([^"]+)".*/\1/')
+[ -n "$VULN_PIN" ] || fail "cannot read the vuln job's go-version"
+case "$VULN_PIN" in
+  *.x) fail "vuln job uses floating go-version $VULN_PIN — setup-go may resolve an older patch than the builder" ;;
+esac
+SHIPPED_GO=$(C exec -T app sh -c "grep -ao 'go1\.[0-9]\{1,\}\.[0-9]\{1,\}' /usr/local/bin/onionshop" | tr -d '\r' | sort -uV | tail -1)
+[ -n "$SHIPPED_GO" ] || fail "cannot read the Go version embedded in the shipped binary"
+[ "$SHIPPED_GO" = "go$VULN_PIN" ] || fail "vuln job scans go$VULN_PIN but the shipped binary is built with $SHIPPED_GO"
+echo "smoke: vuln scan toolchain equals shipped binary ($SHIPPED_GO)"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
