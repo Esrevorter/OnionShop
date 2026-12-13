@@ -40,6 +40,17 @@ nginx_fresh() {
   return 1
 }
 trap 'C start postgres redis >/dev/null 2>&1 || true' EXIT
+# U-64: bring postgres up before probing it. On a fresh CI runner nothing is
+# running, so `compose exec` failed ("service postgres is not running") and the
+# gate died at migration 0001. Only postgres starts here: the app must not boot
+# before migrations are applied.
+C up -d postgres >/dev/null
+pg_ready=0
+for _ in $(seq 1 60); do
+  if C exec -T postgres pg_isready -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" >/dev/null 2>&1; then pg_ready=1; break; fi
+  sleep 2
+done
+[ "$pg_ready" = "1" ] || fail "postgres never became ready"
 if [ "$(C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -tAc "SELECT to_regclass('public.users')")" = "" ]; then
   for f in $(ls db/migrations/*.up.sql | sort); do
     C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -v ON_ERROR_STOP=1 -f - < "$f" >/dev/null || fail "migration $f"
@@ -123,6 +134,9 @@ print("\n".join(bad))
 [ -z "$UNPINNED" ] || fail "unpinned external images in resolved compose config: $UNPINNED"
 # U-41: strongest TLS 1.3 posture, proven by live negotiation, not config grep.
 ONION_HOST=$(grep -E '^ONION_HOST=' .env | cut -d= -f2 | tr -d '"' | tr -d "'")
+# U-64: an empty ONION_HOST turns the SAN check below into `grep -q "DNS:"`,
+# which passes for ANY certificate. Fail loudly instead of proving nothing.
+[ -n "$ONION_HOST" ] || fail "ONION_HOST is unset in .env — the SAN assertion would be vacuous"
 NEG=$(curl -kv "https://$BIND_IP:8443/health" 2>&1 | grep -o 'TLSv1.3 / [A-Z0-9_]* / [A-Za-z0-9]*' | head -1)
 echo "negotiated: $NEG"
 echo "$NEG" | grep -q 'TLS_AES_256_GCM_SHA384 / secp384r1' || fail "TLS negotiation not AES-256-GCM/P-384: $NEG"
