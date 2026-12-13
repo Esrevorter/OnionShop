@@ -1,6 +1,9 @@
 # OnionShop app image. Production readiness and base-image pinning are tracked
 # separately; verify all external image digests before deployment.
-FROM golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 AS build
+# U-68: builder Go must stay on the same minor as the CI vuln job — govulncheck
+# has to analyse the toolchain that builds the SHIPPED binary. smoke asserts parity.
+# All 18 stdlib advisories were fixed only in go1.26.9-12; none in 1.25.x.
+FROM golang:1.26-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 ENV GOPROXY=https://goproxy.io,direct

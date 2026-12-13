@@ -91,12 +91,15 @@ jobs:
   # to a current Go release as part of the pending Dockerfile polish.
   vuln:
     runs-on: ubuntu-latest
+    # U-68: scans the SAME Go minor as the Dockerfile builder (smoke asserts parity),
+    # so a green scan describes the artifact we actually ship. Still informational for
+    # one run: flips to blocking once a clean 1.26 scan is observed in CI.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25.x"
+          go-version: "1.26.x"
       - name: govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest

@@ -303,4 +303,12 @@ NEWEST=$(ls db/migrations/*.up.sql | sed 's#.*/##' | cut -c1-4 | sort -n | tail 
 LEDGER=$(C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -tAc "SELECT COALESCE(max(version),0) FROM schema_migrations" | tr -d '[:space:]')
 [ "$((10#$LEDGER))" = "$((10#$NEWEST))" ] || fail "schema_migrations max=$LEDGER but newest migration is $NEWEST (ledger drift)"
 echo "smoke: schema ledger at head ($LEDGER)"
+# U-68: the vulnerability scanner must analyse the toolchain that BUILDS the
+# shipped binary. Scanning a newer Go than the builder would report green over
+# a still-vulnerable artifact, so the two minors are pinned to each other.
+BUILDER_MINOR=$(grep -m1 '^FROM golang:' Dockerfile | sed -E 's/^FROM golang:([0-9]+\.[0-9]+).*/\1/')
+VULN_MINOR=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go-version:' | sed -E 's/.*"([0-9]+\.[0-9]+)\.x".*/\1/')
+[ -n "$BUILDER_MINOR" ] && [ -n "$VULN_MINOR" ] || fail "cannot read builder/vuln Go minors"
+[ "$BUILDER_MINOR" = "$VULN_MINOR" ] || fail "vuln job scans Go $VULN_MINOR but the image builds with Go $BUILDER_MINOR"
+echo "smoke: vuln scan toolchain matches builder (Go $BUILDER_MINOR)"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
