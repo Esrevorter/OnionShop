@@ -340,4 +340,11 @@ echo "smoke: go job toolchain assertion accepts its pin ($ASSERT_GO)"
 VULN_COE=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'continue-on-error:' | sed -E 's/.*continue-on-error: *([a-z]+).*/\1/')
 [ "$VULN_COE" != "true" ] || fail "vuln job is informational (continue-on-error: true) — advisories cannot fail CI"
 echo "smoke: vuln scan is blocking"
+# U-75: the scanner itself must not float. @latest drifts between runs, so a
+# green scan would not be reproducible and a red one could not be bisected.
+# The vulnerability DB stays live; only the TOOL is pinned.
+VULN_TOOL=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go install golang.org/x/vuln/cmd/govulncheck@' | sed -E 's/.*govulncheck@([^ "]+).*/\1/')
+[ -n "$VULN_TOOL" ] || fail "cannot read the govulncheck install pin"
+echo "$VULN_TOOL" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail "govulncheck is not pinned to an exact version (got $VULN_TOOL) — a floating scanner is not reproducible"
+echo "smoke: govulncheck pinned to $VULN_TOOL"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
