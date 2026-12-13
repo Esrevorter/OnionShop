@@ -52,8 +52,14 @@ for _ in $(seq 1 60); do
 done
 [ "$pg_ready" = "1" ] || fail "postgres never became ready"
 if [ "$(C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -tAc "SELECT to_regclass('public.users')")" = "" ]; then
+  # U-67: record what we apply, exactly as install.sh does. Without this a
+  # CI-built database has an EMPTY ledger and install.sh would re-run every
+  # migration against it.
+  C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -c "CREATE TABLE IF NOT EXISTS schema_migrations (version bigint PRIMARY KEY, dirty boolean NOT NULL DEFAULT false, applied_at timestamptz NOT NULL DEFAULT now())" >/dev/null || fail "ledger table"
   for f in $(ls db/migrations/*.up.sql | sort); do
     C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -v ON_ERROR_STOP=1 -f - < "$f" >/dev/null || fail "migration $f"
+    V=$((10#$(basename "$f" | cut -d_ -f1)))
+    C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -c "INSERT INTO schema_migrations(version) VALUES ($V) ON CONFLICT DO NOTHING" >/dev/null || fail "ledger record $f"
   done
 fi
 [ -f nginx/ssl/onion.crt ] || bash scripts/gen-certs.sh "$(printf 'a%.0s' $(seq 1 56)).onion" >/dev/null
@@ -290,4 +296,11 @@ fi
 C exec -T postgres psql -U "$RU" -d "$RN" -c "DROP DATABASE IF EXISTS $REPLAY_DB" >/dev/null || true
 [ "$replay_ok" = "1" ] || fail "migration chain does not replay from scratch"
 echo "smoke: migration chain replays from scratch (U-61)"
+# U-67: the ledger must reach the newest file. It had silently stopped at 31
+# while files ran to 41, so install.sh would re-run ten migrations. Objects
+# were verified present before backfilling; this guard stops recurrence.
+NEWEST=$(ls db/migrations/*.up.sql | sed 's#.*/##' | cut -c1-4 | sort -n | tail -1)
+LEDGER=$(C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -tAc "SELECT COALESCE(max(version),0) FROM schema_migrations" | tr -d '[:space:]')
+[ "$((10#$LEDGER))" = "$((10#$NEWEST))" ] || fail "schema_migrations max=$LEDGER but newest migration is $NEWEST (ledger drift)"
+echo "smoke: schema ledger at head ($LEDGER)"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"
