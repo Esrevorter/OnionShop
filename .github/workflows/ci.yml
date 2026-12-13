@@ -135,7 +135,7 @@ jobs:
           sudo chgrp 101 nginx/ssl nginx/ssl/onion.crt nginx/ssl/onion.key
           sudo chmod 0750 nginx/ssl
           sudo chmod 0640 nginx/ssl/onion.key
-      - name: Smoke gate (single source: scripts/smoke.sh)
+      - name: "Smoke gate (single source: scripts/smoke.sh)"
         run: bash scripts/smoke.sh
       - name: Stack logs on failure
         if: failure()
