@@ -67,7 +67,7 @@ services:
     <<: *default-hardening
     user: "1000:101"
     environment:
-      - XMR_WALLET_NAME=escrow2
+      - XMR_WALLET_NAME=${XMR_WALLET_NAME:-escrow2}
       - ONIONSHOP_UNIX=/run/onionshop/app.sock
       - DATABASE_URL=postgres://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?sslmode=disable
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379

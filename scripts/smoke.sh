@@ -440,6 +440,16 @@ if [ -f vet/roles.json ] || [ "${ONIONSHOP_REQUIRE_LIVE_VET:-}" = "1" ]; then
   done
   echo "smoke: WARNING TestCheckXMRAddressAgainstDaemon did NOT run in this environment — uncovered, NOT protected by the freshness gate"
   echo "smoke: live-gate freshness enforced (limit ${LIVE_MAX_H}h)"
+# U-100: .env must be the single source of truth. A literal XMR_WALLET_NAME in
+# compose silently overrode .env, so the operator-visible config and the deployed
+# wallet disagreed — a trap that already misled a rehearsal probe into measuring
+# the wrong wallet. Interpolation only, and .env must carry exactly one value.
+WN_LINE=$( { grep -- "- XMR_WALLET_NAME=" docker-compose.yml | sed -n 1p; } || true )
+[ -n "$WN_LINE" ] || fail "cannot read the app wallet-name env line"
+case "$WN_LINE" in *'${XMR_WALLET_NAME'*) ;; *) fail "XMR_WALLET_NAME is hardcoded in compose — .env is not authoritative" ;; esac
+WN_N=$( { grep -c "^XMR_WALLET_NAME=" .env || true; } | sed -n 1p )
+[ "$WN_N" = "1" ] || fail ".env carries $WN_N XMR_WALLET_NAME lines (want exactly 1)"
+echo "smoke: wallet name comes from .env (single source)"
 else
   echo "smoke: SKIP live-gate freshness — no vet fixture here; CI cannot run these tests (dev gate enforces)"
 fi
