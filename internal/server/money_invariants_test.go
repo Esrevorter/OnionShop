@@ -9,6 +9,7 @@ import (
 // The daemon is the authority on address validity and network. A mainnet address
 // must be reported as mainnet so the request can be refused on a testnet stack.
 func TestCheckXMRAddressAgainstDaemon(t *testing.T) {
+	recordLiveGate(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	want, err := DaemonNettype(ctx)

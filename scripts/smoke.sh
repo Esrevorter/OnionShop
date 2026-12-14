@@ -408,4 +408,39 @@ case "$RB" in *"~fx:rates"*) ;; *) fail "fxfeed ACL is not confined to fx:rates"
 BROAD=$( { printf '%s\n' "$RB" | grep -E '\+@all|\+@connection|\+client([^|]|$)' || true; } | sed -n 1p )
 [ -z "$BROAD" ] || fail "fxfeed ACL grants a category or the whole client command: $BROAD"
 echo "smoke: fx-feed confined to fx:rates (no session access)"
+# U-95: the live-only tests must not skip silently. A silent skip lets a
+# regression ship with nobody noticing the test never ran. The dev gate
+# records a marker on PASS only (never skip/fail); require it to be fresh.
+# CI has no vet fixture, so it announces an explicit SKIP rather than
+# pretending to enforce. No early-exit readers in pipelines (U-85).
+LIVE_DIR="${ONIONSHOP_LIVE_GATE_DIR:-$HOME/.gotmp/livegate}"
+LIVE_MAX_H="${ONIONSHOP_LIVE_GATE_MAX_AGE_H:-24}"
+# Drift guard runs in CI too: every recorder call site must be either
+# enforced or explicitly announced below, so a NEW live test cannot be
+# added with a recorder and silently escape the gate.
+REC_N=$( { grep -ho 'recordLiveGate(t)' internal/server/*_test.go | wc -l; } || true )
+[ "$REC_N" = "2" ] || fail "live-gate recorder call sites = $REC_N but this guard covers 2 — a new live test is uncovered"
+if [ -f vet/roles.json ] || [ "${ONIONSHOP_REQUIRE_LIVE_VET:-}" = "1" ]; then
+  LIVE_NOW=$(date -u +%s)
+  for LT in TestPGPSecondFactorEnforced; do
+    LF="$LIVE_DIR/$LT.marker"
+    [ -f "$LF" ] || fail "$LT has no live-gate marker — it has not passed on this host (run the dev gate)"
+    LR=$( { sed -n 's/^result=//p' "$LF" | sed -n 1p; } || true )
+    LE=$( { sed -n 's/^epoch=//p' "$LF" | sed -n 1p; } || true )
+    LS=$( { sed -n 's/^sha=//p' "$LF" | sed -n 1p; } || true )
+    [ "$LR" = "pass" ] || fail "$LT marker result=$LR (want pass)"
+    case "$LE" in ''|*[!0-9]*) fail "$LT marker has no numeric epoch" ;; esac
+    [ "$LE" -le "$LIVE_NOW" ] || fail "$LT marker is in the future (clock skew)"
+    LA=$(( LIVE_NOW - LE ))
+    [ "$LA" -le $(( LIVE_MAX_H * 3600 )) ] || fail "$LT last passed $(( LA / 3600 ))h ago (limit ${LIVE_MAX_H}h) — re-run the dev gate"
+    if git merge-base --is-ancestor "$LS" HEAD 2>/dev/null; then :; else
+      echo "smoke: NOTE $LT marker sha $LS is not an ancestor of HEAD"
+    fi
+    echo "smoke: $LT passed $(( LA / 60 ))m ago at $(printf %.12s "$LS")"
+  done
+  echo "smoke: WARNING TestCheckXMRAddressAgainstDaemon did NOT run in this environment — uncovered, NOT protected by the freshness gate"
+  echo "smoke: live-gate freshness enforced (limit ${LIVE_MAX_H}h)"
+else
+  echo "smoke: SKIP live-gate freshness — no vet fixture here; CI cannot run these tests (dev gate enforces)"
+fi
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"

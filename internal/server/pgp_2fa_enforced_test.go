@@ -12,6 +12,7 @@ import (
 // asserts both directions through the real harness: a full login MUST report that it
 // solved a PGP challenge, and a password-only attempt MUST NOT authenticate.
 func TestPGPSecondFactorEnforced(t *testing.T) {
+	recordLiveGate(t)
 	if _, err := os.Stat("../../vet/roles.json"); err != nil {
 		if os.Getenv("ONIONSHOP_REQUIRE_LIVE_VET") == "1" {
 			t.Fatalf("%s: live vet fixture vet/roles.json is required but missing: %v", t.Name(), err)
