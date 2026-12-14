@@ -3,6 +3,7 @@
 # readiness truth, and failure behaviour (redis down => 503; postgres down =>
 # app refuses to run). Single source of truth; CI calls this script.
 set -euo pipefail
+# U-85: no early-exit readers in pipelines — see the extraction sites below.
 
 # U-76: evidence must survive a caller that pipes us through tail. U-73 lost a
 # real failure that way: `smoke.sh | tail -6` kept only fail()'s nginx dump and
@@ -21,15 +22,18 @@ _smoke_report() {
   [ "${BASHPID:-$$}" = "$SMOKE_MAIN_PID" ] || return 0
   local reason="" i
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    reason=$(grep -h 'SMOKE FAIL' "$SMOKE_LOG" 2>/dev/null | tail -1)
+    reason=$( { grep -h 'SMOKE FAIL' "$SMOKE_LOG" 2>/dev/null || true; } | tail -1 )
     [ -n "$reason" ] && break
     sleep 0.2
   done
+  local line
   if [ -n "$reason" ]; then
-    echo "$reason [rc=$rc] full log: $SMOKE_LOG"
+    line="$reason [rc=$rc] full log: $SMOKE_LOG"
   else
-    echo "SMOKE FAIL (reason not captured) [rc=$rc] full log: $SMOKE_LOG"
+    line="SMOKE FAIL (reason not captured) [rc=$rc] full log: $SMOKE_LOG"
   fi
+  printf '%s\n' "$line" >> "$SMOKE_LOG"
+  printf '%s\n' "$line"
   return 0
 }
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -148,9 +152,13 @@ C restart app >/dev/null
 refusal_seen=0
 for _ in $(seq 1 30); do
   hz=$(health /health || true)
-  if [ "$hz" != "200" ] && C logs --tail=50 app 2>&1 | grep -q "refusing to start without a database"; then
-    refusal_seen=1
-    break
+  # U-85: no early-exit readers. `C logs | grep -q` let grep close the pipe, so
+  # docker logs took SIGPIPE and pipefail turned a MATCH into a false negative.
+  _logs=$(C logs --tail=50 app 2>&1 || true)
+  if [ "$hz" != "200" ]; then
+    case "$_logs" in
+      *"refusing to start without a database"*) refusal_seen=1; break ;;
+    esac
   fi
   sleep 2
 done
@@ -347,7 +355,7 @@ echo "smoke: schema ledger at head ($LEDGER)"
 # five advisories the shipped binary had already fixed. The vuln job must pin an
 # EXACT patch, and it must equal the Go version actually embedded in the shipped
 # binary — read from the artifact, not inferred from an image tag.
-VULN_PIN=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go-version:' | sed -E 's/.*go-version: *"([^"]+)".*/\1/')
+VULN_PIN=$( { sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep 'go-version:' | sed -E 's/.*go-version: *"([^"]+)".*/\1/' | sed -n 1p; } || true )
 [ -n "$VULN_PIN" ] || fail "cannot read the vuln job's go-version"
 case "$VULN_PIN" in
   *.x) fail "vuln job uses floating go-version $VULN_PIN — setup-go may resolve an older patch than the builder" ;;
@@ -359,7 +367,7 @@ echo "smoke: vuln scan toolchain equals shipped binary ($SHIPPED_GO)"
 # U-71: the go job must analyse the same stdlib it ships. It was pinned to 1.25
 # because golangci-lint v1.64.8 could not parse Go 1.26 export data, so tests ran
 # against a different stdlib than the artifact. All three must now agree.
-GO_PIN=$(sed -n '/^  go:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go-version:' | sed -E 's/.*go-version: *"([^"]+)".*/\1/')
+GO_PIN=$( { sed -n '/^  go:/,/^  [a-z]/p' .github/workflows/ci.yml | grep 'go-version:' | sed -E 's/.*go-version: *"([^"]+)".*/\1/' | sed -n 1p; } || true )
 [ -n "$GO_PIN" ] || fail "cannot read the go job's go-version"
 case "$GO_PIN" in *.x) fail "go job uses floating go-version $GO_PIN" ;; esac
 [ "$GO_PIN" = "$VULN_PIN" ] || fail "go job pins go$GO_PIN but vuln job pins go$VULN_PIN"
@@ -369,20 +377,20 @@ echo "smoke: go job, vuln job and shipped binary all on $SHIPPED_GO"
 # and then appending the full semver, yielding the pattern go1\.1\.26\.12, which
 # matched nothing — CI rejected its own correctly installed toolchain and SKIPPED
 # the test step. Parity of the pins alone did not catch it, so compare the literal.
-ASSERT_GO=$(sed -n '/^  go:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go env GOVERSION' | sed -E 's/.*!= *"(go[^"]+)".*/\1/')
+ASSERT_GO=$( { sed -n '/^  go:/,/^  [a-z]/p' .github/workflows/ci.yml | grep 'go env GOVERSION' | sed -E 's/.*!= *"(go[^"]+)".*/\1/' | sed -n 1p; } || true )
 [ -n "$ASSERT_GO" ] || fail "cannot read the go job toolchain assertion (expected an exact GOVERSION comparison)"
 [ "$ASSERT_GO" = "go$GO_PIN" ] || fail "go job asserts $ASSERT_GO but pins go$GO_PIN — the assertion would reject its own toolchain"
 echo "smoke: go job toolchain assertion accepts its pin ($ASSERT_GO)"
 # U-70: an advisory must be able to fail CI. Under continue-on-error the RUN
 # still reported success while the govulncheck STEP failed, which is how a
 # red scan hid behind a green tick. Keep the job blocking.
-VULN_COE=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'continue-on-error:' | sed -E 's/.*continue-on-error: *([a-z]+).*/\1/')
+VULN_COE=$( { sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep 'continue-on-error:' | sed -E 's/.*continue-on-error: *([a-z]+).*/\1/' | sed -n 1p; } || true )
 [ "$VULN_COE" != "true" ] || fail "vuln job is informational (continue-on-error: true) — advisories cannot fail CI"
 echo "smoke: vuln scan is blocking"
 # U-75: the scanner itself must not float. @latest drifts between runs, so a
 # green scan would not be reproducible and a red one could not be bisected.
 # The vulnerability DB stays live; only the TOOL is pinned.
-VULN_TOOL=$(sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -m1 'go install golang.org/x/vuln/cmd/govulncheck@' | sed -E 's/.*govulncheck@([^ "]+).*/\1/')
+VULN_TOOL=$( { sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep 'go install golang.org/x/vuln/cmd/govulncheck@' | sed -E 's/.*govulncheck@([^ "]+).*/\1/' | sed -n 1p; } || true )
 [ -n "$VULN_TOOL" ] || fail "cannot read the govulncheck install pin"
 echo "$VULN_TOOL" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail "govulncheck is not pinned to an exact version (got $VULN_TOOL) — a floating scanner is not reproducible"
 echo "smoke: govulncheck pinned to $VULN_TOOL"
