@@ -183,5 +183,25 @@ func walletPost(ctx context.Context, method string, params any, out any) error {
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("wallet rpc: status %d", res.StatusCode)
 	}
-	return json.NewDecoder(res.Body).Decode(out)
+	// U-97: monero-wallet-rpc answers HTTP 200 with a JSON-RPC error object.
+	// Decoding that straight into out left every field at its zero value, so a
+	// closed wallet looked like a measured balance of 0 and fired a false
+	// critical solvency alert. An unreadable answer is UNKNOWN, never zero.
+	var raw json.RawMessage
+	if err := json.NewDecoder(res.Body).Decode(&raw); err != nil {
+		return err
+	}
+	var rpcErr struct {
+		Error *struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &rpcErr); err != nil {
+		return err
+	}
+	if rpcErr.Error != nil {
+		return fmt.Errorf("%s: %s (code %d)", method, rpcErr.Error.Message, rpcErr.Error.Code)
+	}
+	return json.Unmarshal(raw, out)
 }
