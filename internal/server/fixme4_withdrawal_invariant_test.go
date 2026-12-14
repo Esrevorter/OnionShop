@@ -44,7 +44,7 @@ func TestFixme4U33WithdrawalLegsInvariant(t *testing.T) {
 	}
 	SetAlertPool(p)
 	defer SetAlertPool(nil)
-	checkMoneyInvariants(ctx, p)
+	checkMoneyInvariants(ctx, p, nil)
 	var alerts int
 	if err := p.QueryRow(ctx, `SELECT count(*) FROM operator_alerts WHERE severity='critical' AND message LIKE '%no ledger legs%'`).Scan(&alerts); err != nil || alerts < 1 {
 		t.Fatalf("U-33: invariant did not raise critical alert: %d %v", alerts, err)

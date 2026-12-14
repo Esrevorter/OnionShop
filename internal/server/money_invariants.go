@@ -97,7 +97,7 @@ func DaemonNettype(ctx context.Context) (string, error) {
 // StartIntegrityMonitor runs the money invariants on a slow ticker.
 var onceStartIntegrityMonitor sync.Once
 
-func StartIntegrityMonitor(ctx context.Context, pool *pgxpool.Pool) {
+func StartIntegrityMonitor(ctx context.Context, pool *pgxpool.Pool, unlocked func(context.Context) (int64, error)) {
 	onceStartIntegrityMonitor.Do(func() {
 		if pool == nil {
 			return
@@ -110,7 +110,7 @@ func StartIntegrityMonitor(ctx context.Context, pool *pgxpool.Pool) {
 				case <-ctx.Done():
 					return
 				case <-t.C:
-					checkMoneyInvariants(ctx, pool)
+					checkMoneyInvariants(ctx, pool, unlocked)
 				}
 			}
 		}()
@@ -131,7 +131,7 @@ func UnledgeredPaidWithdrawals(ctx context.Context, pool *pgxpool.Pool) (int, er
 	return n, err
 }
 
-func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
+func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool, unlocked func(context.Context) (int64, error)) {
 	if unledgered, err := UnledgeredPaidWithdrawals(ctx, pool); err != nil {
 		log.Printf("server: money invariant query failed: %v", sanitizedErr(err))
 	} else if unledgered > 0 {
@@ -144,19 +144,42 @@ func checkMoneyInvariants(ctx context.Context, pool *pgxpool.Pool) {
 		WHERE a.name LIKE 'vendor\_%'`).Scan(&owed); err != nil {
 		return
 	}
-	var bal struct {
-		Result struct {
-			UnlockedBalance int64 `json:"unlocked_balance"`
-		} `json:"result"`
+	var bal int64
+	var berr error
+	// U-98: read through the provider's self-healing GetBalance instead of a bare
+	// walletPost, so a closed wallet is opened and retried rather than leaving
+	// solvency permanently unverified. An unreadable balance is UNKNOWN, never a
+	// measured zero (U-97); surface it once, deduped while unacked.
+	if unlocked == nil {
+		berr = fmt.Errorf("no wallet balance source wired")
+	} else {
+		bal, berr = unlocked(ctx)
 	}
-	if err := walletPost(ctx, "get_balance", map[string]any{"account_index": 0}, &bal); err != nil {
-		log.Printf("money invariant: wallet balance unavailable (outcome unknown): %v", err)
-		return
-	}
-	if owed > bal.Result.UnlockedBalance {
+	switch solvencyOutcome(owed, bal, berr) {
+	case "unverified":
+		alertOnce("high", "money", "solvency-unverified",
+			"solvency UNVERIFIED: vendor obligations %d, hot-wallet balance unreadable (%v)", owed, sanitizedErr(berr))
+	case "shortfall":
 		alertf("critical", "money", "vendor obligations %d exceed hot-wallet unlocked %d (shortfall %d)",
-			owed, bal.Result.UnlockedBalance, owed-bal.Result.UnlockedBalance)
+			owed, bal, owed-bal)
 	}
+}
+
+// solvencyOutcome classifies the check with no I/O so all three outcomes are
+// exhaustively testable: nothing owed, balance unknown, genuine shortfall.
+// "unverified" and "shortfall" are deliberately distinct — conflating them is
+// what produced five days of false critical alerts.
+func solvencyOutcome(owed, bal int64, err error) string {
+	if owed <= 0 {
+		return "ok"
+	}
+	if err != nil {
+		return "unverified"
+	}
+	if owed > bal {
+		return "shortfall"
+	}
+	return "ok"
 }
 
 // walletPost calls the escrow wallet RPC using the same URL the provider uses.
