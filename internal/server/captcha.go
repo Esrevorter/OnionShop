@@ -355,7 +355,14 @@ func sanitizedErr(err error) error {
 	// error to one string blinded operators (a SQL error was logged as a redis failure).
 	m := err.Error()
 	m = regexp.MustCompile(`://[^/@\s]*@`).ReplaceAllString(m, "://[redacted]@")
-	for _, k := range []string{"DB_PASSWORD", "XMR_WALLET_RPC_PASSWORD", "SESSION_HASH_KEY"} {
+	// U-81: the wallet FILE password, the redis password and the operator
+	// identities were previously unredacted. Identities cannot be rotated, so a
+	// single logged error would deanonymize the operator permanently.
+	for _, k := range []string{
+		"DB_PASSWORD", "XMR_WALLET_RPC_PASSWORD", "SESSION_HASH_KEY",
+		"XMR_WALLET_PASSWORD", "REDIS_PASSWORD",
+		"OWNER", "THEBACKUPOWNER", "PANIC_SENTENCE",
+	} {
 		if v := os.Getenv(k); v != "" {
 			m = strings.ReplaceAll(m, v, "[redacted]")
 		}
