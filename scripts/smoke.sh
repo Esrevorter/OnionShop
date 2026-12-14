@@ -111,8 +111,18 @@ U=$(hdrs /uploads/absent.png)
 echo "$U" | grep -qi "Content-Security-Policy: default-src 'none'" || fail "uploads CSP missing"
 C stop redis >/dev/null
 sleep 3
-[ "$(health /health)" = "503" ] || fail "redis down did not flip readiness"
-hdrs /health | grep -qi '^X-Health-Redis: down' || fail "redis component not down"
+# U-77: ONE request, one consistent snapshot: the status code and the component
+# header are read from the SAME response, and both failure messages now carry the
+# OBSERVED values. The old probe made two requests and said only "redis component
+# not down", which is useless for diagnosing a transient: header=ok, header=absent
+# and a non-503 status are three different mechanisms. sleep 3 stays — U-76
+# measured the flip at 0.29-0.32s against that 3s budget, so it is not a race.
+_rh=$(mktemp)
+_rc=$(curl -ks -o /dev/null -D "$_rh" -w '%{http_code}' "https://$BIND_IP:8443/health")
+_rs=$(grep -i '^X-Health-Redis:' "$_rh" | tr -d '\r' | awk '{print $2}' | tr 'A-Z' 'a-z')
+rm -f "$_rh"
+[ "$_rc" = "503" ] || fail "redis down did not flip readiness (status=$_rc)"
+[ "$_rs" = "down" ] || fail "redis component not down (header=${_rs:-absent})"
 C start redis >/dev/null
 wait_app || fail "app did not recover after redis return"
 wait_health || fail "readiness did not recover"
