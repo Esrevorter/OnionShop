@@ -3,6 +3,35 @@
 # readiness truth, and failure behaviour (redis down => 503; postgres down =>
 # app refuses to run). Single source of truth; CI calls this script.
 set -euo pipefail
+
+# U-76: evidence must survive a caller that pipes us through tail. U-73 lost a
+# real failure that way: `smoke.sh | tail -6` kept only fail()'s nginx dump and
+# discarded the SMOKE FAIL line, so the cause was unrecoverable. Capture the whole
+# run to a durable log and make the LAST line carry the reason, so even
+# `smoke.sh | tail -1` still yields the diagnosis and the log path.
+SMOKE_LOG_DIR="${SMOKE_LOG_DIR:-$HOME/.gotmp}"
+mkdir -p "$SMOKE_LOG_DIR" 2>/dev/null || SMOKE_LOG_DIR="$(mktemp -d)"
+SMOKE_LOG="$SMOKE_LOG_DIR/smoke-$(date -u +%Y%m%dT%H%M%SZ).log"
+: > "$SMOKE_LOG"
+SMOKE_MAIN_PID="${BASHPID:-$$}"
+exec > >(tee -a "$SMOKE_LOG") 2>&1
+_smoke_report() {
+  local rc="${1:-0}"
+  [ "$rc" = 0 ] && return 0
+  [ "${BASHPID:-$$}" = "$SMOKE_MAIN_PID" ] || return 0
+  local reason="" i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    reason=$(grep -h 'SMOKE FAIL' "$SMOKE_LOG" 2>/dev/null | tail -1)
+    [ -n "$reason" ] && break
+    sleep 0.2
+  done
+  if [ -n "$reason" ]; then
+    echo "$reason [rc=$rc] full log: $SMOKE_LOG"
+  else
+    echo "SMOKE FAIL (reason not captured) [rc=$rc] full log: $SMOKE_LOG"
+  fi
+  return 0
+}
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 C() { docker compose "$@"; }
 # Probe the IP nginx actually publishes on: dev binds the Whonix interface,
@@ -39,7 +68,7 @@ nginx_fresh() {
   done
   return 1
 }
-trap 'C start postgres redis >/dev/null 2>&1 || true' EXIT
+trap '_smoke_rc=$?; C start postgres redis >/dev/null 2>&1 || true; _smoke_report "$_smoke_rc"' EXIT
 # U-64: bring postgres up before probing it. On a fresh CI runner nothing is
 # running, so `compose exec` failed ("service postgres is not running") and the
 # gate died at migration 0001. Only postgres starts here: the app must not boot
