@@ -394,4 +394,18 @@ VULN_TOOL=$( { sed -n '/^  vuln:/,/^  [a-z]/p' .github/workflows/ci.yml | grep '
 [ -n "$VULN_TOOL" ] || fail "cannot read the govulncheck install pin"
 echo "$VULN_TOOL" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail "govulncheck is not pinned to an exact version (got $VULN_TOOL) — a floating scanner is not reproducible"
 echo "smoke: govulncheck pinned to $VULN_TOOL"
+# U-89: the external-input parser must not hold app's Redis identity. Sessions
+# live in Redis (sess:*), so a default-user credential in fx-feed turns a parser
+# bug into admin-session forgery. Categories are banned too: +@connection carries
+# client|list and client|kill. Token-based so it holds for scalar OR list commands.
+FX_URL=$( { sed -n '/^  fx-feed:/,/^  [a-z]/p' docker-compose.yml | grep "REDIS_URL=" | sed -n 1p; } || true )
+[ -n "$FX_URL" ] || fail "cannot read fx-feed REDIS_URL"
+case "$FX_URL" in *redis://fxfeed:*) ;; *) fail "fx-feed uses the default Redis user — it can read/write session keys" ;; esac
+RB=$( { sed -n '/^  redis:/,/^  [a-z]/p' docker-compose.yml; } || true )
+case "$RB" in *"--user"*) ;; *) fail "redis declares no ACL user — confinement would vanish on restart" ;; esac
+case "$RB" in *fxfeed*) ;; *) fail "redis declares no fxfeed user" ;; esac
+case "$RB" in *"~fx:rates"*) ;; *) fail "fxfeed ACL is not confined to fx:rates" ;; esac
+BROAD=$( { printf '%s\n' "$RB" | grep -E '\+@all|\+@connection|\+client([^|]|$)' || true; } | sed -n 1p )
+[ -z "$BROAD" ] || fail "fxfeed ACL grants a category or the whole client command: $BROAD"
+echo "smoke: fx-feed confined to fx:rates (no session access)"
 echo "SMOKE PASS: ingress headers, readiness truth, redis/postgres failure behaviour"

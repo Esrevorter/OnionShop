@@ -138,6 +138,7 @@ jobs:
           DB_PASSWORD=ci-db-password
           DB_NAME=onionshop
           REDIS_PASSWORD=ci-redis-password
+          FX_REDIS_PASSWORD=ci-fx-redis-password
           SESSION_HASH_KEY=ci-session-hash-key-0123456789abcdef
           XMR_MODE=mock
           XMR_WALLET_RPC_PASSWORD=ci-wallet-rpc-password
