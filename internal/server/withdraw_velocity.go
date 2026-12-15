@@ -93,10 +93,9 @@ func (a *App) velocityHoldCheck(ctx context.Context, wid pgtype.UUID) bool {
 		return true
 	}
 	pct, win := velocitySettings(ctx, pool)
-	var spent int64
-	if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals
-		WHERE status='paid' AND updated_at > now() - make_interval(mins => $1::int)`, win).Scan(&spent); err != nil {
-		log.Printf("server: velocity window sum failed: %v", sanitizedErr(err))
+	spent, serr := velocityWindowSpent(ctx, pool, win)
+	if serr != nil {
+		log.Printf("server: velocity window sum failed: %v", sanitizedErr(serr))
 		return true
 	}
 	bal, berr := NewMoneroProvider().GetBalance(ctx)
@@ -205,4 +204,17 @@ func (a *App) handleAdminWithdrawalVelocitySettings(w http.ResponseWriter, r *ht
 			fmt.Sprintf(`{"pct":%s,"window_min":%d}`, strconv.FormatFloat(f, 'f', -1, 64), n))
 	}
 	http.Redirect(w, r, "/admin/withdrawals", http.StatusSeeOther)
+}
+
+// velocityWindowSpent sums payouts CLAIMED PAID inside the window. It keys on
+// reviewed_at, NOT updated_at: ReviewWithdrawal sets reviewed_at=now() but never
+// touches updated_at, and withdrawals has no trigger maintaining it — so updated_at
+// is creation time, and an old request paid today would fall outside the window,
+// undercounting spend and making the gate too permissive. A paid row with NULL
+// reviewed_at has an unknown payout time, so it COUNTS (fail closed).
+func velocityWindowSpent(ctx context.Context, pool *pgxpool.Pool, windowMin int) (int64, error) {
+	var spent int64
+	err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals
+		WHERE status='paid' AND (reviewed_at IS NULL OR reviewed_at > now() - make_interval(mins => $1::int))`, windowMin).Scan(&spent)
+	return spent, err
 }

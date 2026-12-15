@@ -149,3 +149,45 @@ func TestU109VelocityHoldWritesAndAckReleases(t *testing.T) {
 		t.Fatal("U-109: an acknowledged payout is still held — the earlier hold may have been an early return, not the threshold")
 	}
 }
+
+// U-116: the window must measure PAYOUT time. All three fixtures were CREATED five
+// days ago, so a created_at/updated_at-keyed window would count none of them. Only
+// the recently-paid row and the unknown-time row may count.
+func TestU116VelocityWindowKeysOnPayoutTime(t *testing.T) {
+	pool, ctx := moneyPool(t)
+	_, vid, _ := cloneOrder(t, ctx, pool, "shipped")
+	base, err := velocityWindowSpent(ctx, pool, 1440)
+	if err != nil {
+		t.Fatalf("U-116: baseline sum: %v", err)
+	}
+	seed := func(amount int64, reviewed string) string {
+		var id string
+		q := `INSERT INTO withdrawals (vendor_id, amount_piconero, xmr_address, status, created_at, updated_at)
+		      VALUES ($1,$2,'4TEST','paid', now() - interval '5 days', now() - interval '5 days') RETURNING id::text`
+		if reviewed != "" {
+			q = `INSERT INTO withdrawals (vendor_id, amount_piconero, xmr_address, status, created_at, updated_at, reviewed_at)
+			      VALUES ($1,$2,'4TEST','paid', now() - interval '5 days', now() - interval '5 days', ` + reviewed + `) RETURNING id::text`
+		}
+		if err := pool.QueryRow(ctx, q, vid, amount).Scan(&id); err != nil {
+			t.Fatalf("U-116: seed %d: %v", amount, err)
+		}
+		return id
+	}
+	ids := []string{
+		seed(1000, "now()"),                     // paid now -> counts
+		seed(2000, "now() - interval '3 days'"), // paid 3 days ago -> outside 1-day window
+		seed(4000, ""),                          // paid, reviewed_at NULL -> unknown, counts
+	}
+	t.Cleanup(func() {
+		for _, id := range ids {
+			_, _ = pool.Exec(ctx, `DELETE FROM withdrawals WHERE id=$1`, parseUUIDMust(t, id))
+		}
+	})
+	got, err := velocityWindowSpent(ctx, pool, 1440)
+	if err != nil {
+		t.Fatalf("U-116: sum: %v", err)
+	}
+	if delta := got - base; delta != 5000 {
+		t.Fatalf("U-116: window delta = %d, want 5000 (recently-paid 1000 + unknown-time 4000); a creation-time window would give 0", delta)
+	}
+}
