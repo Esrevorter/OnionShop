@@ -21,7 +21,7 @@
     </a>
     <a class="hub-card" href="/admin/withdrawals">
       <span class="hub-card-top"><span class="hub-card-title">Withdrawals</span></span>
-      <span class="hub-card-desc">Approve and audit balance withdrawals; payout legs stay double-entry.</span>
+      <span class="hub-card-desc">Approve and audit balance withdrawals; payout legs stay double-entry.</span>{{if gt .WithdrawalsHeld 0}} <strong class="badge badge-danger">{{.WithdrawalsHeld}} held</strong>{{end}}
       <span class="hub-card-go">Open withdrawals →</span>
     </a>
   </div>

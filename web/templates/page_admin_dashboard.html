@@ -39,6 +39,11 @@
       {{end}}
     </div>
     <div class="stat-card">
+      {{if gt .WithdrawalsHeld 0}}
+      <div class="stat-label">Payouts Held</div>
+      <div class="stat-value">{{.WithdrawalsHeld}}</div>
+      <a href="/admin/withdrawals" class="stat-link">Acknowledge Payouts →</a>
+      {{end}}
       <div class="stat-label">Open Disputes</div>
       <div class="stat-value">{{.DisputeCount}}</div>
       {{if gt .DisputeCount 0}}

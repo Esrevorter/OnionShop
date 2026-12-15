@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,6 +43,8 @@ func (a *App) RegisterWithdrawalRoutes(r chi.Router, store WithdrawalStore) {
 	r.Method(http.MethodPost, "/wallet/withdraw", anyUser(http.HandlerFunc(a.handleWithdrawSubmit)))
 	r.Method(http.MethodGet, "/admin/withdrawals", adminOnly(http.HandlerFunc(a.handleAdminWithdrawals)))
 	r.Method(http.MethodPost, "/admin/withdrawals/{id}/review", adminOnly(http.HandlerFunc(a.handleAdminReviewWithdrawal)))
+	r.Method(http.MethodPost, "/admin/withdrawals/{id}/ack-velocity", adminOnly(http.HandlerFunc(a.handleAdminAckWithdrawalVelocity)))
+	r.Method(http.MethodPost, "/admin/withdrawals/velocity-settings", adminOnly(http.HandlerFunc(a.handleAdminWithdrawalVelocitySettings)))
 }
 
 func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
@@ -130,6 +133,8 @@ func (a *App) handleWithdrawSubmit(w http.ResponseWriter, r *http.Request) {
 }
 
 type AdminWithdrawalView struct {
+	Held       bool
+	Acked      bool
 	IDStr      string
 	VendorName string
 	AmountPico int64
@@ -140,8 +145,11 @@ type AdminWithdrawalView struct {
 
 type AdminWithdrawalsData struct {
 	AuthData
-	Withdrawals []AdminWithdrawalView
-	Error       string
+	HeldCount         int64
+	VelocityPct       string
+	VelocityWindowMin string
+	Withdrawals       []AdminWithdrawalView
+	Error             string
 }
 
 func (a *App) handleAdminWithdrawals(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +161,8 @@ func (a *App) handleAdminWithdrawals(w http.ResponseWriter, r *http.Request) {
 	data := AdminWithdrawalsData{AuthData: a.baseData(r)}
 
 	rows, err := pool.Query(r.Context(), `
-		SELECT w.id, u.username, w.amount_piconero, w.xmr_address, w.status, w.created_at
+		SELECT w.id, u.username, w.amount_piconero, w.xmr_address, w.status, w.created_at,
+			w.velocity_hold_at IS NOT NULL AND w.velocity_acked_at IS NULL, w.velocity_acked_at IS NOT NULL
 		FROM withdrawals w 
 		JOIN vendors v ON v.id = w.vendor_id 
 		JOIN users u ON u.id = v.user_id
@@ -166,12 +175,24 @@ func (a *App) handleAdminWithdrawals(w http.ResponseWriter, r *http.Request) {
 			var wd AdminWithdrawalView
 			var id pgtype.UUID
 			var created time.Time
-			if err := rows.Scan(&id, &wd.VendorName, &wd.AmountPico, &wd.XmrAddress, &wd.Status, &created); err == nil {
+			if err := rows.Scan(&id, &wd.VendorName, &wd.AmountPico, &wd.XmrAddress, &wd.Status, &created, &wd.Held, &wd.Acked); err == nil {
 				wd.IDStr = uuidString(id)
 				wd.CreatedAt = created.Format("2006-01-02 15:04")
 				data.Withdrawals = append(data.Withdrawals, wd)
 			}
 		}
+	}
+	if pool != nil {
+		if err := pool.QueryRow(r.Context(), `SELECT count(*) FROM withdrawals WHERE velocity_hold_at IS NOT NULL AND velocity_acked_at IS NULL`).Scan(&data.HeldCount); err != nil {
+			log.Printf("server: held withdrawal count failed: %v", sanitizedErr(err))
+		}
+		pct, win := velocitySettings(r.Context(), pool)
+		data.VelocityPct = strconv.FormatFloat(pct, 'f', -1, 64)
+		data.VelocityWindowMin = strconv.Itoa(win)
+	}
+	if data.Captcha = a.newChallenge(w, r, "admin"); data.Captcha == nil {
+		writeGenericError(w)
+		return
 	}
 	a.renderAs(w, "admin_withdrawals", http.StatusOK, data)
 }
@@ -193,6 +214,12 @@ func (a *App) handleAdminReviewWithdrawal(w http.ResponseWriter, r *http.Request
 	ws, ok := a.vendor.(WithdrawalStore)
 	if !ok {
 		writeGenericError(w)
+		return
+	}
+	// U-107: velocity hold BEFORE the claim, so a held payout never enters the
+	// claim/revert machinery. Acknowledgement is a separate admin action.
+	if status == "paid" && a.velocityHoldCheck(ctx, wid) {
+		http.Error(w, "payout exceeds the velocity threshold; acknowledge it first", http.StatusConflict)
 		return
 	}
 	// CLAIM FIRST. ReviewWithdrawal is serialised and rejects terminal states, so

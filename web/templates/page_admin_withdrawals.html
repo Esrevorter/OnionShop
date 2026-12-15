@@ -8,6 +8,17 @@
   </div>
 
 
+  {{if gt .HeldCount 0}}<p class="alert alert-warning"><strong>{{.HeldCount}} payout(s) held for acknowledgement.</strong> Review the amount, then acknowledge before paying.</p>{{end}}
+  <form method="post" action="/admin/withdrawals/velocity-settings" class="u-mt-1-5">
+    <input type="hidden" name="csrf_token" value="{{.CsrfToken}}">
+    {{template "honeypot" .}}
+    <label for="vel-pct">Velocity threshold (% of hot wallet)</label>
+    <input id="vel-pct" type="text" name="pct" value="{{.VelocityPct}}" inputmode="decimal" required>
+    <label for="vel-win">Window (minutes)</label>
+    <input id="vel-win" type="text" name="window_min" value="{{.VelocityWindowMin}}" inputmode="numeric" required>
+    <button type="submit" class="button btn-sm">Save velocity threshold</button>
+    <span class="muted">A payout taking the window total past this share is held until an admin acknowledges it. Vendor payouts only.</span>
+  </form>
   <div class="table-container u-mt-1-5">
     <table class="data-table">
       <thead>
@@ -42,6 +53,14 @@
               <button type="submit" class="btn-danger btn-sm">Reject</button>
             </form>
             {{else if eq .Status "approved"}}
+                {{if .Held}}
+                <form method="post" action="/admin/withdrawals/{{.IDStr}}/ack-velocity" class="u-inline">
+                  <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
+                  {{template "honeypot" $}}
+                  <button type="submit" class="btn-danger btn-sm">Acknowledge held payout</button>
+                </form>
+                <span class="muted">Held by the velocity threshold — acknowledging does NOT send; Pay now still broadcasts.</span>
+                {{end}}
             <form method="post" action="/admin/withdrawals/{{.IDStr}}/review" class="u-inline">
               <input type="hidden" name="csrf_token" value="{{$.CsrfToken}}">
               <input type="hidden" name="status" value="paid">

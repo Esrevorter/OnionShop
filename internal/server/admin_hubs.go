@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -19,7 +20,16 @@ func (a *App) registerAdminHubRoutes(r chi.Router) {
 }
 
 func (a *App) handleAdminHubFinance(w http.ResponseWriter, r *http.Request) {
-	a.render(w, "admin_finance", http.StatusOK, a.baseData(r))
+	finData := struct {
+		AuthData
+		WithdrawalsHeld int64
+	}{AuthData: a.baseData(r)}
+	if fp, fok := a.adminPool(); fok {
+		if err := fp.QueryRow(r.Context(), `SELECT count(*) FROM withdrawals WHERE velocity_hold_at IS NOT NULL AND velocity_acked_at IS NULL`).Scan(&finData.WithdrawalsHeld); err != nil {
+			log.Printf("server: finance hub held count failed: %v", sanitizedErr(err))
+		}
+	}
+	a.renderAs(w, "admin_finance", http.StatusOK, finData)
 }
 
 func (a *App) handleAdminHubSecurity(w http.ResponseWriter, r *http.Request) {

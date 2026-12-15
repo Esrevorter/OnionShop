@@ -693,3 +693,7 @@ footer a{color:var(--text-dim)}
    every wrapped row stretches full width — no orphan card, no dead tracks.
    Scoped to the dashboard; other pages keep the base admin-grid. */
 .admin-grid-stats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--s4)}
+
+/* U-109: alert banner for admin withdrawal hold notifications. */
+.alert { padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
+.alert-warning { background: #fff4e0; color: #7a4a00; border: 1px solid #f0c878; }

@@ -27,11 +27,12 @@ func (a *App) adminPool() (*pgxpool.Pool, bool) {
 
 type AdminDashboardData struct {
 	AuthData
-	UserCount      int64
-	VendorCount    int64
-	PendingVendors int64
-	OrderCount     int64
-	DisputeCount   int64
+	WithdrawalsHeld int64
+	UserCount       int64
+	VendorCount     int64
+	PendingVendors  int64
+	OrderCount      int64
+	DisputeCount    int64
 }
 
 type AdminUserData struct {
@@ -80,6 +81,9 @@ func (a *App) handleAdminDashboard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.OrderCount, data.DisputeCount = dashboardCounts(ctx, pool)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM public.withdrawals WHERE velocity_hold_at IS NOT NULL AND velocity_acked_at IS NULL`).Scan(&data.WithdrawalsHeld); err != nil {
+		log.Printf("server: admin held withdrawal count failed: %v", err)
+	}
 
 	a.renderAs(w, "admin_dashboard", http.StatusOK, data)
 }
