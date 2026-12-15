@@ -193,20 +193,26 @@ func TestU122VelocitySettingsBounds(t *testing.T) {
 		return v
 	}
 	pct0, win0 := read("withdraw_velocity_pct"), read("withdraw_velocity_window_min")
+	bud0 := read("withdraw_daily_budget_piconero")
 	t.Cleanup(func() {
-		for k, v := range map[string]string{"withdraw_velocity_pct": pct0, "withdraw_velocity_window_min": win0} {
+		for k, v := range map[string]string{"withdraw_velocity_pct": pct0, "withdraw_velocity_window_min": win0, "withdraw_daily_budget_piconero": bud0} {
 			_, _ = pool.Exec(ctx, `INSERT INTO site_settings (key,value,updated_at) VALUES ($1,$2,now())
 				ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, k, v)
 		}
 	})
 	app, c := u122AdminApp(t, pool, adminUID)
 	path := "/admin/withdrawals/velocity-settings"
+	// U-145: budget_xmr is now a required field. Every post must carry a VALID one,
+	// otherwise these 400s come from the missing budget rather than the pct/window
+	// bounds under test — which would make the assertions vacuous.
 	for _, bad := range []url.Values{
-		{"pct": {"0"}, "window_min": {"1440"}},
-		{"pct": {"101"}, "window_min": {"1440"}},
-		{"pct": {"abc"}, "window_min": {"1440"}},
-		{"pct": {"10"}, "window_min": {"0"}},
-		{"pct": {"10"}, "window_min": {"99999"}},
+		{"pct": {"0"}, "window_min": {"1440"}, "budget_xmr": {"10"}},
+		{"pct": {"101"}, "window_min": {"1440"}, "budget_xmr": {"10"}},
+		{"pct": {"abc"}, "window_min": {"1440"}, "budget_xmr": {"10"}},
+		{"pct": {"10"}, "window_min": {"0"}, "budget_xmr": {"10"}},
+		{"pct": {"10"}, "window_min": {"99999"}, "budget_xmr": {"10"}},
+		{"pct": {"10"}, "window_min": {"1440"}, "budget_xmr": {"0"}},
+		{"pct": {"10"}, "window_min": {"1440"}, "budget_xmr": {"abc"}},
 	} {
 		rec := postAdmin(t, app, c, path, bad)
 		if rec.Code != http.StatusBadRequest {
@@ -219,7 +225,7 @@ func TestU122VelocitySettingsBounds(t *testing.T) {
 			t.Fatalf("U-122: invalid POST changed window %s -> %s", win0, got)
 		}
 	}
-	rec := postAdmin(t, app, c, path, url.Values{"pct": {"25"}, "window_min": {"60"}})
+	rec := postAdmin(t, app, c, path, url.Values{"pct": {"25"}, "window_min": {"60"}, "budget_xmr": {"12.5"}})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("U-122: valid settings http = %d, want 303", rec.Code)
 	}
@@ -228,5 +234,8 @@ func TestU122VelocitySettingsBounds(t *testing.T) {
 	}
 	if got := read("withdraw_velocity_window_min"); got != "60" {
 		t.Fatalf("U-122: window = %q, want 60", got)
+	}
+	if got := read("withdraw_daily_budget_piconero"); got != "12500000000000" {
+		t.Fatalf("U-145: budget = %q, want 12500000000000 (12.5 XMR)", got)
 	}
 }

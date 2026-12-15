@@ -148,6 +148,7 @@ type AdminWithdrawalsData struct {
 	HeldCount         int64
 	VelocityPct       string
 	VelocityWindowMin string
+	BudgetXMR         string
 	Withdrawals       []AdminWithdrawalView
 	Error             string
 }
@@ -189,6 +190,7 @@ func (a *App) handleAdminWithdrawals(w http.ResponseWriter, r *http.Request) {
 		pct, win := velocitySettings(r.Context(), pool)
 		data.VelocityPct = strconv.FormatFloat(pct, 'f', -1, 64)
 		data.VelocityWindowMin = strconv.Itoa(win)
+		data.BudgetXMR = strconv.FormatFloat(float64(budgetPiconero(r.Context(), pool))/1e12, 'f', -1, 64)
 	}
 	if data.Captcha = a.newChallenge(w, r, "admin"); data.Captcha == nil {
 		writeGenericError(w)

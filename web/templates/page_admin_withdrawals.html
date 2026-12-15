@@ -16,6 +16,8 @@
     <input id="vel-pct" type="text" name="pct" value="{{.VelocityPct}}" inputmode="decimal" required>
     <label for="vel-win">Window (minutes)</label>
     <input id="vel-win" type="text" name="window_min" value="{{.VelocityWindowMin}}" inputmode="numeric" required>
+    <label for="vel-budget">Daily loss budget (XMR, all outbound, 24h)</label>
+    <input id="vel-budget" type="text" name="budget_xmr" value="{{.BudgetXMR}}" inputmode="decimal" required>
     <button type="submit" class="button btn-sm">Save velocity threshold</button>
     <span class="muted">A payout taking the window total past this share is held until an admin acknowledges it. Vendor payouts only.</span>
   </form>

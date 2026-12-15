@@ -106,7 +106,7 @@ func (a *App) velocityHoldCheck(ctx context.Context, wid pgtype.UUID) bool {
 		return true
 	}
 	if !velocityHeld(spent, wr.AmountPiconero, bal, pct) {
-		return false
+		return a.budgetHold(ctx, pool, wid, wr.AmountPiconero)
 	}
 	a.velocitySetHold(ctx, pool, wid)
 	alertOnce("high", "money", "withdraw-velocity-hold:"+uuidString(wid),
@@ -183,14 +183,21 @@ func (a *App) handleAdminWithdrawalVelocitySettings(w http.ResponseWriter, r *ht
 		http.Error(w, "window_min must be 1..43200", http.StatusBadRequest)
 		return
 	}
+	bx, berr := strconv.ParseFloat(strings.TrimSpace(r.FormValue("budget_xmr")), 64)
+	if berr != nil || bx <= 0 || bx > 1000000 {
+		http.Error(w, "budget_xmr must be greater than 0 and at most 1000000", http.StatusBadRequest)
+		return
+	}
+	budgetPico := int64(bx*1e12 + 0.5)
 	pool, ok := a.deps.Pool.(*pgxpool.Pool)
 	if !ok {
 		writeGenericError(w)
 		return
 	}
 	for k, v := range map[string]string{
-		"withdraw_velocity_pct":        strconv.FormatFloat(f, 'f', -1, 64),
-		"withdraw_velocity_window_min": strconv.Itoa(n),
+		"withdraw_velocity_pct":          strconv.FormatFloat(f, 'f', -1, 64),
+		"withdraw_velocity_window_min":   strconv.Itoa(n),
+		"withdraw_daily_budget_piconero": strconv.FormatInt(budgetPico, 10),
 	} {
 		if _, serr := pool.Exec(r.Context(), `INSERT INTO site_settings (key, value, updated_at) VALUES ($1,$2,now())
 			ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, k, v); serr != nil {
@@ -217,4 +224,62 @@ func velocityWindowSpent(ctx context.Context, pool *pgxpool.Pool, windowMin int)
 	err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(amount_piconero),0) FROM withdrawals
 		WHERE status='paid' AND (reviewed_at IS NULL OR reviewed_at > now() - make_interval(mins => $1::int))`, windowMin).Scan(&spent)
 	return spent, err
+}
+
+// budgetExceeded is the pure classifier: an absolute ceiling, not a share.
+func budgetExceeded(spent, amount, budget int64) bool {
+	return spent+amount > budget
+}
+
+// budgetPiconero reads the admin-configurable 24h ceiling. A malformed value falls back
+// to the shipped 10 XMR rather than disabling the budget.
+func budgetPiconero(ctx context.Context, pool *pgxpool.Pool) int64 {
+	const def int64 = 10000000000000
+	var v string
+	if err := pool.QueryRow(ctx, `SELECT value FROM site_settings WHERE key='withdraw_daily_budget_piconero'`).Scan(&v); err != nil {
+		return def
+	}
+	n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+	if err != nil || n <= 0 {
+		return def
+	}
+	return n
+}
+
+// outflowSpent sums EVERY recorded outflow in the window. Escrow credits are the
+// ledger's outflow convention: vendor withdrawal paid, refund paid to buyer, overpay
+// wallet outflow, and reconciled payouts. U-137's discharge made refunds visible here;
+// before it, this query would have undercounted by every refund. Residual: legs post
+// AFTER the send, so a broadcast whose ledger write failed is invisible (that case
+// already raises a RECONCILE MANUALLY alert).
+func outflowSpent(ctx context.Context, pool *pgxpool.Pool, windowMin int) (int64, error) {
+	var n int64
+	err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(l.amount_piconero),0)
+		FROM ledger_entries l JOIN accounts a ON a.id=l.account_id
+		WHERE a.name='escrow' AND l.direction='credit'
+		  AND l.created_at > now() - make_interval(mins => $1::int)`, windowMin).Scan(&n)
+	return n, err
+}
+
+// budgetHold holds a payout that would breach the 24h ceiling. An unreadable outflow
+// total HOLDS (unknown is not zero). Distinct alert key from the velocity hold so the
+// operator can tell which rule fired.
+func (a *App) budgetHold(ctx context.Context, pool *pgxpool.Pool, wid pgtype.UUID, amount int64) bool {
+	budget := budgetPiconero(ctx, pool)
+	spent, err := outflowSpent(ctx, pool, 1440)
+	if err != nil {
+		log.Printf("server: budget outflow read failed: %v", sanitizedErr(err))
+		a.velocitySetHold(ctx, pool, wid)
+		alertOnce("high", "money", "withdraw-budget-unverified:"+uuidString(wid),
+			"payout %s HELD: 24h outflow unreadable (%v) — acknowledge after verifying funds", uuidString(wid), sanitizedErr(err))
+		return true
+	}
+	if !budgetExceeded(spent, amount, budget) {
+		return false
+	}
+	a.velocitySetHold(ctx, pool, wid)
+	alertOnce("high", "money", "withdraw-budget-hold:"+uuidString(wid),
+		"payout %s HELD: %d piconero takes 24h outflow to %d, over the daily budget %d — admin acknowledgement required",
+		uuidString(wid), amount, spent+amount, budget)
+	return true
 }
