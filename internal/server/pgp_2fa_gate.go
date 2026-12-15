@@ -1,8 +1,9 @@
 package server
 
-// Privileged-role second-factor gate. DEFINED but deliberately NOT mounted yet:
-// enrolment is live and proven, and the login flip lands in the next pass.
-// Mounting it is a one-line change in the router once login is wired.
+// Privileged-role second-factor gate. MOUNTED and enforced: admin/mod/vendor must
+// have the session's pgp_2fa_ok flag (set by login after a solved challenge) or
+// they are redirected to enrolment. U-125 corrected this header, which still
+// claimed the gate was defined-but-unmounted while it was in fact live.
 
 import (
 	"net/http"
