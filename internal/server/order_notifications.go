@@ -144,6 +144,9 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 		if err := PostEscrowRefund(moneyCtx, pool, orderID, pico); err != nil {
 			return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
 		}
+		if err := PostRefundDischarge(moneyCtx, pool, orderID, pico); err != nil {
+			return fmt.Errorf("refund discharge post failed for order %s: %w", uuidString(orderID), err)
+		}
 		return notifyOrderEvent(moneyCtx, pool, orderID, "refunded", "")
 	}
 	if addr == "" {
@@ -174,6 +177,9 @@ func refundOrder(ctx context.Context, pool *pgxpool.Pool, provider MoneroProvide
 	}
 	if err := PostEscrowRefund(moneyCtx, pool, orderID, pico); err != nil {
 		return fmt.Errorf("refund ledger post failed for order %s: %w", uuidString(orderID), err)
+	}
+	if err := PostRefundDischarge(moneyCtx, pool, orderID, pico); err != nil {
+		return fmt.Errorf("refund discharge post failed for order %s: %w", uuidString(orderID), err)
 	}
 	restoreOrderStock(moneyCtx, pool, orderID)
 	return notifyOrderEvent(moneyCtx, pool, orderID, "refunded", "")

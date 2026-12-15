@@ -235,3 +235,33 @@ func pgtypeUUIDFromIface(v interface{}) pgtype.UUID {
 	}
 	return pgtype.UUID{}
 }
+
+// PostRefundDischarge records that a refund has ACTUALLY left the wallet: the refund
+// liability is settled (debit) and escrow is credited, matching the payout's shape.
+// U-137: this is deliberately NOT inside PostEscrowRefund. adminDisputeResolve calls
+// PostEscrowRefund with NO broadcast at all (no SendTransaction / refund_tx / provider
+// in that function), so discharging there would mark unsent money as paid. Call this
+// only from the three confirmed post-broadcast sites. Keys match the U-133 backfill
+// exactly, so already-discharged orders are a no-op.
+func PostRefundDischarge(ctx context.Context, pool *pgxpool.Pool, orderID pgtype.UUID, piconero int64) error {
+	var escrowID, refundID int
+	if err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE name='escrow'`).Scan(&escrowID); err != nil {
+		return err
+	}
+	if err := pool.QueryRow(ctx, `SELECT id FROM accounts WHERE name='refund'`).Scan(&refundID); err != nil {
+		return err
+	}
+	var txref pgtype.UUID
+	if err := pool.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&txref); err != nil {
+		return err
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO ledger_entries (tx_ref, idempotency_key, account_id, amount_piconero, direction, order_id, memo)
+		VALUES ($1,'refund-paid:'||cast($2 as text)||':debit:refund', $3, $4, 'debit', cast($2 as uuid), 'refund paid to buyer'),
+		       ($1,'refund-paid:'||cast($2 as text)||':credit:escrow', $5, $4, 'credit', cast($2 as uuid), 'refund paid to buyer')
+		ON CONFLICT (idempotency_key) DO NOTHING`,
+		txref, orderID, refundID, piconero, escrowID); err != nil {
+		return fmt.Errorf("server: post refund discharge: %w", err)
+	}
+	return nil
+}

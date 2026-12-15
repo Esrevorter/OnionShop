@@ -29,6 +29,9 @@ func settleRefundBroadcast(ctx context.Context, pool *pgxpool.Pool, orderID pgty
 	if err := PostEscrowRefund(ctx, pool, orderID, pico); err != nil {
 		return err
 	}
+	if err := PostRefundDischarge(ctx, pool, orderID, pico); err != nil {
+		return err
+	}
 	restoreOrderStock(ctx, pool, orderID)
 	if err := notifyOrderEvent(ctx, pool, orderID, "refunded", ""); err != nil {
 		return err

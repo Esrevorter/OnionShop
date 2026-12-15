@@ -85,15 +85,26 @@ func TestFixme4U55ReconcileSettleOnly(t *testing.T) {
 	if err := p.QueryRow(ctx, `SELECT count(*), COALESCE(SUM(amount_piconero) FILTER (WHERE direction='debit'),0), COALESCE(SUM(amount_piconero) FILTER (WHERE direction='credit'),0) FROM ledger_entries WHERE order_id=$1`, id).Scan(&legs, &deb, &cred); err != nil {
 		t.Fatal(err)
 	}
-	if legs != 2 || deb != 4242 || cred != 4242 {
+	// U-137: settle now also DISCHARGES the refund liability, because the wallet
+	// confirmed the outflow. Four balanced legs: escrow->refund set-aside, then
+	// refund debit / escrow credit. The intents are unchanged — transition,
+	// balance, and no duplication on a second settle.
+	if legs != 4 || deb != 8484 || cred != 8484 {
 		t.Fatalf("U-55: legs wrong: n=%d deb=%d cred=%d", legs, deb, cred)
+	}
+	var discharged int
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM ledger_entries WHERE order_id=$1 AND memo='refund paid to buyer'`, id).Scan(&discharged); err != nil {
+		t.Fatal(err)
+	}
+	if discharged != 2 {
+		t.Fatalf("U-137: discharge legs = %d, want 2", discharged)
 	}
 	// Second settle must refuse (latch cleared) and never duplicate legs.
 	if err := settleRefundBroadcast(ctx, p, id, "u55-test-tx-2"); err == nil {
 		t.Fatal("U-55: settle must refuse once the latch is cleared")
 	}
 	_ = p.QueryRow(ctx, `SELECT count(*) FROM ledger_entries WHERE order_id=$1`, id).Scan(&legs)
-	if legs != 2 {
+	if legs != 4 {
 		t.Fatalf("U-55: legs duplicated: %d", legs)
 	}
 }
