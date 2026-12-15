@@ -23,6 +23,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DATABASE_URL: postgres://onionshop:ci-only-not-a-secret@127.0.0.1:5432/money_test?sslmode=disable
+      ONIONSHOP_APP_DSN: postgres://onionshop_run:ci-only-not-a-secret@127.0.0.1:5432/money_test?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       # Single authoritative toolchain for the entire job. Root cause of the
@@ -59,6 +60,8 @@ jobs:
             echo "applying $f"
             psql -h 127.0.0.1 -U onionshop -d money_test -v ON_ERROR_STOP=1 -f "$f" >/dev/null
           done
+          # U-156: 0045 creates onionshop_run but no migration carries a password.
+          psql -h 127.0.0.1 -U onionshop -d money_test -v ON_ERROR_STOP=1 -c "ALTER ROLE onionshop_run WITH PASSWORD 'ci-only-not-a-secret'" >/dev/null
           # An empty schema would let every DB test skip and look green.
           n=$(psql -h 127.0.0.1 -U onionshop -d money_test -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")
           echo "public tables: $n"
@@ -136,6 +139,8 @@ jobs:
           cat > .env <<'ENVEOF'
           DB_USER=onionshop
           DB_PASSWORD=ci-db-password
+          DB_APP_USER=onionshop_run
+          DB_APP_PASSWORD=ci-db-app-password
           DB_NAME=onionshop
           REDIS_PASSWORD=ci-redis-password
           FX_REDIS_PASSWORD=ci-fx-redis-password

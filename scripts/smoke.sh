@@ -95,6 +95,20 @@ if [ "$(C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onions
     C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -c "INSERT INTO schema_migrations(version) VALUES ($V) ON CONFLICT DO NOTHING" >/dev/null || fail "ledger record $f"
   done
 fi
+# U-156: the runtime LOGIN role's password is NEVER in a migration, and install.sh does
+# not run in CI — so set it here or the app cannot authenticate as onionshop_run.
+# smoke does NOT source .env into its environment (it uses ${DB_USER:-onionshop}
+# defaults), so read the file explicitly. SQL goes via STDIN so the credential never
+# lands in the tee'd smoke log. sed -n 1p does not exit early (U-85 SIGPIPE rule).
+DBAU=$( { grep -E '^DB_APP_USER=' .env 2>/dev/null || true; } | sed -n 1p | cut -d= -f2 )
+DBAP=$( { grep -E '^DB_APP_PASSWORD=' .env 2>/dev/null || true; } | sed -n 1p | cut -d= -f2 )
+if [ -n "$DBAU" ] && [ -n "$DBAP" ]; then
+  printf "ALTER ROLE %s WITH PASSWORD '%s';\n" "$DBAU" "$DBAP" \
+    | C exec -T postgres psql -U "${DB_USER:-onionshop}" -d "${DB_NAME:-onionshop}" -v ON_ERROR_STOP=1 -q -f - >/dev/null \
+    || fail "runtime role credential"
+else
+  fail "DB_APP_USER/DB_APP_PASSWORD missing from .env (runtime role cannot authenticate)"
+fi
 [ -f nginx/ssl/onion.crt ] || bash scripts/gen-certs.sh "$(printf 'a%.0s' $(seq 1 56)).onion" >/dev/null
 C up -d postgres redis app nginx
 wait_app || fail "app never became healthy"

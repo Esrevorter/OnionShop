@@ -65,6 +65,8 @@ ensure(){ local n="$1" g="$2"; if grep -q "^${n}=" .env; then log "kept $n"; els
 ensure DB_USER "printf onionshop"
 ensure DB_NAME "printf onionshop"
 ensure DB_PASSWORD gen64
+ensure DB_APP_USER "printf onionshop_run"
+ensure DB_APP_PASSWORD gen64
 ensure REDIS_PASSWORD gen64
 ensure SESSION_HASH_KEY gen64
 ensure HONEYPOT_FIELD "openssl rand -hex 6"
@@ -133,6 +135,16 @@ for f in $(ls db/migrations/*.up.sql | sort); do
   PSQL -q -c "INSERT INTO schema_migrations(version) VALUES ($v) ON CONFLICT DO NOTHING" >/dev/null
 done
 log "schema up to date"
+
+# U-156: the runtime LOGIN role's password is NEVER in a migration. onionshop stays the
+# admin/migration principal; the app authenticates as onionshop_run (NOSUPERUSER), so a
+# stolen runtime credential can no longer SET ROLE back to superuser. SQL goes via stdin
+# so the password never appears in argv or installer output.
+DBAU=$(grep "^DB_APP_USER=" .env | cut -d= -f2)
+DBAP=$(grep "^DB_APP_PASSWORD=" .env | cut -d= -f2)
+[[ -n "$DBAU" && -n "$DBAP" ]] || die "runtime DB credentials missing from .env"
+printf "ALTER ROLE %s WITH PASSWORD '%s';\n" "$DBAU" "$DBAP" | PSQL -q -f - >/dev/null || die "runtime role credential"
+log "runtime role credential set"
 
 log "phase 5 - start stack"
 docker compose up -d
