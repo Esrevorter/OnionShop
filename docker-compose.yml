@@ -242,16 +242,20 @@ services:
       - "--trusted-daemon"
       - "--non-interactive"
     <<: *default-hardening
-    read_only: false
+    user: "1000:1000"
+    read_only: true
     security_opt:
-      - no-new-privileges:false
+      - no-new-privileges:true
     mem_limit: 1000m
     pids_limit: 256
     depends_on:
       - monerod
     networks: [internal_net]
+    # U-103: ringdb + log live in $HOME. A named volume inherits the image
+    # ownership (monero:1000) so uid 1000 can create them under a read-only root.
     tmpfs: [/tmp]
     volumes:
+      - wallet_home:/home/monero
       - /mnt/secure_monero/wallet:/home/monero/wallet_data
     restart: unless-stopped
   # Rehearsal-only payer wallet: proves external payment detection. Profile-gated
@@ -276,15 +280,19 @@ services:
       - "--trusted-daemon"
       - "--non-interactive"
     <<: *default-hardening
-    read_only: false
+    user: "1000:1000"
+    read_only: true
     security_opt:
-      - no-new-privileges:false
+      - no-new-privileges:true
     mem_limit: 1000m
     depends_on:
       - monerod
     networks: [internal_net]
+    # U-103: ringdb + log live in $HOME. A named volume inherits the image
+    # ownership (monero:1000) so uid 1000 can create them under a read-only root.
     tmpfs: [/tmp]
     volumes:
+      - payer_home:/home/monero
       - /mnt/secure_monero/payer:/home/monero/payer
     restart: unless-stopped
 
@@ -330,6 +338,8 @@ services:
     tmpfs: [/tmp]
 
 volumes:
+  wallet_home:
+  payer_home:
   pgdata:
   backup_data:
   appsock:
