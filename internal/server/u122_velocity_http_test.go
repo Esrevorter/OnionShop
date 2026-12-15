@@ -79,10 +79,29 @@ func postAdmin(t *testing.T, app *App, c *httpClient, path string, extra url.Val
 func TestU122HeldPayoutRefusedOverHTTP(t *testing.T) {
 	pool, ctx := moneyPool(t)
 	adminUID, vendorID := u62Party(t, pool)
+	// U-129: with a zero vendor balance the N-04 availability re-check refuses the send
+	// even when the hold is disabled, so the mutation would be caught only by the missing
+	// hold flag. Fund the vendor so the payout is AFFORDABLE and the hold is the only
+	// thing stopping it — making "the hold prevents the send" a discriminating claim.
+	// RecordLedgerTx resolves accounts by name and does NOT create them, so ensure first
+	// (same pattern as wallet_ledger.go and the other ledger tests).
+	acct := vendorAccountName(parseUUIDMust(t, vendorID))
+	if _, err := pool.Exec(ctx, `INSERT INTO accounts (name,kind) VALUES ($1,'liability') ON CONFLICT (name) DO NOTHING`, acct); err != nil {
+		t.Fatalf("U-129: ensure account: %v", err)
+	}
+	var txref string
+	_ = pool.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&txref)
+	if err := NewLedgerService(pool).RecordLedgerTx(ctx, parseUUIDMust(t, txref), "u129fund:"+vendorID, nil,
+		"U-129 fixture: fund vendor so the payout is affordable", []LedgerLeg{
+			{AccountName: acct, AmountPiconero: 2000000000000, Direction: "credit"},
+			{AccountName: "escrow", AmountPiconero: 2000000000000, Direction: "debit"},
+		}); err != nil {
+		t.Fatalf("U-129: fund vendor: %v", err)
+	}
 	var wid string
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO withdrawals (vendor_id, amount_piconero, xmr_address, status)
-		VALUES ($1, 999999999999, '4TEST', 'approved') RETURNING id::text`, vendorID).Scan(&wid); err != nil {
+		VALUES ($1, 1500000000000, '4TEST', 'approved') RETURNING id::text`, vendorID).Scan(&wid); err != nil {
 		t.Fatalf("U-122: seed: %v", err)
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM withdrawals WHERE id=$1`, parseUUIDMust(t, wid)) })
