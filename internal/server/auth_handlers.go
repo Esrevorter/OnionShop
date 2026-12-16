@@ -1675,6 +1675,7 @@ func StartBackgroundWorkers(ctx context.Context, pool *pgxpool.Pool) {
 		go StartIntegrityMonitor(ctx, pool, NewMoneroProvider().GetBalance)
 		go StartVendorFeePoller(ctx, pool, NewMoneroProvider())
 		go StartFeedWatchdog(ctx, pool)
+		go StartPayoutDrain(ctx, pool)
 	}
 	go StartLiveRates(ctx)
 }

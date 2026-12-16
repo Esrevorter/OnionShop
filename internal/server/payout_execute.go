@@ -32,6 +32,17 @@ func executePayout(pool *pgxpool.Pool, ws WithdrawalStore, wid pgtype.UUID) payo
 	moneyCtx, moneyCancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer moneyCancel()
 
+	// U-190: record the ATTEMPT before any money can move. The drain retries only
+	// rows carrying this stamp, so an admin's mere approval is never auto-paid. It
+	// is deliberately NOT cleared by the claim revert below.
+	if _, aerr := pool.Exec(moneyCtx, `UPDATE withdrawals SET payout_attempted_at=now() WHERE id=$1`, wid); aerr != nil {
+		log.Printf("ALERT withdrawal: attempt stamp failed for %s: %v", uuidString(wid), sanitizedErr(aerr))
+		if _, rerr := pool.Exec(moneyCtx, `UPDATE withdrawals SET status='approved', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 AND status='paid'`, wid); rerr != nil {
+			log.Printf("server: withdrawal claim revert failed for %s: %v", uuidString(wid), rerr)
+		}
+		return payoutInternal
+	}
+
 	wr, err := ws.GetWithdrawal(moneyCtx, wid)
 	if err != nil || wr == nil {
 		return payoutInternal
