@@ -67,6 +67,10 @@ ensure DB_NAME "printf onionshop"
 ensure DB_PASSWORD gen64
 ensure DB_APP_USER "printf onionshop_run"
 ensure DB_APP_PASSWORD gen64
+ensure SIGNER_APP_USER "printf app"
+ensure SIGNER_APP_PASSWORD gen64
+ensure SIGNER_CEILING_PICONERO "printf 10000000000000"
+ensure SIGNER_WINDOW_HOURS "printf 24"
 ensure REDIS_PASSWORD gen64
 ensure SESSION_HASH_KEY gen64
 ensure HONEYPOT_FIELD "openssl rand -hex 6"
@@ -77,7 +81,7 @@ else
   ensure NGINX_BIND_IP "printf 127.0.0.1"
 fi
 ensure XMR_MODE "printf rpc"
-ensure XMR_WALLET_RPC_URL "printf http://monero-wallet-rpc:18083/json_rpc"
+ensure XMR_WALLET_RPC_URL "printf http://wallet-signer:18085/json_rpc"
 ensure XMR_WALLET_NAME "printf onionshop"
 ensure XMR_WALLET_PASSWORD gen64
 ensure XMR_CONFIRMATIONS_REQUIRED "printf 3"

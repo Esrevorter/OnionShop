@@ -49,6 +49,10 @@ COPY --from=build /out/onionshop /usr/local/bin/onionshop
 COPY --from=build /out/onionshop-thumbs /usr/local/bin/onionshop-thumbs
 COPY --from=build /out/onionshop-fx /usr/local/bin/onionshop-fx
 COPY --from=build /out/onionshop-signer /usr/local/bin/onionshop-signer
+# U-167: a NAMED VOLUME inherits this directory's image ownership. Without the
+# chown the volume would be root-owned and uid 1000 could not append its log
+# (the same trap as the monero tmpfs in U-103).
+RUN mkdir -p /var/lib/signer && chown 1000:1000 /var/lib/signer
 # html/template parses from disk at boot: buildTemplates globs page_*.html under
 # web/templates RELATIVE to the working directory. The runtime stage must ship
 # them — copying web/ into the build stage alone is not enough.

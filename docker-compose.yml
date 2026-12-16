@@ -78,9 +78,9 @@ services:
       #Real settlement by default. MockProvider fakes payout success, so a
       # rehearsal stack must opt into XMR_MODE=mock explicitly.
       - XMR_MODE=${XMR_MODE:-rpc}
-      - XMR_WALLET_RPC_URL=${XMR_WALLET_RPC_URL:-http://monero-wallet-rpc:18083/json_rpc}
-      - XMR_WALLET_RPC_USER=${XMR_WALLET_RPC_USER:-}
-      - XMR_WALLET_RPC_PASSWORD=${XMR_WALLET_RPC_PASSWORD:-}
+      - XMR_WALLET_RPC_URL=${XMR_WALLET_RPC_URL:-http://wallet-signer:18085/json_rpc}
+      - XMR_WALLET_RPC_USER=${SIGNER_APP_USER}
+      - XMR_WALLET_RPC_PASSWORD=${SIGNER_APP_PASSWORD}
       - XMR_CONFIRMATIONS_REQUIRED=${XMR_CONFIRMATIONS_REQUIRED:-10}
       - XMR_USD_RATE=${XMR_USD_RATE:-}
       - RETENTION_DAYS=${RETENTION_DAYS:-180}
@@ -208,7 +208,7 @@ services:
     volumes:
       - /mnt/secure_monero/daemon:/home/monero/.bitmonero
     stdin_open: true
-    networks: [internal_net, edge_net]
+    networks: [internal_net, edge_net, wallet_net]
     tmpfs: [/tmp]
     healthcheck:
       # Basic RPC check to verify the daemon is responsive
@@ -223,6 +223,34 @@ services:
   # subaddresses and poll for confirmations. Stays on internal_net ONLY: no
   # host port is published, so the RPC is reachable by the app container but
   # never by the host or the internet. The wallet file lives in a named volume.
+  wallet-signer:
+    image: onionshop-app:local
+    entrypoint: ["/usr/local/bin/onionshop-signer"]
+    <<: *default-hardening
+    user: "1000:1000"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 96m
+    pids_limit: 32
+    environment:
+      - WALLET_RPC_URL=http://monero-wallet-rpc:18083/json_rpc
+      - WALLET_RPC_USER=${XMR_WALLET_RPC_USER:-escrowrpc}
+      - WALLET_RPC_PASSWORD=${XMR_WALLET_RPC_PASSWORD}
+      - XMR_WALLET_NAME=${XMR_WALLET_NAME:-escrow2}
+      - XMR_WALLET_PASSWORD=${XMR_WALLET_PASSWORD:-}
+      - SIGNER_APP_USER=${SIGNER_APP_USER}
+      - SIGNER_APP_PASSWORD=${SIGNER_APP_PASSWORD}
+      - SIGNER_CEILING_PICONERO=${SIGNER_CEILING_PICONERO:-10000000000000}
+      - SIGNER_WINDOW_HOURS=${SIGNER_WINDOW_HOURS:-24}
+      - SIGNER_STATE=/var/lib/signer/spends.jsonl
+    depends_on:
+      - monero-wallet-rpc
+    networks: [internal_net, wallet_net]
+    tmpfs: [/tmp]
+    volumes:
+      - signer_state:/var/lib/signer
+
   monero-wallet-rpc:
     image: ${WALLET_RPC_IMAGE:-ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.3.4@sha256:b139e87dafffbba91ff60a9dd56fe03279a37d6af5352a668cfe37d718304b97}
     entrypoint: ["monero-wallet-rpc"]
@@ -250,7 +278,7 @@ services:
     pids_limit: 256
     depends_on:
       - monerod
-    networks: [internal_net]
+    networks: [wallet_net]
     # U-103: ringdb + log live in $HOME. A named volume inherits the image
     # ownership (monero:1000) so uid 1000 can create them under a read-only root.
     tmpfs: [/tmp]
@@ -338,6 +366,7 @@ services:
     tmpfs: [/tmp]
 
 volumes:
+  signer_state:
   wallet_home:
   payer_home:
   pgdata:
@@ -357,5 +386,10 @@ networks:
     driver: bridge
   # Redis-only rendezvous for the feed sidecar; no route to the data stores.
   fx_net:
+    driver: bridge
+    internal: true
+  # U-167: wallet rendezvous. Only the signer, the escrow wallet and monerod
+  # sit here, so the app has NO TCP path to the wallet.
+  wallet_net:
     driver: bridge
     internal: true

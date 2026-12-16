@@ -141,6 +141,10 @@ jobs:
           DB_PASSWORD=ci-db-password
           DB_APP_USER=onionshop_run
           DB_APP_PASSWORD=ci-db-app-password
+          SIGNER_APP_USER=app
+          SIGNER_APP_PASSWORD=ci-signer-token
+          SIGNER_CEILING_PICONERO=10000000000000
+          SIGNER_WINDOW_HOURS=24
           DB_NAME=onionshop
           REDIS_PASSWORD=ci-redis-password
           FX_REDIS_PASSWORD=ci-fx-redis-password
