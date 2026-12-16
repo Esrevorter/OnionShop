@@ -1,0 +1,54 @@
+# U-205: mainnet cutover override. ADDITIVE — the rehearsal stack is untouched.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d
+#
+# Do NOT pass --profile rehearsal: payer-wallet and the mining rig are test-only.
+# Run scripts/mainnet_preflight.sh FIRST; it refuses a misconfigured cutover.
+#
+# Commands are YAML LISTS, not folded scalars: inside a folded scalar '#' is
+# content, and an unquoted '>' truncates argv (both bit us at U-89 and U-204).
+services:
+  monerod:
+    command:
+      - "--prune-blockchain"
+      - "--sync-pruned-blocks"
+      - "--pad-transactions"
+      - "--no-igd"
+      - "--hide-my-port"
+      - "--no-zmq"
+      - "--check-updates=disabled"
+      # Sync to IPv4 peers THROUGH the Whonix Gateway's SOCKS. Tor runs once, on
+      # the Gateway — this is the application-proxy pattern, NOT Tor-over-Tor.
+      # Measured: P2P 18080 reachable 6/6 via 10.152.152.10:9050.
+      - "--proxy"
+      - "${TOR_SOCKS:-10.152.152.10:9050}"
+      - "--p2p-bind-ip"
+      - "127.0.0.1"
+      # Broadcast our transactions over onion so their origin is not this node's
+      # clearnet exit path.
+      - "--tx-proxy"
+      - "tor,${TOR_SOCKS:-10.152.152.10:9050},10"
+      - "--rpc-bind-ip"
+      - "172.22.0.2"
+      - "--rpc-bind-port"
+      - "18081"
+      - "--rpc-restricted-bind-ip"
+      - "0.0.0.0"
+      - "--rpc-restricted-bind-port"
+      - "18089"
+      - "--confirm-external-bind"
+  monero-wallet-rpc:
+    command:
+      - "--daemon-address"
+      - "http://monerod:18081"
+      - "--wallet-dir"
+      - "/home/monero/wallet_data"
+      - "--rpc-bind-ip"
+      - "0.0.0.0"
+      - "--rpc-bind-port"
+      - "18083"
+      - "--rpc-login"
+      - "${XMR_WALLET_RPC_USER:-escrowrpc}:${XMR_WALLET_RPC_PASSWORD}"
+      - "--confirm-external-bind"
+      - "--trusted-daemon"
+      - "--non-interactive"

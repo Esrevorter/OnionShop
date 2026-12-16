@@ -295,3 +295,34 @@ the hourly cron retries. Those used to log only; they now raise one unacked
 alert per order (alertOnce), which re-arms after an operator acknowledges it.
 Check /admin/alerts for 'refund send failed' — a persistently stuck refund shows
 as a single unacked row, not a flood.
+
+
+## Mainnet cutover runbook (U-205)
+
+The rehearsal daemon is a PRIVATE OFFLINE TESTNET (`--offline --fixed-difficulty 1
+--start-mining`), so it has no peers by design. Mainnet is a different animal.
+
+**Measured, not assumed:** Monero cannot sync via *hidden services*, but it CAN sync to
+IPv4 peers through a SOCKS proxy. Through the Whonix Gateway's `10.152.152.10:9050`:
+control CONNECTED, Monero P2P **18080 6/6**, RPC 18081 4/4. Tor runs once, on the
+Gateway — this is the application-proxy pattern, **not** Tor-over-Tor. No extra VM and
+no clearnet host is required.
+
+Order of operations:
+
+1. **Ceremony (offline, operator):** create the mainnet wallet, record the seed offline,
+   note the primary address. Nothing in this repo generates or handles mainnet keys.
+2. Put the wallet file where `XMR_WALLET_NAME` points, and set `.env`:
+   `XMR_WALLET_NAME=<new>`, `XMR_CONFIRMATIONS_REQUIRED=10` (or higher),
+   `TOR_SOCKS=10.152.152.10:9050`.
+3. `bash scripts/mainnet_preflight.sh` — it refuses on any blocker.
+4. `docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d`
+   (**no** `--profile rehearsal`).
+5. Watch sync: `get_info` on 18089 must show `nettype: mainnet`,
+   `outgoing_connections_count > 0`, and `height` climbing toward the network tip.
+   A SOCKS CONNECT alone is NOT proof of sync. Expect hours to a day+ over Tor.
+6. Only once synced: fund the wallet, then re-run the money-path rehearsals.
+
+Residual privacy notes (from Monero's ANONYMITY_NETWORKS): keep the clock accurate
+(peer timestamps can link onion and IPv4), keep the daemon running continuously
+(intermittent syncing is fingerprintable), and expect some stream-reuse leakage.
