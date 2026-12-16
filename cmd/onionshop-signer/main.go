@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/example/onionshop/internal/signer"
+	"github.com/example/onionshop/internal/walletrpc"
 )
 
 func env(k, def string) string {
@@ -48,7 +49,10 @@ func main() {
 		CeilingPiconero: ceil,
 		Window:          time.Duration(hours) * time.Hour,
 		Log:             l,
-		Client:          &http.Client{Timeout: 60 * time.Second},
+		// monero-wallet-rpc demands HTTP Digest with connection-bound nonces; a plain
+		// Basic client gets 401 and the whole wallet read path dies.
+		Client: &http.Client{Timeout: 60 * time.Second,
+			Transport: walletrpc.NewDigestTransport(env("WALLET_RPC_USER", ""), env("WALLET_RPC_PASSWORD", ""))},
 	}
 	addr := env("SIGNER_BIND", ":18085")
 	log.Printf("signer: listening %s ceiling=%d window=%dh upstream=%s", addr, ceil, hours, s.Upstream)
