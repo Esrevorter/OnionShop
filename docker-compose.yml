@@ -78,6 +78,7 @@ services:
       #Real settlement by default. MockProvider fakes payout success, so a
       # rehearsal stack must opt into XMR_MODE=mock explicitly.
       - XMR_MODE=${XMR_MODE:-rpc}
+      - XMR_DAEMON_URL=${XMR_DAEMON_URL:-http://monerod:18089}
       - XMR_WALLET_RPC_URL=${XMR_WALLET_RPC_URL:-http://wallet-signer:18085/json_rpc}
       - XMR_WALLET_RPC_USER=${SIGNER_APP_USER}
       - XMR_WALLET_RPC_PASSWORD=${SIGNER_APP_PASSWORD}
@@ -178,7 +179,7 @@ services:
     image: ghcr.io/sethforprivacy/simple-monerod@sha256:d0e5c768e38870ccd22a9a07b3ebe4b2d0f12988388bab499cfa45d08273d4b1
     user: "1000:1000"
     security_opt:
-      - no-new-privileges:false
+      - no-new-privileges:true
     <<: *default-hardening
     mem_limit: 4096m
     pids_limit: 512
@@ -187,7 +188,13 @@ services:
       - PGID=1000
     # Command flags enforce pruned sync, Tor routing, and strict RPC lockdown.
     # host.docker.internal resolves to the host machine's loopback to reach Tor.
-    read_only: false  # Override anchor: fixuid needs write access
+    # U-193: entrypoint is ["monerod"], which BYPASSES /entrypoint.sh, so fixuid
+    # never runs and its setuid/write justification is stale. The chain dir is a
+    # writable bind mount; /tmp is tmpfs.
+    read_only: true
+    # U-204: unrestricted RPC binds the wallet_net address ONLY, so internal_net
+    # (app, nginx) cannot reach it. Restricted 18089 serves them safe methods.
+    # No --rpc-login: it applies to BOTH ports and the app holds no daemon credential.
     command: >
       --testnet
       --fixed-difficulty 1
@@ -202,17 +209,23 @@ services:
       --hide-my-port
       --no-zmq
       --check-updates=disabled
-      --rpc-bind-ip 0.0.0.0
+      --rpc-bind-ip 172.22.0.2
       --confirm-external-bind
       --rpc-bind-port 18081
+      --rpc-restricted-bind-ip 0.0.0.0
+      --rpc-restricted-bind-port 18089
     volumes:
       - /mnt/secure_monero/daemon:/home/monero/.bitmonero
     stdin_open: true
-    networks: [internal_net, edge_net, wallet_net]
+    networks:
+      internal_net: {}
+      edge_net: {}
+      wallet_net:
+        ipv4_address: 172.22.0.2
     tmpfs: [/tmp]
     healthcheck:
       # Basic RPC check to verify the daemon is responsive
-      test: ["CMD-SHELL", "wget -q -T 5 -O- http://127.0.0.1:18081/getheight | grep -q OK || exit 1"]
+      test: ["CMD-SHELL", "wget -q -T 5 -O- http://127.0.0.1:18089/getheight | grep -q OK || exit 1"]
       interval: 30s
       timeout: 15s
       retries: 10
@@ -395,3 +408,6 @@ networks:
   wallet_net:
     driver: bridge
     internal: true
+    ipam:
+      config:
+        - subnet: 172.22.0.0/16
