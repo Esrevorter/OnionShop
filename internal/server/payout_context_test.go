@@ -18,18 +18,18 @@ func TestPayoutMoneyEffectsUseDetachedContext(t *testing.T) {
 		for j := 0; j < i; j++ {
 			up = filepath.Dir(up)
 		}
-		p := filepath.Join(up, "internal", "server", "withdrawal_handlers.go")
+		p := filepath.Join(up, "internal", "server", "payout_execute.go")
 		if b, err := os.ReadFile(p); err == nil {
 			src = string(b)
 			break
 		}
 	}
 	if src == "" {
-		t.Skip("withdrawal_handlers.go not locatable")
+		t.Fatal("payout_execute.go not locatable — the pin must not silently disable")
 	}
-	m := regexp.MustCompile(`(?s)if status == "paid" \{.*?\n\t\}`).FindString(src)
+	m := regexp.MustCompile(`(?s)func executePayout\(.*?\n\}`).FindString(src)
 	if m == "" {
-		t.Fatal("payout branch not found")
+		t.Fatal("executePayout not found")
 	}
 	for _, want := range []string{
 		"pool.Exec(moneyCtx, `UPDATE withdrawals SET status='approved'",

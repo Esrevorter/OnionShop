@@ -20,14 +20,14 @@ func TestWithdrawalPayoutLedgerCallHasNoOrderID(t *testing.T) {
 		for j := 0; j < i; j++ {
 			up = filepath.Dir(up)
 		}
-		p := filepath.Join(up, "internal", "server", "withdrawal_handlers.go")
+		p := filepath.Join(up, "internal", "server", "payout_execute.go")
 		if b, err := os.ReadFile(p); err == nil {
 			src = string(b)
 			break
 		}
 	}
 	if src == "" {
-		t.Skip("withdrawal_handlers.go not locatable")
+		t.Fatal("payout_execute.go not locatable — the pin must not silently disable")
 	}
 	m := regexp.MustCompile(`RecordLedgerTx\((\w+), txref, "withdraw:"\+uuidString\(wid\), ([^,]+),`).FindStringSubmatch(src)
 	if m == nil {

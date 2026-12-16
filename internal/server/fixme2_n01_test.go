@@ -22,7 +22,7 @@ func TestFixme2N01N04N05Pins(t *testing.T) {
 			t.Fatalf("N-01: %s must roll back decremented stock", msg)
 		}
 	}
-	wd := f2src(t, "withdrawal_handlers.go")
+	wd := f2src(t, "payout_execute.go")
 	if !strings.Contains(wd, "N-04: re-check availability") || !strings.Contains(wd, "payout refused for %s, amount %d exceeds available %d") {
 		t.Fatalf("N-04: payout must re-check availability under the claim")
 	}

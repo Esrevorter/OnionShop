@@ -34,7 +34,7 @@ func TestFixme4U06Truthiness(t *testing.T) {
 }
 
 func TestFixme4G2Pins(t *testing.T) {
-	w, err := os.ReadFile("withdrawal_handlers.go")
+	w, err := os.ReadFile("payout_execute.go")
 	if err != nil {
 		t.Fatal(err)
 	}
