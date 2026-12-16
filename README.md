@@ -71,7 +71,8 @@ component with outbound egress.
 | Network | Kind | Members | Purpose |
 |---|---|---|---|
 | `edge_net` | bridge (has gateway) | nginx, monerod, fx-feed | published ports, Tor reachability, fx egress |
-| `internal_net` | `internal: true` (no gateway, no upstream DNS) | app, postgres, redis, wallet-rpc, monerod, backup, payer-wallet | all application traffic |
+| `internal_net` | `internal: true` (no gateway, no upstream DNS) | app, postgres, redis, monerod, backup, nginx, wallet-signer | all application traffic |
+| `wallet_net` | `internal: true` | wallet-signer, monero-wallet-rpc, payer-wallet, monerod | wallet RPC; the app has NO path here (U-167/U-178) |
 | `fx_net` | internal bridge | redis, fx-feed | Redis-only rendezvous for the rate quote |
 
 `internal: true` is the reason the old in-app FX refresh could never work: the
@@ -93,8 +94,8 @@ deployments set `NGINX_BIND_IP=0.0.0.0` and must enforce a host firewall.
 | postgres | pinned digest | internal | none | append-only ledger trigger |
 | redis | pinned digest | internal, fx | none | noeviction, commands renamed |
 | monerod | pinned digest | internal, edge | RPC inside compose | `--offline`, pruned, solo mining |
-| monero-wallet-rpc | pinned digest (env) | internal | none | escrow hot wallet |
-| payer-wallet | same as wallet | internal | none | `profiles: [rehearsal]` |
+| monero-wallet-rpc | pinned digest (env) | wallet_net | none | escrow hot wallet |
+| payer-wallet | same as wallet | wallet_net | none | `profiles: [rehearsal]` |
 | fx-feed | local build | fx, edge | egress only | rate quote publisher |
 | backup | local build | internal | none | `pg_dump` + age |
 

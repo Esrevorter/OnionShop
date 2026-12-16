@@ -315,7 +315,9 @@ services:
     mem_limit: 1000m
     depends_on:
       - monerod
-    networks: [internal_net]
+    # U-178: rehearsal-only payer. Off internal_net so a compromised app has no
+    # TCP path to it either; monerod is on wallet_net so its daemon still works.
+    networks: [wallet_net]
     # U-103: ringdb + log live in $HOME. A named volume inherits the image
     # ownership (monero:1000) so uid 1000 can create them under a read-only root.
     tmpfs: [/tmp]
