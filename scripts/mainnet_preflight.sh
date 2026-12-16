@@ -11,6 +11,18 @@ C=$(grep -E '^XMR_CONFIRMATIONS_REQUIRED=' .env | cut -d= -f2 | tr -d '"'"'"'')
 C=${C:-0}
 if [ "$C" -ge 10 ] 2>/dev/null; then ok "XMR_CONFIRMATIONS_REQUIRED=$C"; else bad "XMR_CONFIRMATIONS_REQUIRED=$C (<10); main.go hard-fails on mainnet"; fi
 
+echo "== rehearsal features (AssertStartupSafety refuses mainnet if ANY is on) =="
+XM=$(awk -F= '/^XMR_MODE=/{gsub(/["\047]/,"",$2); print $2; exit}' .env 2>/dev/null)
+if [ "${XM:-}" = "rpc" ]; then ok "XMR_MODE=rpc"; else bad "XMR_MODE=${XM:-unset}; the MOCK provider fakes payouts"; fi
+TA=$(awk -F= '/^CAPTCHA_TEXT_ALT=/{gsub(/["\047]/,"",$2); print $2; exit}' .env 2>/dev/null)
+if [ "${TA:-0}" = "1" ]; then
+  bad "CAPTCHA_TEXT_ALT=1 — machine-readable answers; startup REFUSES on mainnet. Set 0 (note: vetlib solve_captcha depends on it)"
+else ok "CAPTCHA_TEXT_ALT off"; fi
+for k in SESSION_HASH_KEY PANIC_SENTENCE CANARY_PGP_PUBKEY; do
+  v=$(awk -F= -v K="$k" '$1==K{sub(/^[^=]*=/,""); print; exit}' .env 2>/dev/null)
+  if [ -n "$v" ]; then ok "$k set"; else bad "$k absent/empty"; fi
+done
+
 echo "== override argv =="
 if [ -f docker-compose.mainnet.yml ]; then
   A=$(docker compose -f docker-compose.yml -f docker-compose.mainnet.yml config --format json 2>/dev/null \

@@ -117,6 +117,17 @@ wait_health || fail "/health not 200 after nginx refresh"
 H=$(hdrs /health)
 echo "$H" | grep -qi '^X-Health-DB: ok' || fail "db component not ok"
 echo "$H" | grep -qi '^X-Health-Redis: ok' || fail "redis component not ok"
+# U-207: the wallet component. awk reads a FILE (no pipe), so no SIGPIPE early-exit.
+_xm=$(awk -F= '/^XMR_MODE=/{gsub(/["\047]/,"",$2); print $2; exit}' .env 2>/dev/null)
+_xm=${_xm:-mock}
+_wh=$(echo "$H" | grep -i '^X-Health-Wallet:' | tr -d '\r' | awk '{print $2}' | tr 'A-Z' 'a-z')
+case "$_wh" in
+  ok|mock|unreachable) : ;;
+  *) fail "wallet health header missing or invalid: '$_wh'" ;;
+esac
+if [ "$_xm" = "rpc" ] && [ "$_wh" != "ok" ]; then
+  fail "wallet unreachable while XMR_MODE=rpc (component=$_wh) — the money read path is down"
+fi
 P=$(hdrs /)
 for h in "Content-Security-Policy: default-src 'self'; script-src 'none'" "X-Frame-Options: DENY" "X-Content-Type-Options: nosniff" "Referrer-Policy: no-referrer" "Cross-Origin-Opener-Policy: same-origin" "Cross-Origin-Embedder-Policy: require-corp" "Permissions-Policy: camera=()"; do
   n=$(echo "$P" | grep -ci "^$h" || true)

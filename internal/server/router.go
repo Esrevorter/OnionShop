@@ -394,6 +394,7 @@ func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Health-DB", dbState)
 	w.Header().Set("X-Health-Redis", redisState)
 	w.Header().Set("X-Health-Feed-Age", feedAge)
+	w.Header().Set("X-Health-Wallet", walletHealthState())
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(body))
