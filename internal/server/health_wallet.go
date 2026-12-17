@@ -44,3 +44,28 @@ func walletHealthState() string {
 	walletHealthVal, walletHealthAt = v, time.Now()
 	return v
 }
+
+// U-216: wallet-rpc answers get_balance from CACHED state with no daemon at all, so
+// X-Health-Wallet alone reported "ok" while monerod was down and the market could
+// neither see new payments nor broadcast. The daemon needs its own component.
+var (
+	daemonHealthMu  sync.Mutex
+	daemonHealthAt  time.Time
+	daemonHealthVal string
+)
+
+func daemonHealthState() string {
+	daemonHealthMu.Lock()
+	defer daemonHealthMu.Unlock()
+	if daemonHealthVal != "" && time.Since(daemonHealthAt) < walletHealthTTL {
+		return daemonHealthVal
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	v := "unreachable"
+	if nt, err := DaemonNettype(ctx); err == nil && nt != "" {
+		v = "ok"
+	}
+	daemonHealthVal, daemonHealthAt = v, time.Now()
+	return v
+}

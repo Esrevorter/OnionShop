@@ -125,6 +125,20 @@ case "$_wh" in
   ok|mock|unreachable) : ;;
   *) fail "wallet health header missing or invalid: '$_wh'" ;;
 esac
+# U-216: the daemon component. wallet-rpc serves get_balance from cache with no
+# daemon, so the wallet header alone cannot prove the money path. monerod has a long
+# start_period, so wait bounded rather than race it.
+_dh=""
+for _ in $(seq 1 60); do
+  _dh=$(hdrs /health | grep -i '^X-Health-Daemon:' | tr -d '\r' | awk '{print $2}' | tr 'A-Z' 'a-z')
+  [ "$_dh" = "ok" ] && break
+  sleep 2
+done
+case "$_dh" in
+  ok) : ;;
+  unreachable) fail "daemon unreachable (component=$_dh) - the market cannot see payments or broadcast" ;;
+  *) fail "daemon health header missing or invalid: '$_dh'" ;;
+esac
 if [ "$_xm" = "rpc" ] && [ "$_wh" != "ok" ]; then
   fail "wallet unreachable while XMR_MODE=rpc (component=$_wh) — the money read path is down"
 fi

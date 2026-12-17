@@ -259,7 +259,10 @@ services:
       - SIGNER_STATE=/var/lib/signer/spends.jsonl
     depends_on:
       - monero-wallet-rpc
-    networks: [internal_net, wallet_net]
+    networks:
+      internal_net: {}
+      wallet_net:
+        ipv4_address: 172.22.0.5
     tmpfs: [/tmp]
     volumes:
       - signer_state:/var/lib/signer
@@ -291,7 +294,9 @@ services:
     pids_limit: 256
     depends_on:
       - monerod
-    networks: [wallet_net]
+    networks:
+      wallet_net:
+        ipv4_address: 172.22.0.3
     # U-103: ringdb + log live in $HOME. A named volume inherits the image
     # ownership (monero:1000) so uid 1000 can create them under a read-only root.
     tmpfs: [/tmp]
@@ -330,7 +335,9 @@ services:
       - monerod
     # U-178: rehearsal-only payer. Off internal_net so a compromised app has no
     # TCP path to it either; monerod is on wallet_net so its daemon still works.
-    networks: [wallet_net]
+    networks:
+      wallet_net:
+        ipv4_address: 172.22.0.4
     # U-103: ringdb + log live in $HOME. A named volume inherits the image
     # ownership (monero:1000) so uid 1000 can create them under a read-only root.
     tmpfs: [/tmp]
@@ -411,3 +418,7 @@ networks:
     ipam:
       config:
         - subnet: 172.22.0.0/16
+          # U-217: dynamic allocation is confined to the upper half so a pinned
+          # address can NEVER be handed to another container on restart. Without
+          # this, monerod failed after a reboot with "Address already in use".
+          ip_range: 172.22.128.0/17
