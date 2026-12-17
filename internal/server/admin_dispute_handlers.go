@@ -159,6 +159,34 @@ func (a *App) adminDisputeResolve(w http.ResponseWriter, r *http.Request, event 
 		http.Error(w, "reason required (5-4000 chars)", http.StatusBadRequest)
 		return
 	}
+	// U-218: this path used to post ONLY the escrow->refund set-aside, so a PAID
+	// disputed order resolved as refunded told the buyer "refunded" while no coins
+	// ever left — invisible to the cron (in_escrow only) and to reconcile (keyed on
+	// payment_flag). refundOrder owns the whole sequence: broadcast, refund_tx,
+	// set-aside, discharge, stock restore, notification, with F-31 re-send guards.
+	//
+	// It MUST run before pool.Begin: refundOrder UPDATEs orders.refund_tx, which
+	// would deadlock against a transaction that already UPDATEd the same row.
+	if resolution == "refunded" {
+		var preOID pgtype.UUID
+		var preStatus string
+		if err := pool.QueryRow(r.Context(), `
+			SELECT d.order_id, o.status
+			FROM disputes d JOIN orders o ON o.id = d.order_id
+			WHERE d.id=$1`, id).Scan(&preOID, &preStatus); err != nil {
+			writeGenericError(w)
+			return
+		}
+		if _, err := Apply(EscrowState(preStatus), event); err != nil {
+			writeGenericError(w)
+			return
+		}
+		if err := refundOrder(r.Context(), pool, NewMoneroProvider(), preOID); err != nil {
+			alertf("high", "ops", "admin dispute refund failed for order %s: %v", preOID.String(), sanitizedErr(err))
+			writeGenericError(w)
+			return
+		}
+	}
 	tx, err := pool.Begin(r.Context())
 	if err != nil {
 		writeGenericError(w)
@@ -207,13 +235,9 @@ func (a *App) adminDisputeResolve(w http.ResponseWriter, r *http.Request, event 
 			writeGenericError(w)
 			return
 		}
-	} else {
-		if err := PostEscrowRefund(moneyCtx, pool, pgtypeUUIDFromIface(orderID), pico); err != nil {
-			alertf("high", "ops", "dispute refund ledger post failed for order %s: %v", id.String(), sanitizedErr(err))
-			writeGenericError(w)
-			return
-		}
 	}
+	// U-218: the refund branch's ledger is owned by refundOrder above. Posting the
+	// set-aside here accrued a liability with NO broadcast — the defect removed.
 	if err := tx.Commit(moneyCtx); err != nil {
 		writeGenericError(w)
 		return
