@@ -373,6 +373,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 120s   # let an in-flight dump/encrypt cycle finish on graceful stop
     <<: *default-hardening
+    user: "1001:1001"
     mem_limit: 1500m
     pids_limit: 128
     entrypoint: ["/bin/sh", "-c", "exec /scripts/backup.sh"]
@@ -385,7 +386,8 @@ services:
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME}
     networks: [internal_net]
-    tmpfs: [/tmp]
+    tmpfs:
+      - /tmp:mode=1777,noexec,nosuid,size=512m
 
 volumes:
   signer_state:

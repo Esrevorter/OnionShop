@@ -1,2 +1,7 @@
 FROM alpine:3.19
 RUN apk add --no-cache postgresql16-client age
+# U-223: dedicated non-root identity; root was only needed because /tmp and
+# /backup were root-owned. Both are made writable for this uid instead.
+RUN addgroup -g 1001 backup && adduser -D -u 1001 -G backup backup \
+ && mkdir -p /backup && chown 1001:1001 /backup
+USER 1001:1001

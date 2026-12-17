@@ -6,6 +6,14 @@
 # Required env: DB_USER DB_PASSWORD DB_NAME AGE_PUBLIC_KEY
 # Optional:     RETENTION_DAYS (default 14), INTERVAL_SECONDS (default 86400)
 set -eu
+# U-224: plaintext dump lands in a shared tmpfs; keep it owner-only.
+umask 077
+
+# U-224: a placeholder recipient made every cycle fail while still logging "done".
+case "${AGE_PUBLIC_KEY:-}" in
+  age1*) : ;;
+  *) echo "[backup] FATAL: AGE_PUBLIC_KEY is not an age recipient (placeholder?); refusing to run" >&2; exit 2 ;;
+esac
 
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 INTERVAL="${INTERVAL_SECONDS:-86400}"
@@ -19,7 +27,9 @@ run_once() {
   PLAIN="/tmp/onionshop-${STAMP}.sql"          # tmpfs only — never BACKUP_DIR unencrypted
   ENC="${BACKUP_DIR}/onionshop-${STAMP}.sql.age"
   log "dumping ${DB_NAME} -> tmpfs"
-  pg_dump -h "$PGHOST" -U "$DB_USER" -d "$DB_NAME" --format=plain --no-owner > "$PLAIN"
+  # U-224: pg_dump reads PGPASSWORD, NOT DB_PASSWORD.
+  PGPASSWORD="$DB_PASSWORD" pg_dump -h "$PGHOST" -U "$DB_USER" -d "$DB_NAME" --format=plain --no-owner > "$PLAIN"
+  [ -s "$PLAIN" ] || { log "FATAL: dump is empty"; return 1; }
   log "encrypting with age"
   age -r "$AGE_PUBLIC_KEY" -o "$ENC.tmp" "$PLAIN"
   mv "$ENC.tmp" "$ENC"; sync
@@ -38,6 +48,7 @@ run_once() {
   shred -u "$PLAIN" 2>/dev/null || rm -f "$PLAIN"
   log "pruning archives older than ${RETENTION_DAYS} days"
   find "$BACKUP_DIR" -name '*.sql.age' -mtime "+$RETENTION_DAYS" -delete
+  [ -s "$ENC" ] || { log "FATAL: archive missing or empty: $ENC"; return 1; }
   log "done: $ENC"
 }
 
@@ -55,7 +66,8 @@ trap shutdown TERM INT
 
 log "backup runner started (interval=${INTERVAL}s, retention=${RETENTION_DAYS}d)"
 while :; do
-  run_once || log "ERROR: backup cycle failed"
+  # U-224: `run_once || log ...` DISABLES errexit inside the function.
+  if ( set -e; run_once ); then :; else log "ERROR: backup cycle failed"; fi
   sleep "$INTERVAL" &
   wait $! || true
 done

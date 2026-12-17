@@ -23,6 +23,15 @@ for k in SESSION_HASH_KEY PANIC_SENTENCE CANARY_PGP_PUBKEY; do
   if [ -n "$v" ]; then ok "$k set"; else bad "$k absent/empty"; fi
 done
 
+echo "== backups actually exist =="
+AK=$(awk -F= '/^AGE_PUBLIC_KEY=/{sub(/^[^=]*=/,""); print; exit}' .env 2>/dev/null)
+case "$AK" in
+  age1*) ok "AGE_PUBLIC_KEY is an age recipient" ;;
+  *) bad "AGE_PUBLIC_KEY is not an age recipient - backups cannot encrypt" ;;
+esac
+NB=$(docker compose exec -T backup sh -c 'ls /backup/*.sql.age 2>/dev/null | wc -l' 2>/dev/null | tr -d ' \r')
+if [ "${NB:-0}" -ge 1 ]; then ok "$NB encrypted archive(s) present"; else bad "no backup archives exist"; fi
+
 echo "== override argv =="
 if [ -f docker-compose.mainnet.yml ]; then
   A=$(docker compose -f docker-compose.yml -f docker-compose.mainnet.yml config --format json 2>/dev/null \
