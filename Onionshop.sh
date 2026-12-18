@@ -173,9 +173,14 @@ do_status() {
     fi
   else echo "daemon: unreachable"
   fi
-  PEERS=$( { $C exec -T monero-wallet-rpc sh -c 'wget -q -O- -T 10 --header "Content-Type: application/json" --post-data "{}" http://monerod:18081/get_connections 2>/dev/null'; } || true )
-  PN=$( { printf '%s' "$PEERS" | grep -o '"connection_id"' | wc -l; } || true )
-  echo "peers (unrestricted port): ${PN:-0}"
+  # U-261: get_connections has NO "connection_id" field — I guessed it and the count
+  # read 0 while blocks were arriving. Use get_info on the UNRESTRICTED port, whose
+  # outgoing/incoming counts are the fields actually observed to work.
+  UINFO=$( { $C exec -T monero-wallet-rpc sh -c 'wget -q -O- -T 10 http://monerod:18081/get_info 2>/dev/null'; } || true )
+  OUT=$(printf '%s' "$UINFO" | tr ',' '\n' | sed -n 's/.*"outgoing_connections_count": *\([0-9]*\).*/\1/p' | sed -n 1p)
+  IN=$(printf '%s' "$UINFO" | tr ',' '\n' | sed -n 's/.*"incoming_connections_count": *\([0-9]*\).*/\1/p' | sed -n 1p)
+  if [ -n "$OUT" ]; then echo "peers: out=$OUT in=${IN:-0} (unrestricted port)"
+  else echo "peers: unavailable (unrestricted port unreachable)"; fi
   ERRS=$( { $C logs --since=10m monero-wallet-rpc 2>/dev/null | grep -ciE 'out_of_hashchain|wallet_internal_error'; } || true )
   if [ "${ERRS:-0}" -gt 0 ]; then echo "wallet errors (last 10m): $ERRS"
   else echo "wallet errors (last 10m): 0"
