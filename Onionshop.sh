@@ -37,52 +37,37 @@ BIND_IP=$(grep -E '^NGINX_BIND_IP=' .env | head -1 | cut -d= -f2- | tr -d '"' | 
 BIND_IP=${BIND_IP:-127.0.0.1}
 HEALTH_URL="https://${BIND_IP}:8443/health"
 
-# U-255: the network is decided by the WALLET, not by remembering a flag. A stack
-# started without -f docker-compose.mainnet.yml came back on TESTNET against a
-# mainnet wallet; Monero refused ("Mainnet wallet cannot be opened as testnet
-# wallet"), so it failed closed — but the market was silently broken. The wallet's
-# unencrypted .address.txt is authoritative: 4/8 = mainnet, 9/B = testnet.
-# sed -n 1p, never head -1, so no early-exit SIGPIPE under pipefail (U-85).
+# U-257: the WALLET decides the network, not a flag you must remember. A restart
+# without -f docker-compose.mainnet.yml came back on testnet against a mainnet
+# wallet; Monero refused, so it failed closed but the market was silently broken.
+# .address.txt is unencrypted and authoritative: 4/8 mainnet, 9/B testnet.
 WN=$( { grep -E '^XMR_WALLET_NAME=' .env | sed -n 1p; } || true )
 WN=${WN#*=}; WN=$(printf '%s' "$WN" | tr -d '"' | tr -d "'")
-WALLET_DIR=$(docker compose -f docker-compose.yml config --format json 2>/dev/null | python3 -c '
-import json,sys
-try: s=json.load(sys.stdin)["services"]["monero-wallet-rpc"]
-except Exception: print(""); raise SystemExit(0)
-c=s.get("command"); c=c.split() if isinstance(c,str) else (c or [])
-wd=c[c.index("--wallet-dir")+1] if "--wallet-dir" in c else ""
-print(next((v.get("source") for v in (s.get("volumes") or []) if v.get("target")==wd), ""))
-' 2>/dev/null || true)
-WNET="unknown"
+WALLET_DIR=$( { grep -o '[^ ]*:/home/monero/wallet_data' docker-compose.yml | sed -n 1p; } || true )
+WALLET_DIR=${WALLET_DIR%%:*}
+WNET=unknown
 if [ -n "$WALLET_DIR" ] && [ -n "$WN" ] && [ -f "$WALLET_DIR/$WN.address.txt" ]; then
   case "$(cut -c1 "$WALLET_DIR/$WN.address.txt")" in
     4|8) WNET=mainnet ;;
     9|B) WNET=testnet ;;
   esac
 fi
-if [ "$WNET" = mainnet ]; then
-  C="docker compose -f docker-compose.yml -f docker-compose.mainnet.yml"
-fi
-echo "network: $WNET (wallet $WN) — compose: $C"
+[ "$WNET" = mainnet ] && C="docker compose -f docker-compose.yml -f docker-compose.mainnet.yml"
+echo "network: $WNET (wallet $WN)"
 
-# nettype_check compares the RUNNING daemon against the wallet's network. A wrong
-# start must be LOUD, not a silently broken market.
 nettype_check() {
   local live
   live=$($C exec -T app sh -c 'wget -q -O- -T 10 http://monerod:18089/get_info 2>/dev/null' 2>/dev/null \
          | tr ',' '\n' | sed -n 's/.*"nettype": *"\([a-z]*\)".*/\1/p' | sed -n 1p)
   live=${live:-unreachable}
   echo "daemon nettype: $live (wallet says $WNET)"
-  if [ "$WNET" = unknown ]; then
-    echo "WARNING: cannot determine the wallet network — no .address.txt; not asserting agreement" >&2
-    return 0
-  fi
+  [ "$WNET" = unknown ] && { echo "WARNING: wallet network unknown; not asserting agreement" >&2; return 0; }
   if [ "$live" != "$WNET" ]; then
-    echo "FAIL: daemon is on $live but the wallet is $WNET — wrong compose files. Use ./Onionshop.sh start" >&2
+    echo "FAIL: daemon is on $live but the wallet is $WNET — wrong compose files; use ./Onionshop.sh start" >&2
     return 1
   fi
-  return 0
 }
+
 
 hdrs() { curl -ks -D - -o /dev/null --max-time 10 "$HEALTH_URL" 2>/dev/null | tr -d '\r' || true; }
 hcode() { hdrs | awk 'NR==1{print $2}'; }
