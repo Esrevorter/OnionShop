@@ -30,6 +30,25 @@ type feedPayload struct {
 	Source string  `json:"source"`
 }
 
+// U-263: retryDelay decides how long to wait after a failed fetch. Upstream is
+// CoinGecko's public API and we reach it through a SHARED Tor exit, so a 429 is
+// usually other people's budget, not ours (we make ~96 requests/day). Waiting a
+// full interval after one transient 429 can push the feed past the staleness
+// window, which fails checkout CLOSED. Back off briefly instead, never above the
+// configured cadence.
+func retryDelay(fails, interval int) time.Duration {
+	if fails <= 0 {
+		return time.Duration(interval) * time.Second
+	}
+	back := []int{60, 120, 240}
+	if fails <= len(back) {
+		if d := back[fails-1]; d < interval {
+			return time.Duration(d) * time.Second
+		}
+	}
+	return time.Duration(interval) * time.Second
+}
+
 func fetch(ctx context.Context, url string) (feedPayload, error) {
 	var out feedPayload
 	cctx, cancel := context.WithTimeout(ctx, 25*time.Second)
@@ -129,6 +148,24 @@ func main() {
 		case <-t.C:
 			if err := publish(); err != nil {
 				log.Printf("fx-feed: %v", err)
+				// U-263: bounded backoff so one transient 429 cannot starve the feed.
+				for fails := 1; ; fails++ {
+					d := retryDelay(fails, interval)
+					if d >= time.Duration(interval)*time.Second {
+						break
+					}
+					log.Printf("fx-feed: retrying in %s (failure %d)", d, fails)
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(d):
+					}
+					if err := publish(); err == nil {
+						break
+					} else {
+						log.Printf("fx-feed: %v", err)
+					}
+				}
 			}
 		}
 	}
