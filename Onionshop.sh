@@ -128,6 +128,8 @@ stop_core() {
 }
 
 do_start() {
+  # U-259: verify the OUTCOME, not just the flags we chose.
+  nettype_check || { echo "FAIL: started on the wrong network" >&2; exit 1; }
   $C up -d
   # Restore stopped project containers that live outside the default config
   # (overlay orphans), so a stop/start cycle brings back the full set.
@@ -152,7 +154,8 @@ do_start() {
 }
 
 do_status() {
-  nettype_check || true
+  # U-259: advisory-only was not enough — a wrong-network stack must not exit 0.
+  nettype_check || { echo "DEGRADED: network mismatch" >&2; exit 2; }
   $C ps
   if [ "$(running)" = "0" ]; then echo "stack is STOPPED"; exit 3; fi
   code=$(hcode)
