@@ -291,7 +291,10 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 1000m
-    pids_limit: 256
+    # U-248: a mainnet refresh spawns many threads; at 256 the container hit
+    # its PID ceiling, docker exec failed with "procReady not received", and
+    # requests intermittently 401d. Headroom, not a memory issue.
+    pids_limit: 1024
     depends_on:
       - monerod
     networks:

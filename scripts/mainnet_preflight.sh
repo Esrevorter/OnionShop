@@ -29,7 +29,11 @@ case "$AK" in
   age1*) ok "AGE_PUBLIC_KEY is an age recipient" ;;
   *) bad "AGE_PUBLIC_KEY is not an age recipient - backups cannot encrypt" ;;
 esac
-NB=$(docker compose exec -T backup sh -c 'ls /backup/*.sql.age 2>/dev/null | wc -l' 2>/dev/null | tr -d ' \r')
+# U-243: preflight runs with the stack DOWN, so exec into backup cannot work.
+BIMG=$(docker compose --profile rehearsal config --format json 2>/dev/null | python3 -c "
+import json,sys
+print(json.load(sys.stdin)['services']['backup'].get('image') or 'onionshop-backup')")
+NB=$(docker run --rm -v onionshop_backup_data:/backup "$BIMG" sh -c 'ls /backup/*.sql.age 2>/dev/null | wc -l' 2>/dev/null | tr -d ' \r')
 if [ "${NB:-0}" -ge 1 ]; then ok "$NB encrypted archive(s) present"; else bad "no backup archives exist"; fi
 
 echo "== override argv =="
@@ -49,11 +53,33 @@ H=${TS%%:*}; P=${TS##*:}
 if timeout 5 bash -c "cat < /dev/null > /dev/tcp/$H/$P" 2>/dev/null; then ok "SOCKS $TS reachable"; else bad "SOCKS $TS unreachable"; fi
 
 echo "== mainnet wallet file (operator-created; this script never creates keys) =="
-WN=$(grep -E '^XMR_WALLET_NAME=' .env | cut -d= -f2 | tr -d '"'"'"''); WN=${WN:-escrow2}
-if [ -f "/mnt/secure_monero/$WN.keys" ] || [ -f "/mnt/secure_monero/wallet_data/$WN.keys" ]; then
-  ok "wallet file $WN present — VERIFY it is mainnet and its address is yours"
+# U-243: the host dir is DERIVED from compose. It previously checked
+# /mnt/secure_monero/$NAME.keys and .../wallet_data/$NAME.keys, neither of which is
+# the bind source, so it reported a false blocker even when the file was present.
+WN=$(awk -F= '/^XMR_WALLET_NAME=/{sub(/^[^=]*=/,""); print; exit}' .env 2>/dev/null); WN=${WN:-escrow2}
+WDIR=$(docker compose --profile rehearsal config --format json 2>/dev/null | python3 -c "
+import json,sys
+s=json.load(sys.stdin)['services']['monero-wallet-rpc']
+c=s.get('command'); c=c.split() if isinstance(c,str) else c
+wd=c[c.index('--wallet-dir')+1]
+print(next((v.get('source') for v in (s.get('volumes') or []) if v.get('target')==wd), ''))")
+if [ -z "$WDIR" ]; then
+  bad "cannot derive the wallet bind source from compose"
+elif [ -f "$WDIR/$WN.keys" ]; then
+  ok "wallet file $WDIR/$WN.keys present"
+  # The address file is unencrypted, so this is a real mainnet check, not a guess.
+  if [ -f "$WDIR/$WN.address.txt" ]; then
+    AP=$(cut -c1-1 "$WDIR/$WN.address.txt")
+    AL=$(tr -d '\n' < "$WDIR/$WN.address.txt" | wc -c)
+    case "$AP" in
+      4|8) ok "address starts with '$AP' (mainnet), $AL chars — COMPARE IT TO YOUR PAPER RECORD" ;;
+      *)   bad "address starts with '$AP' — that is NOT mainnet (testnet starts 9/B). Wrong wallet file." ;;
+    esac
+  else
+    bad "$WN.address.txt absent — cannot verify the network; re-copy it from the ceremony"
+  fi
 else
-  bad "no wallet file for XMR_WALLET_NAME=$WN; the ceremony must create it offline"
+  bad "no $WDIR/$WN.keys — copy it from the offline ceremony, chown 1000:1000, chmod 600"
 fi
 
 echo "== disk for a mainnet pruned sync =="
