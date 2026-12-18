@@ -154,6 +154,32 @@ do_start() {
 }
 
 do_status() {
+  # U-258: runtime sync + wallet + peer truth. nettype_check runs at startup
+  # (derivation from the wallet file); this is the LIVE state. Daemon height,
+  # target, synchronized flag, recent wallet scan errors, and the TRUE peer
+  # count from the unrestricted port (restricted RPC suppresses peer counts).
+  # U-260: grep with NO match exits 1; under set -euo pipefail that killed status
+  # before the peer/wallet/health lines ever printed. Tolerate no-match and exec failure.
+  SYNC=$( { $C exec -T app sh -c 'wget -q -O- -T 15 http://monerod:18089/get_info 2>/dev/null'; } || true )
+  H=$(printf '%s' "$SYNC" | tr ',' '\n' | sed -n 's/.*"height": *\([0-9]*\).*/\1/p' | sed -n 1p)
+  TH=$(printf '%s' "$SYNC" | tr ',' '\n' | sed -n 's/.*"target_height": *\([0-9]*\).*/\1/p' | sed -n 1p)
+  S=$(printf '%s' "$SYNC" | tr ',' '\n' | sed -n 's/.*"synchronized": *\([a-z]*\).*/\1/p' | sed -n 1p)
+  if [ -n "$H" ]; then
+    if [ "$S" = true ]; then echo "daemon: synced at $H"
+    elif [ -n "$TH" ] && [ "$TH" != "0" ]; then
+      PCT=$(( (H * 100) / TH ))
+      echo "daemon: syncing $H / $TH (${PCT}%)"
+    else echo "daemon: height $H (target unknown)"
+    fi
+  else echo "daemon: unreachable"
+  fi
+  PEERS=$( { $C exec -T monero-wallet-rpc sh -c 'wget -q -O- -T 10 --header "Content-Type: application/json" --post-data "{}" http://monerod:18081/get_connections 2>/dev/null'; } || true )
+  PN=$( { printf '%s' "$PEERS" | grep -o '"connection_id"' | wc -l; } || true )
+  echo "peers (unrestricted port): ${PN:-0}"
+  ERRS=$( { $C logs --since=10m monero-wallet-rpc 2>/dev/null | grep -ciE 'out_of_hashchain|wallet_internal_error'; } || true )
+  if [ "${ERRS:-0}" -gt 0 ]; then echo "wallet errors (last 10m): $ERRS"
+  else echo "wallet errors (last 10m): 0"
+  fi
   # U-259: advisory-only was not enough — a wrong-network stack must not exit 0.
   nettype_check || { echo "DEGRADED: network mismatch" >&2; exit 2; }
   $C ps
