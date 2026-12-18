@@ -457,11 +457,29 @@ LIVE_MAX_H="${ONIONSHOP_LIVE_GATE_MAX_AGE_H:-24}"
 # Drift guard runs in CI too: every recorder call site must be either
 # enforced or explicitly announced below, so a NEW live test cannot be
 # added with a recorder and silently escape the gate.
-REC_N=$( { grep -ho 'recordLiveGate(t)' internal/server/*_test.go | wc -l; } || true )
-[ "$REC_N" = "2" ] || fail "live-gate recorder call sites = $REC_N but this guard covers 2 — a new live test is uncovered"
+# U-241: was a hardcoded count ("= 2"), which detected drift without naming WHAT
+# was uncovered. Derive it: every test calling recordLiveGate must appear either in
+# the enforced loop below or in an explicit WARNING announcement. awk reads FILES
+# (no pipe), so no early-exit SIGPIPE (U-85).
+REC_TESTS=$(awk '/^func Test[A-Za-z0-9_]*\(/{n=$2; sub(/\(.*/,"",n)} /recordLiveGate\(t\)/{if(n!="")print n}' internal/server/*_test.go | sort -u)
+ENFORCED=$( { sed -n 's/^[[:space:]]*for LT in \(.*\); do$/\1/p' scripts/smoke.sh | sed -n 1p; } || true )
+ANNOUNCED=$( { grep -oE 'WARNING Test[A-Za-z0-9_]+' scripts/smoke.sh | awk '{print $2}'; } || true )
+# Quoted expansion PRESERVES newlines, so only the first name would ever match.
+# Fold them to spaces before the membership test.
+COVERED=" $ENFORCED $(printf '%s' "$ANNOUNCED" | tr '\n' ' ') "
+for RT in $REC_TESTS; do
+  case "$COVERED" in
+    *" $RT "*) : ;;
+    *) fail "live-gate recorder in $RT is neither enforced nor explicitly announced — a live test would escape the gate" ;;
+  esac
+done
+echo "smoke: live-gate recorders accounted for ($(printf '%s\n' "$REC_TESTS" | wc -l) test(s))"
 if [ -f vet/roles.json ] || [ "${ONIONSHOP_REQUIRE_LIVE_VET:-}" = "1" ]; then
   LIVE_NOW=$(date -u +%s)
-  for LT in TestPGPSecondFactorEnforced; do
+  # U-237: tracks the IN-PROCESS gate test, which runs in production posture and
+  # CI. The live harness test still exists but skips when CAPTCHA_TEXT_ALT=0,
+  # and a skip must not satisfy a freshness gate.
+  for LT in TestPGPSecondFactorGateInProcess; do
     LF="$LIVE_DIR/$LT.marker"
     [ -f "$LF" ] || fail "$LT has no live-gate marker — it has not passed on this host (run the dev gate)"
     LR=$( { sed -n 's/^result=//p' "$LF" | sed -n 1p; } || true )
@@ -478,6 +496,7 @@ if [ -f vet/roles.json ] || [ "${ONIONSHOP_REQUIRE_LIVE_VET:-}" = "1" ]; then
     echo "smoke: $LT passed $(( LA / 60 ))m ago at $(printf %.12s "$LS")"
   done
   echo "smoke: WARNING TestCheckXMRAddressAgainstDaemon did NOT run in this environment — uncovered, NOT protected by the freshness gate"
+  echo "smoke: WARNING TestPGPSecondFactorEnforced is NOT freshness-protected — it skips when CAPTCHA_TEXT_ALT=0 (production and CI), so login earning pgp_2fa_ok is UNVERIFIED here"
   echo "smoke: live-gate freshness enforced (limit ${LIVE_MAX_H}h)"
 # U-100: .env must be the single source of truth. A literal XMR_WALLET_NAME in
 # compose silently overrode .env, so the operator-visible config and the deployed

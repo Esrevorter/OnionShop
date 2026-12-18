@@ -19,6 +19,31 @@ func TestPGPSecondFactorEnforced(t *testing.T) {
 		}
 		t.Skip("LIVE-STACK ONLY: vet/roles.json absent — this run does NOT check it (dev gate sets ONIONSHOP_REQUIRE_LIVE_VET=1 to enforce)")
 	}
+	// U-234: vetlib solves the CAPTCHA from the sr-only TEXT affordance, which
+	// CAPTCHA_TEXT_ALT=0 deliberately removes (production, and CI). Without this
+	// probe the test fails for a posture reason, not a 2FA regression. The skip
+	// states plainly that the live check did NOT run — it is not a pass.
+	probe, perr := exec.Command("bash", "-c",
+		`cd "$(git rev-parse --show-toplevel)" && python3 - <<'PY'
+import sys
+sys.path.insert(0, "vet")
+from vetlib import Client, load_creds, solve_captcha
+BASE, ROLES = load_creds("vet/roles.json")
+c = Client(BASE)
+r = c.get("/login")
+if r is None or r.status != 200:
+    print("PROBE_ERROR"); sys.exit(0)
+ans, _ = solve_captcha(r.body)
+print("TEXT_CAPTCHA_OK" if ans else "NO_TEXT_CAPTCHA")
+PY`).CombinedOutput()
+	ps := strings.TrimSpace(string(probe))
+	if perr != nil || strings.Contains(ps, "PROBE_ERROR") {
+		t.Fatalf("%s: could not probe the live login page: %v\n%s", t.Name(), perr, probe)
+	}
+	if strings.Contains(ps, "NO_TEXT_CAPTCHA") {
+		t.Skip("LIVE CHECK NOT RUN: the stack renders no text CAPTCHA affordance (CAPTCHA_TEXT_ALT=0, production posture). " +
+			"vetlib cannot solve an image-only challenge, so PGP-2FA enforcement is UNVERIFIED by this run.")
+	}
 	out, err := exec.Command("bash", "-c",
 		`cd "$(git rev-parse --show-toplevel)" && python3 - <<'PY'
 import sys
