@@ -55,6 +55,19 @@ fi
 [ "$WNET" = mainnet ] && C="docker compose -f docker-compose.yml -f docker-compose.mainnet.yml"
 echo "network: $WNET (wallet $WN)"
 
+# U-264: a stalled sync is NOT visible in the peer count. monerod kept reporting
+# outgoing_connections_count=12 while logged "disconnected from the network", and
+# sat frozen for ~3h. The truthful signal is busy_syncing=false WITH
+# synchronized=false: not syncing, not synced. Pure classifier so it is testable.
+sync_state() {
+  case "$1:$2" in
+    true:*)      echo synced ;;
+    false:true)  echo syncing ;;
+    false:false) echo stalled ;;
+    *)           echo unknown ;;
+  esac
+}
+
 nettype_check() {
   local live
   live=$($C exec -T app sh -c 'wget -q -O- -T 10 http://monerod:18089/get_info 2>/dev/null' 2>/dev/null \
@@ -164,6 +177,12 @@ do_status() {
   H=$(printf '%s' "$SYNC" | tr ',' '\n' | sed -n 's/.*"height": *\([0-9]*\).*/\1/p' | sed -n 1p)
   TH=$(printf '%s' "$SYNC" | tr ',' '\n' | sed -n 's/.*"target_height": *\([0-9]*\).*/\1/p' | sed -n 1p)
   S=$(printf '%s' "$SYNC" | tr ',' '\n' | sed -n 's/.*"synchronized": *\([a-z]*\).*/\1/p' | sed -n 1p)
+  BS=$(printf '%s' "$SYNC" | tr ',' '\n' | sed -n 's/.*"busy_syncing": *\([a-z]*\).*/\1/p' | sed -n 1p)
+  ST=$(sync_state "$S" "$BS")
+  if [ "$ST" = stalled ]; then
+    echo "STALLED: daemon is neither syncing nor synced (busy_syncing=false, synchronized=false)." >&2
+    echo "  Peers may be dead despite a non-zero count. Remedy: $C restart monerod" >&2
+  fi
   if [ -n "$H" ]; then
     if [ "$S" = true ]; then echo "daemon: synced at $H"
     elif [ -n "$TH" ] && [ "$TH" != "0" ]; then
@@ -192,6 +211,7 @@ do_status() {
   code=$(hcode)
   db=$(hval x-health-db); rd=$(hval x-health-redis); age=$(hval x-health-feed-age)
   echo "health: HTTP ${code:-unreachable} | db=${db:-?} redis=${rd:-?} feed-age=${age:-?}"
+  [ "$ST" = stalled ] && { echo "DEGRADED: blockchain sync stalled" >&2; exit 2; }
   if [ "$code" = "200" ] && [ "$db" = "ok" ] && [ "$rd" = "ok" ]; then
     if [ -n "$age" ] && [ "$age" != "none" ]; then exit 0; fi
     echo "DEGRADED: no live fx quote — checkout fails closed" >&2; exit 2
